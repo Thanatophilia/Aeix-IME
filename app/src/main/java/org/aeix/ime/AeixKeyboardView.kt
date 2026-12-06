@@ -75,6 +75,7 @@ class AeixKeyboardView(context: Context) : View(context) {
     init {
         isFocusable = true
         contentDescription = "Aeix keyboard"
+        setBackgroundColor(0xFFE9ECF1.toInt())
     }
 
     override fun onDraw(canvas: Canvas) {
@@ -83,10 +84,16 @@ class AeixKeyboardView(context: Context) : View(context) {
         val gap = dp(5f)
         val pad = dp(5f)
         val rowHeight = (height - pad * 2 - gap * (rows.size - 1)) / rows.size
+        val availableWidth = width - pad * 2
         rows.forEachIndexed { rowIndex, row ->
             val totalWeight = row.sumOf { it.weight.toDouble() }.toFloat()
-            val unitWidth = (width - pad * 2 - gap * (row.size - 1)) / totalWeight
-            var x = pad + if (rowIndex == 1 && !symbols) unitWidth * .5f else 0f
+            val unitWidth = if (!symbols && rowIndex == 1) {
+                (availableWidth - gap * 9) / 10f
+            } else {
+                (availableWidth - gap * (row.size - 1)) / totalWeight
+            }
+            val rowWidth = unitWidth * totalWeight + gap * (row.size - 1)
+            var x = pad + if (!symbols && rowIndex == 1) (availableWidth - rowWidth) / 2f else 0f
             val y = pad + rowIndex * (rowHeight + gap)
             row.forEach { spec ->
                 val rect = RectF(x, y, x + unitWidth * spec.weight, y + rowHeight)
@@ -128,7 +135,7 @@ class AeixKeyboardView(context: Context) : View(context) {
             }
             MotionEvent.ACTION_UP -> {
                 removeCallbacks(longPressAction)
-                val key = bounds.firstOrNull { it.rect.contains(event.x, event.y) }
+                val key = pressed?.takeIf { it.rect.contains(event.x, event.y) }
                 if (!longPressTriggered && key != null) activate(key.spec)
                 pressed = null
                 invalidate()
