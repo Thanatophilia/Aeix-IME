@@ -30,7 +30,7 @@ class AeixKeyboardView(context: Context) : View(context) {
     private val symbolRows = listOf(
         listOf("1", "2", "3", "4", "5", "6", "7", "8", "9", "0").map { KeySpec(it, KeyAction.LETTER) },
         listOf("@", "#", "₩", "%", "&", "-", "+", "(", ")", "/").map { KeySpec(it, KeyAction.LETTER) },
-        listOf("=", "*", "\"", "'", ":", ";", "!", "?", KeySpec("⌫", KeyAction.DELETE, 1.45f)),
+        listOf("=", "*", "\"", "'", ":", ";", "!", "?").map { KeySpec(it, KeyAction.LETTER) } + KeySpec("⌫", KeyAction.DELETE, 1.45f),
     )
     private val bottomRow = listOf(
         KeySpec("?123", KeyAction.SYMBOLS, 1.35f),
