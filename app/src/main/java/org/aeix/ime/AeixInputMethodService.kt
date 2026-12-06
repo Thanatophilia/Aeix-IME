@@ -6,6 +6,7 @@ import android.view.KeyEvent
 import android.view.View
 import android.view.ViewGroup
 import android.view.ViewTreeObserver
+import android.view.WindowManager
 import android.content.SharedPreferences
 import android.graphics.Point
 import android.widget.LinearLayout
@@ -57,11 +58,12 @@ class AeixInputMethodService : InputMethodService() {
             fun applyNavigationSpacing(root: View) {
                 val location = IntArray(2)
                 root.getLocationOnScreen(location)
+                val windowManager = getSystemService(WINDOW_SERVICE) as WindowManager
                 val displayBottom = if (Build.VERSION.SDK_INT >= 30) {
-                    window.windowManager.currentWindowMetrics.bounds.bottom
+                    windowManager.currentWindowMetrics.bounds.bottom
                 } else {
                     @Suppress("DEPRECATION")
-                    Point().also { window.windowManager.defaultDisplay.getRealSize(it) }.y
+                    Point().also { windowManager.defaultDisplay.getRealSize(it) }.y
                 }
                 val windowGap = (displayBottom - (location[1] + root.height)).coerceAtLeast(0)
                 val bottom = BottomSpacingPrefs.remainingSystemInset(requestedBottom, windowGap, requestedBottom)
