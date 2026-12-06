@@ -29,6 +29,7 @@ class AeixInputMethodService : InputMethodService() {
         }
         val spacing = Space(this).apply {
             isClickable = true
+            contentDescription = "Keyboard bottom spacing"
             setOnTouchListener { _, _ -> true }
         }
         val prefs = getSharedPreferences("keyboard-layout", MODE_PRIVATE)
