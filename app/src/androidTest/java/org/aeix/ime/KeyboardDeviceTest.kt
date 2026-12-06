@@ -55,6 +55,9 @@ class KeyboardDeviceTest {
             val intent = Intent(instrumentation.targetContext, KeyboardPreviewActivity::class.java)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
             instrumentation.targetContext.startActivity(intent)
+            val editor = device.wait(Until.findObject(By.desc("Aeix test editor")), 15000)
+            assertNotNull("Test editor did not open", editor)
+            editor!!.click()
             keyboard()
             assertHeight(false)
             screenshot("portrait-letters")
@@ -109,6 +112,9 @@ class KeyboardDeviceTest {
             val before = device.findObject(By.desc("Aeix test editor")).text
             typeLetters()
             assertEditor(before + alphabet)
+        } catch (failure: Throwable) {
+            screenshot("failure")
+            throw failure
         } finally {
             device.setOrientationNatural()
             device.unfreezeRotation()
