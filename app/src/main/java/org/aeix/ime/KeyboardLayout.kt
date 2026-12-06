@@ -22,11 +22,11 @@ internal object KeyboardLayout {
         KeyRow(textRow(listOf("=", "*", "\"", "'", ":", ";", "!", "?")) + KeySpec("⌫", KeyAction.DELETE, 2f))
     )
     private val bottom = KeyRow(listOf(
-        KeySpec("?123", KeyAction.SYMBOLS, 1.4f),
-        KeySpec(",", KeyAction.COMMA, .9f),
+        KeySpec("?123", KeyAction.SYMBOLS, 1.5f),
+        KeySpec(",", KeyAction.COMMA, .85f),
         KeySpec("🌐", KeyAction.LANGUAGE, 1f),
         KeySpec("English", KeyAction.SPACE, 4.3f),
-        KeySpec(".", KeyAction.PERIOD, .9f),
+        KeySpec(".", KeyAction.PERIOD, .85f),
         KeySpec("↵", KeyAction.ENTER, 1.5f)
     ))
     fun cells(width: Float, height: Float, symbolPage: Boolean): List<KeyCell> {

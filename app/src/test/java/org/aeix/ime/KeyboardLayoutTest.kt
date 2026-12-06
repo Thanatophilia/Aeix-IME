@@ -34,4 +34,26 @@ class KeyboardLayoutTest {
         assertEquals(q.right - q.left, a.right - a.left, .01f)
         assertEquals(a.left, 400f - l.right, .01f)
     }
+
+    @Test fun bottomRowOuterKeysAlignWithShiftAndDelete() {
+        for (width in listOf(320f, 412f, 900f)) {
+            val keys = KeyboardLayout.cells(width, 256f, false)
+            val shift = keys.first { it.key.action == KeyAction.SHIFT }
+            val delete = keys.first { it.key.action == KeyAction.DELETE }
+            val bottom = keys.filter { it.top >= 192f }
+            val mode = bottom.first { it.key.action == KeyAction.SYMBOLS }
+            val enter = bottom.first { it.key.action == KeyAction.ENTER }
+            assertEquals("left mode key should align with shift", shift.left, mode.left, .01f)
+            assertEquals("left key widths should match", shift.right, mode.right, .01f)
+            assertEquals("right delete/enter edges should align", delete.left, enter.left, .01f)
+            assertEquals("right key widths should match", delete.right, enter.right, .01f)
+        }
+    }
+
+    @Test fun insetAlreadyReservedByWindowIsNotAddedAgain() {
+        assertEquals(0, BottomSpacingPrefs.remainingSystemInset(24, 24, 24))
+        assertEquals(12, BottomSpacingPrefs.remainingSystemInset(24, 12, 24))
+        assertEquals(24, BottomSpacingPrefs.remainingSystemInset(24, 0, 24))
+        assertEquals(0, BottomSpacingPrefs.remainingSystemInset(24, 30, 24))
+    }
 }

@@ -16,6 +16,7 @@ import android.widget.Button
 import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.TextView
+import android.widget.SeekBar
 
 /** Setup and a real editor: the keyboard here is provided by the IME service. */
 class KeyboardPreviewActivity : Activity() {
@@ -39,7 +40,7 @@ class KeyboardPreviewActivity : Activity() {
             }
         }
         root.addView(TextView(this).apply {
-            text = "Aeix IME · 0.1.1\n基础键盘测试，尚未接入拼音转换"
+            text = "Aeix IME · 0.1.2\n基础键盘测试，尚未接入拼音转换"
             textSize = 18f
             setTextColor(Color.DKGRAY)
         })
@@ -53,6 +54,26 @@ class KeyboardPreviewActivity : Activity() {
             setOnClickListener { (getSystemService(INPUT_METHOD_SERVICE) as InputMethodManager).showInputMethodPicker() }
         }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         root.addView(buttons)
+        val spacingLabel = TextView(this).apply {
+            textSize = 14f
+            setTextColor(Color.DKGRAY)
+        }
+        val spacingSlider = SeekBar(this).apply {
+            max = BottomSpacingPrefs.MAX_DP
+            progress = BottomSpacingPrefs.get(this@KeyboardPreviewActivity)
+            contentDescription = "键盘底部留白"
+            setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                override fun onProgressChanged(seekBar: SeekBar, progress: Int, fromUser: Boolean) {
+                    spacingLabel.text = "键盘底部留白：${progress}dp（横竖屏分别保存）"
+                    if (fromUser) BottomSpacingPrefs.set(this@KeyboardPreviewActivity, progress)
+                }
+                override fun onStartTrackingTouch(seekBar: SeekBar) = Unit
+                override fun onStopTrackingTouch(seekBar: SeekBar) = Unit
+            })
+        }
+        spacingLabel.text = "键盘底部留白：${spacingSlider.progress}dp（横竖屏分别保存）"
+        root.addView(spacingLabel)
+        root.addView(spacingSlider)
         val editor = EditText(this).apply {
             id = android.R.id.edit
             contentDescription = "Aeix test editor"

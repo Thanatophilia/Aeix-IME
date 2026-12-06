@@ -5,13 +5,18 @@ import android.os.Build
 import android.view.KeyEvent
 import android.view.View
 import android.view.ViewGroup
-import android.view.WindowInsets
-import android.widget.FrameLayout
+import android.view.ViewTreeObserver
+import android.content.SharedPreferences
+import android.graphics.Point
+import android.widget.LinearLayout
+import android.widget.Space
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
 
 class AeixInputMethodService : InputMethodService() {
     private var keyboard: AeixKeyboardView? = null
+    private var spacingPreferences: SharedPreferences? = null
+    private var spacingListener: SharedPreferences.OnSharedPreferenceChangeListener? = null
 
     // Keep the application editor visible in landscape, too.
     override fun onEvaluateFullscreenMode() = false
@@ -21,22 +26,68 @@ class AeixInputMethodService : InputMethodService() {
             keyboard = it
             it.onKey = ::handleKey
         }
-        return FrameLayout(this).apply {
+        val spacing = Space(this).apply {
+            isClickable = true
+            setOnTouchListener { _, _ -> true }
+        }
+        val prefs = getSharedPreferences("keyboard-layout", MODE_PRIVATE)
+        fun updateSpacing() {
+            spacing.layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                (BottomSpacingPrefs.get(this) * resources.displayMetrics.density + .5f).toInt()
+            )
+        }
+        updateSpacing()
+        spacingPreferences?.let { old -> spacingListener?.let(old::unregisterOnSharedPreferenceChangeListener) }
+        spacingPreferences = prefs
+        spacingListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+            if (key == "bottom_spacing_portrait_dp" || key == "bottom_spacing_landscape_dp") updateSpacing()
+        }.also(prefs::registerOnSharedPreferenceChangeListener)
+
+        return LinearLayout(this).apply {
             layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+            orientation = LinearLayout.VERTICAL
             setBackgroundColor(0xFFE5E9EF.toInt())
+            addView(view, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+            addView(spacing)
             // Android 15 draws IME windows edge to edge. Keep the last key row
-            // above the system navigation controls, including in landscape.
-            setOnApplyWindowInsetsListener { root, insets ->
-                if (Build.VERSION.SDK_INT >= 30) {
-                    val nav = insets.getInsets(WindowInsets.Type.navigationBars())
-                    root.setPadding(nav.left, 0, nav.right, nav.bottom)
+            // above the system navigation controls, independently from user spacing.
+            var requestedBottom = 0
+            var horizontalInsets = BottomSpacingPrefs.Insets(0, 0, 0)
+            fun applyNavigationSpacing(root: View) {
+                val location = IntArray(2)
+                root.getLocationOnScreen(location)
+                val displayBottom = if (Build.VERSION.SDK_INT >= 30) {
+                    window.windowManager.currentWindowMetrics.bounds.bottom
                 } else {
-                    root.setPadding(insets.systemWindowInsetLeft, 0, insets.systemWindowInsetRight, insets.systemWindowInsetBottom)
+                    @Suppress("DEPRECATION")
+                    Point().also { window.windowManager.defaultDisplay.getRealSize(it) }.y
                 }
+                val windowGap = (displayBottom - (location[1] + root.height)).coerceAtLeast(0)
+                val bottom = BottomSpacingPrefs.remainingSystemInset(requestedBottom, windowGap, requestedBottom)
+                if (root.paddingLeft != horizontalInsets.left || root.paddingRight != horizontalInsets.right || root.paddingBottom != bottom) {
+                    root.setPadding(horizontalInsets.left, 0, horizontalInsets.right, bottom)
+                }
+            }
+            val globalLayoutListener = ViewTreeObserver.OnGlobalLayoutListener {
+                if (isShown) applyNavigationSpacing(this)
+            }
+            viewTreeObserver.addOnGlobalLayoutListener(globalLayoutListener)
+            setOnApplyWindowInsetsListener { root, insets ->
+                horizontalInsets = BottomSpacingPrefs.navigationInsets(insets)
+                requestedBottom = horizontalInsets.bottom
+                root.setPadding(horizontalInsets.left, 0, horizontalInsets.right, requestedBottom)
+                root.post { applyNavigationSpacing(root) }
                 insets
             }
-            addView(view, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         }
+    }
+
+    override fun onDestroy() {
+        spacingPreferences?.let { prefs -> spacingListener?.let(prefs::unregisterOnSharedPreferenceChangeListener) }
+        spacingPreferences = null
+        spacingListener = null
+        super.onDestroy()
     }
 
     override fun onStartInputView(info: EditorInfo, restarting: Boolean) {
