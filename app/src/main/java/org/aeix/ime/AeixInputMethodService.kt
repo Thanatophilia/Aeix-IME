@@ -5,6 +5,8 @@ import android.os.Build
 import android.view.KeyEvent
 import android.view.View
 import android.view.ViewGroup
+import android.view.WindowInsets
+import android.widget.FrameLayout
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
 
@@ -14,10 +16,27 @@ class AeixInputMethodService : InputMethodService() {
     // Keep the application editor visible in landscape, too.
     override fun onEvaluateFullscreenMode() = false
 
-    override fun onCreateInputView(): View = AeixKeyboardView(this).also {
-        keyboard = it
-        it.layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
-        it.onKey = ::handleKey
+    override fun onCreateInputView(): View {
+        val view = AeixKeyboardView(this).also {
+            keyboard = it
+            it.onKey = ::handleKey
+        }
+        return FrameLayout(this).apply {
+            layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+            setBackgroundColor(0xFFE5E9EF.toInt())
+            // Android 15 draws IME windows edge to edge. Keep the last key row
+            // above the system navigation controls, including in landscape.
+            setOnApplyWindowInsetsListener { root, insets ->
+                if (Build.VERSION.SDK_INT >= 30) {
+                    val nav = insets.getInsets(WindowInsets.Type.navigationBars())
+                    root.setPadding(nav.left, 0, nav.right, nav.bottom)
+                } else {
+                    root.setPadding(insets.systemWindowInsetLeft, 0, insets.systemWindowInsetRight, insets.systemWindowInsetBottom)
+                }
+                insets
+            }
+            addView(view, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        }
     }
 
     override fun onStartInputView(info: EditorInfo, restarting: Boolean) {
