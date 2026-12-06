@@ -1,33 +1,69 @@
 package org.aeix.ime
 
 import android.app.Activity
-import android.os.Bundle
+import android.content.Intent
 import android.graphics.Color
+import android.os.Build
+import android.os.Bundle
+import android.provider.Settings
 import android.view.Gravity
-import android.view.View
 import android.view.ViewGroup
+import android.view.WindowInsets
+import android.view.WindowManager
+import android.view.inputmethod.EditorInfo
+import android.view.inputmethod.InputMethodManager
+import android.widget.Button
 import android.widget.EditText
 import android.widget.LinearLayout
+import android.widget.TextView
 
-/** A simple screen for checking the keyboard layout before enabling the IME. */
+/** Setup and a real editor: the keyboard here is provided by the IME service. */
 class KeyboardPreviewActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        window.statusBarColor = 0xFFE9ECF1.toInt()
-        window.navigationBarColor = 0xFFE9ECF1.toInt()
-        window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
+        window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
+        val density = resources.displayMetrics.density
+        val padding = (16 * density).toInt()
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setBackgroundColor(Color.WHITE)
+            setPadding(padding, padding, padding, padding)
         }
-        root.addView(EditText(this).apply {
-            hint = "Type here to preview"
-            setSingleLine(true)
-        }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
-        root.addView(AeixKeyboardView(this), LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT,
-            (270 * resources.displayMetrics.density).toInt()
-        ).apply { gravity = Gravity.BOTTOM })
+        if (Build.VERSION.SDK_INT >= 30) {
+            window.setDecorFitsSystemWindows(false)
+            root.setOnApplyWindowInsetsListener { view, insets ->
+                val bars = insets.getInsets(WindowInsets.Type.systemBars())
+                val ime = insets.getInsets(WindowInsets.Type.ime())
+                view.setPadding(padding + bars.left, padding + bars.top, padding + bars.right, padding + maxOf(bars.bottom, ime.bottom))
+                insets
+            }
+        }
+        root.addView(TextView(this).apply {
+            text = "Aeix IME · 0.1.1\n基础键盘测试，尚未接入拼音转换"
+            textSize = 18f
+            setTextColor(Color.DKGRAY)
+        })
+        val buttons = LinearLayout(this)
+        buttons.addView(Button(this).apply {
+            text = "启用输入法"
+            setOnClickListener { startActivity(Intent(Settings.ACTION_INPUT_METHOD_SETTINGS)) }
+        }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        buttons.addView(Button(this).apply {
+            text = "选择输入法"
+            setOnClickListener { (getSystemService(INPUT_METHOD_SERVICE) as InputMethodManager).showInputMethodPicker() }
+        }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        root.addView(buttons)
+        val editor = EditText(this).apply {
+            contentDescription = "Aeix test editor"
+            hint = "在此测试字母、大小写和符号"
+            gravity = Gravity.TOP or Gravity.START
+            textSize = 20f
+            inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE
+            imeOptions = EditorInfo.IME_ACTION_NONE
+        }
+        root.addView(editor, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
         setContentView(root)
+        editor.requestFocus()
+        editor.postDelayed({ (getSystemService(INPUT_METHOD_SERVICE) as InputMethodManager).showSoftInput(editor, InputMethodManager.SHOW_IMPLICIT) }, 400)
     }
 }

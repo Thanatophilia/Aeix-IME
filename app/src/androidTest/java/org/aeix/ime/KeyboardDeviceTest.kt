@@ -1,0 +1,117 @@
+package org.aeix.ime
+
+import android.content.Intent
+import android.graphics.Rect
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.uiautomator.By
+import androidx.test.uiautomator.UiDevice
+import androidx.test.uiautomator.Until
+import org.junit.Assert.*
+import org.junit.Test
+import org.junit.runner.RunWith
+import java.io.File
+
+@RunWith(AndroidJUnit4::class)
+class KeyboardDeviceTest {
+    private val instrumentation = InstrumentationRegistry.getInstrumentation()
+    private val device = UiDevice.getInstance(instrumentation)
+    private fun keyboard(): Rect {
+        val view = device.wait(Until.findObject(By.desc("Aeix keyboard")), 10000)
+        assertNotNull("Actual IME did not appear", view)
+        return view!!.visibleBounds
+    }
+    // Deliberately independent of the production geometry: real screen taps.
+    private fun tap(x: Float, row: Int) {
+        val rect = keyboard()
+        assertTrue(device.click((rect.left + rect.width() * x).toInt(), (rect.top + rect.height() * (row + .5f) / 4).toInt()))
+    }
+    private fun typeLetters() {
+        for (i in 0..9) tap((i + .5f) / 10, 0)
+        for (i in 0..8) tap((i + 1f) / 10, 1)
+        for (i in 0..6) tap((i + 2f) / 10, 2)
+    }
+    private fun assertEditor(expected: String) {
+        assertTrue("Expected editor text: $expected", device.wait(Until.hasObject(By.desc("Aeix test editor").text(expected)), 5000))
+    }
+    private fun screenshot(name: String) {
+        val dir = File(instrumentation.targetContext.getExternalFilesDir(null), "aeix-tests")
+        dir.mkdirs()
+        assertTrue(device.takeScreenshot(File(dir, "$name.png")))
+    }
+    private fun assertHeight(landscape: Boolean) {
+        val rect = keyboard()
+        val density = instrumentation.targetContext.resources.displayMetrics.density
+        val heightDp = rect.height() / density
+        assertTrue("Keyboard height is $heightDp dp", heightDp in (if (landscape) 120f..185f else 200f..257f))
+        assertTrue("Editor should remain visible", rect.top > device.displayHeight / 3)
+        assertTrue("Keyboard should use available width", rect.width() > device.displayWidth * .85f)
+    }
+    @Test fun realImePortraitAndLandscape() {
+        try {
+            device.setOrientationNatural()
+            device.executeShellCommand("ime enable org.aeix.ime/.AeixInputMethodService")
+            device.executeShellCommand("ime set org.aeix.ime/.AeixInputMethodService")
+            val intent = Intent(instrumentation.targetContext, KeyboardPreviewActivity::class.java)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
+            instrumentation.targetContext.startActivity(intent)
+            keyboard()
+            assertHeight(false)
+            screenshot("portrait-letters")
+            typeLetters()
+            val alphabet = "qwertyuiopasdfghjklzxcvbnm"
+            assertEditor(alphabet)
+            tap(.075f, 2) // Shift once
+            tap(.05f, 0)
+            tap(.15f, 0)
+            assertEditor(alphabet + "Qw")
+            // Double tap without UiAutomator's implicit idle wait between taps.
+            val rect = keyboard()
+            val sx = (rect.left + rect.width() * .075f).toInt()
+            val sy = (rect.top + rect.height() * 2.5f / 4).toInt()
+            device.click(sx, sy)
+            device.click(sx, sy)
+            screenshot("portrait-caps-lock")
+            tap(.05f, 0)
+            tap(.15f, 0)
+            assertEditor(alphabet + "QwQW")
+            tap(.075f, 2) // Unlock
+            tap(.05f, 0)
+            tap(.925f, 2) // Delete
+            assertEditor(alphabet + "QwQW")
+            tap(.07f, 3) // Symbols
+            screenshot("portrait-symbols")
+            tap(.05f, 0)
+            tap(.95f, 0)
+            tap(.07f, 3) // Back to letters
+            tap(.185f, 3) // comma
+            tap(.545f, 3) // space
+            tap(.805f, 3) // period
+            assertEditor(alphabet + "QwQW10, .")
+            // A tap toggles language without opening a picker.
+            tap(.28f, 3)
+            assertEditor(alphabet + "QwQW10, .")
+            keyboard()
+            screenshot("portrait-language")
+            // Long press opens the system picker, without committing any text.
+            val kb = keyboard()
+            val x = (kb.left + kb.width() * .28f).toInt()
+            val y = (kb.top + kb.height() * 3.5f / 4).toInt()
+            device.swipe(x, y, x, y, 160)
+            assertTrue(device.wait(Until.hasObject(By.pkg("android").textContains("Aeix")), 5000))
+            screenshot("system-picker")
+            device.pressBack()
+            device.setOrientationLeft()
+            keyboard()
+            device.waitForIdle()
+            assertHeight(true)
+            screenshot("landscape-letters")
+            val before = device.findObject(By.desc("Aeix test editor")).text
+            typeLetters()
+            assertEditor(before + alphabet)
+        } finally {
+            device.setOrientationNatural()
+            device.unfreezeRotation()
+        }
+    }
+}
