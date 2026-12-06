@@ -20,7 +20,7 @@ private data class KeyBounds(val spec: KeySpec, val rect: RectF)
 class AeixKeyboardView(context: Context) : View(context) {
     private val letterRows = listOf(
         listOf("q", "w", "e", "r", "t", "y", "u", "i", "o", "p").map { KeySpec(it, KeyAction.LETTER) },
-        listOf("a", "s", "d", "f", "g", "h", "j", "k", "l").map { KeySpec(it, KeyAction.LETTER) },
+        listOf(KeySpec("a", KeyAction.LETTER), KeySpec("s", KeyAction.LETTER), KeySpec("d", KeyAction.LETTER), KeySpec("f", KeyAction.LETTER), KeySpec("g", KeyAction.LETTER), KeySpec("h", KeyAction.LETTER), KeySpec("j", KeyAction.LETTER), KeySpec("k", KeyAction.LETTER), KeySpec("l", KeyAction.LETTER)),
         listOf(
             KeySpec("⇧", KeyAction.SHIFT, 1.45f),
             *listOf("z", "x", "c", "v", "b", "n", "m").map { KeySpec(it, KeyAction.LETTER) }.toTypedArray(),
@@ -86,7 +86,7 @@ class AeixKeyboardView(context: Context) : View(context) {
         rows.forEachIndexed { rowIndex, row ->
             val totalWeight = row.sumOf { it.weight.toDouble() }.toFloat()
             val unitWidth = (width - pad * 2 - gap * (row.size - 1)) / totalWeight
-            var x = pad
+            var x = pad + if (rowIndex == 1 && !symbols) unitWidth * .5f else 0f
             val y = pad + rowIndex * (rowHeight + gap)
             row.forEach { spec ->
                 val rect = RectF(x, y, x + unitWidth * spec.weight, y + rowHeight)
@@ -152,8 +152,8 @@ class AeixKeyboardView(context: Context) : View(context) {
 
     override fun onInitializeAccessibilityNodeInfo(info: AccessibilityNodeInfo) {
         super.onInitializeAccessibilityNodeInfo(info)
-        info.className = "android.inputmethodservice.KeyboardView"
-        info.isScreenReaderFocusable = false
+        info.className = "android.view.View"
+        info.contentDescription = "Keyboard. Keys are drawn on a canvas."
     }
 
     private fun activate(spec: KeySpec) {

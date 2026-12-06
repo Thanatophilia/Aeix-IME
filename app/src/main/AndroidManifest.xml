@@ -4,6 +4,15 @@
         android:label="Aeix IME"
         android:supportsRtl="true"
         android:theme="@android:style/Theme.Material.Light.NoActionBar">
+        <activity
+            android:name=".KeyboardPreviewActivity"
+            android:exported="true"
+            android:label="Aeix IME preview">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
         <service
             android:name=".AeixInputMethodService"
             android:exported="true"
