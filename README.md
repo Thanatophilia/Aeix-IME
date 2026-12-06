@@ -67,3 +67,15 @@ AeixIME 是一款面向 Android 的开源输入法项目，目标是基于 Rime/
 ## 许可证
 
 方案书提出 GPL-3.0 作为项目目标许可证。仓库尚未添加许可证文件；项目代码、依赖、词库和模型的许可范围需经审查后确定。请勿将目标描述视为当前已授予的许可。
+
+## 当前开发工作
+
+Phase 0 正在进行。当前新增的 `ime-window-lab/` 是由 Android 系统实际调用的最小 Compose 输入法宿主，用来验证 Owner、生命周期和窗口边界；它不是已经验收的正式键盘。Insets padding 暂不预设，等设备证据出来后再记录到 ADR。
+
+- [Phase 0 状态与阻塞项](docs/research/phase-0-status.md)
+- [ADR-001：窗口与 Insets](docs/adr/ADR-001-keyboard-window-strategy.md)
+- [ADR-002：引擎 Session 与提交](docs/adr/ADR-002-engine-session-and-commit.md)
+- [ADR-003：Native 构建与 ABI](docs/adr/ADR-003-native-build-and-abi-policy.md)
+- [设备验证记录目录](docs/evidence/device/README.md)
+
+当前容器没有 Java、Gradle、Android SDK 或 adb；原型需要通过云端构建，并在真实设备/模拟器完成生命周期和 Insets 实测后才能判定 P0-A2/A1 通过。

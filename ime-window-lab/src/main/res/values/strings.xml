@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">AeixIME Window Lab</string>
+    <string name="ime_name">AeixIME Lab Keyboard</string>
+    <string name="ime_subtype">English</string>
+    <string name="lab_status_initial">Tap the key to update IME state.</string>
+</resources>
