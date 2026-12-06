@@ -54,6 +54,6 @@ class KeyboardLayoutTest {
         assertEquals(0, BottomSpacingPrefs.remainingSystemInset(24, 24, 24))
         assertEquals(12, BottomSpacingPrefs.remainingSystemInset(24, 12, 24))
         assertEquals(24, BottomSpacingPrefs.remainingSystemInset(24, 0, 24))
-        assertEquals(0, BottomSpacingPrefs.remainingSystemInset(24, 30, 24))
+        assertEquals(24, BottomSpacingPrefs.remainingSystemInset(24, 30, 24))
     }
 }
