@@ -71,8 +71,8 @@ class KeyboardDeviceTest {
             assertEquals("User spacing must not change key area height", originalKeyboard.height(), raisedKeyboard.height())
             screenshot("portrait-bottom-spacing-24dp")
             BottomSpacingPrefs.set(instrumentation.targetContext, 0)
-            assertTrue(device.wait(Until.findObject(By.desc("Keyboard bottom spacing")), 5000) != null)
-            assertEquals(0, device.findObject(By.desc("Keyboard bottom spacing")).visibleBounds.height())
+            device.waitForIdle()
+            assertEquals("Zero spacing should restore key position", originalKeyboard.top, keyboard().top)
             screenshot("portrait-letters")
             typeLetters()
             val alphabet = "qwertyuiopasdfghjklzxcvbnm"

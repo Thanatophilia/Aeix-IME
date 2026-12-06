@@ -10,7 +10,6 @@ import android.view.WindowManager
 import android.content.SharedPreferences
 import android.graphics.Point
 import android.widget.LinearLayout
-import android.widget.Space
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
 
@@ -27,7 +26,7 @@ class AeixInputMethodService : InputMethodService() {
             keyboard = it
             it.onKey = ::handleKey
         }
-        val spacing = Space(this).apply {
+        val spacing = View(this).apply {
             isClickable = true
             contentDescription = "Keyboard bottom spacing"
             setOnTouchListener { _, _ -> true }
