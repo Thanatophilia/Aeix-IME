@@ -35,6 +35,9 @@ class KeyboardDeviceTest {
         assertTrue("Expected editor text: $expected", device.wait(Until.hasObject(By.desc("Aeix test editor").text(expected)), 5000))
     }
     private fun screenshot(name: String) {
+        device.waitForIdle()
+        instrumentation.waitForIdleSync()
+        android.os.SystemClock.sleep(100) // Allow the Canvas frame to reach the display.
         val dir = File(instrumentation.targetContext.getExternalFilesDir(null), "aeix-tests")
         dir.mkdirs()
         assertTrue(device.takeScreenshot(File(dir, "$name.png")))
@@ -91,9 +94,13 @@ class KeyboardDeviceTest {
             tap(.545f, 3) // space
             tap(.805f, 3) // period
             assertEditor(alphabet + "QwQW10, .")
+            tap(.925f, 3) // Newline in a multiline editor
+            tap(.05f, 0)
+            val typed = alphabet + "QwQW10, .\nq"
+            assertEditor(typed)
             // A tap toggles language without opening a picker.
             tap(.28f, 3)
-            assertEditor(alphabet + "QwQW10, .")
+            assertEditor(typed)
             keyboard()
             screenshot("portrait-language")
             // Long press opens the system picker, without committing any text.
@@ -108,10 +115,10 @@ class KeyboardDeviceTest {
             keyboard()
             device.waitForIdle()
             assertHeight(true)
+            assertEditor(typed) // Rotation must preserve the demo editor contents.
             screenshot("landscape-letters")
-            val before = device.findObject(By.desc("Aeix test editor")).text
             typeLetters()
-            assertEditor(before + alphabet)
+            assertEditor(typed + alphabet)
         } catch (failure: Throwable) {
             screenshot("failure")
             throw failure

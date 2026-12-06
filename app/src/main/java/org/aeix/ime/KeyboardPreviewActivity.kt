@@ -54,6 +54,7 @@ class KeyboardPreviewActivity : Activity() {
         }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         root.addView(buttons)
         val editor = EditText(this).apply {
+            id = android.R.id.edit
             contentDescription = "Aeix test editor"
             hint = "在此测试字母、大小写和符号"
             gravity = Gravity.TOP or Gravity.START

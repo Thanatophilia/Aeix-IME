@@ -11,3 +11,11 @@ Open this project in Android Studio or run `gradle assembleDebug` with JDK 17 an
 Install `app/build/outputs/apk/debug/app-debug.apk`, then enable **Aeix IME** under Android Settings → System → Languages & input → On-screen keyboard. Select it from the keyboard switcher when editing text.
 
 The current English/Chinese key toggles the keyboard's language indicator. Chinese conversion is not included yet; letters are committed directly until the Rime engine is integrated.
+
+## Basic keyboard (0.1.1)
+
+The custom Canvas view measures its height at 256 dp in portrait and up to 184 dp in landscape, with a further cap for small windows. The IME reserves system navigation insets and keeps the application editor visible instead of using fullscreen extract mode. Layout cells are shared by drawing and touch hit testing; the second QWERTY row is centred with equal letter widths.
+
+Shift supports one uppercase letter and double-tap caps lock. The bottom row provides a symbol page, comma, language indicator, space, period, and the editor action/Enter key. Long-press the globe to open Android's input method picker. The launcher is a setup screen and real multiline editor, not an embedded keyboard preview.
+
+CI runs geometry tests and an Android 35 emulator check against the real enabled IME. The device check taps all 26 letters in portrait and landscape, tests Shift and caps lock, deletion, symbols, punctuation, space, newline, the system picker, and editor text preservation on rotation. Screenshots and instrumentation results are saved as `keyboard-device-evidence`.
