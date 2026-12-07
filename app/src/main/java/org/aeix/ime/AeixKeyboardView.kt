@@ -1,7 +1,6 @@
 package org.aeix.ime
 
 import android.content.Context
-import android.content.res.Configuration
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.RectF
@@ -9,7 +8,6 @@ import android.os.SystemClock
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewConfiguration
-import kotlin.math.min
 
 /** One Canvas, with the same geometry used by painting and touch hit testing. */
 class AeixKeyboardView(context: Context) : View(context) {
@@ -44,12 +42,10 @@ class AeixKeyboardView(context: Context) : View(context) {
     }
 
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
-        val landscape = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
-        val screenHeight = resources.configuration.screenHeightDp.toFloat()
-        val heightDp = min(if (landscape) 184f else 256f, screenHeight * if (landscape) .5f else .44f)
+        // InputAreaView assigns the remaining budget after measuring its header.
         setMeasuredDimension(
             resolveSize(resources.displayMetrics.widthPixels, widthMeasureSpec),
-            resolveSize(dp(heightDp).toInt(), heightMeasureSpec)
+            resolveSize(0, heightMeasureSpec)
         )
     }
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
@@ -95,7 +91,7 @@ class AeixKeyboardView(context: Context) : View(context) {
                     KeyAction.ENTER -> enterLabel
                     else -> key.label
                 }
-                textPaint.textSize = dp(if (label.length > 2) 14f else 22f)
+                textPaint.textSize = minOf(dp(if (label.length > 2) 14f else 22f), rect.height() * .7f)
                 val maxTextWidth = (rect.width() - dp(6f)).coerceAtLeast(1f)
                 val textWidth = textPaint.measureText(label)
                 if (textWidth > maxTextWidth) textPaint.textSize *= maxTextWidth / textWidth
@@ -105,7 +101,7 @@ class AeixKeyboardView(context: Context) : View(context) {
         }
     }
     private fun drawGlobe(canvas: Canvas, x: Float, y: Float) {
-        val radius = dp(9f)
+        val radius = minOf(dp(9f), rect.width() * .3f, rect.height() * .3f)
         paint.color = textPaint.color
         paint.style = Paint.Style.STROKE
         paint.strokeWidth = dp(1.4f)

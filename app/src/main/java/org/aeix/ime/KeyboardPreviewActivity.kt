@@ -42,7 +42,7 @@ class KeyboardPreviewActivity : Activity() {
             }
         }
         root.addView(TextView(this).apply {
-            text = if (landscape) "Aeix IME · 0.1.4" else "Aeix IME · 0.1.4\n基础键盘测试，尚未接入拼音转换"
+            text = if (landscape) "Aeix IME · 0.1.5" else "Aeix IME · 0.1.5\n基础键盘测试，尚未接入拼音转换"
             textSize = 18f
             setTextColor(Color.DKGRAY)
         })
@@ -56,6 +56,31 @@ class KeyboardPreviewActivity : Activity() {
             setOnClickListener { (getSystemService(INPUT_METHOD_SERVICE) as InputMethodManager).showInputMethodPicker() }
         }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         root.addView(buttons)
+        val controls = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        val heightControl = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        val heightLabel = TextView(this).apply {
+            textSize = 14f
+            setTextColor(Color.DKGRAY)
+        }
+        val heightSlider = SeekBar(this).apply {
+            max = KeyboardHeightPrefs.MAX_PERCENT - KeyboardHeightPrefs.MIN_PERCENT
+            progress = KeyboardHeightPrefs.get(this@KeyboardPreviewActivity) - KeyboardHeightPrefs.MIN_PERCENT
+            contentDescription = "输入区高度百分比"
+            setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                override fun onProgressChanged(seekBar: SeekBar, progress: Int, fromUser: Boolean) {
+                    val percent = progress + KeyboardHeightPrefs.MIN_PERCENT
+                    heightLabel.text = "输入区高度：$percent%"
+                    if (fromUser) KeyboardHeightPrefs.set(this@KeyboardPreviewActivity, percent)
+                }
+                override fun onStartTrackingTouch(seekBar: SeekBar) = Unit
+                override fun onStopTrackingTouch(seekBar: SeekBar) = Unit
+            })
+        }
+        heightLabel.text = "输入区高度：${KeyboardHeightPrefs.get(this)}%"
+        heightControl.addView(heightLabel)
+        heightControl.addView(heightSlider)
+        controls.addView(heightControl, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        val spacingControl = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         val spacingLabel = TextView(this).apply {
             textSize = 14f
             setTextColor(Color.DKGRAY)
@@ -66,16 +91,23 @@ class KeyboardPreviewActivity : Activity() {
             contentDescription = "键盘底部留白"
             setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
                 override fun onProgressChanged(seekBar: SeekBar, progress: Int, fromUser: Boolean) {
-                    spacingLabel.text = "键盘底部留白：${progress}dp（横竖屏分别保存）"
+                    spacingLabel.text = "底部留白：${progress}dp"
                     if (fromUser) BottomSpacingPrefs.set(this@KeyboardPreviewActivity, progress)
                 }
                 override fun onStartTrackingTouch(seekBar: SeekBar) = Unit
                 override fun onStopTrackingTouch(seekBar: SeekBar) = Unit
             })
         }
-        spacingLabel.text = "键盘底部留白：${spacingSlider.progress}dp（横竖屏分别保存）"
-        root.addView(spacingLabel)
-        root.addView(spacingSlider)
+        spacingLabel.text = "底部留白：${spacingSlider.progress}dp"
+        spacingControl.addView(spacingLabel)
+        spacingControl.addView(spacingSlider)
+        controls.addView(spacingControl, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        root.addView(controls)
+        if (!landscape) root.addView(TextView(this).apply {
+            text = "横竖屏分别保存；高度不含系统导航区和底部留白"
+            textSize = 12f
+            setTextColor(Color.DKGRAY)
+        })
         val editor = EditText(this).apply {
             id = android.R.id.edit
             contentDescription = "Aeix test editor"

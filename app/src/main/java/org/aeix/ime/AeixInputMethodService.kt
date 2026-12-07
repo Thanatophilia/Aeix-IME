@@ -26,6 +26,7 @@ class AeixInputMethodService : InputMethodService() {
             keyboard = it
             it.onKey = ::handleKey
         }
+        val inputArea = InputAreaView(this, view)
         val spacing = View(this).apply {
             isClickable = true
             contentDescription = "Keyboard bottom spacing"
@@ -44,13 +45,14 @@ class AeixInputMethodService : InputMethodService() {
         spacingPreferences = prefs
         spacingListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
             if (key == "bottom_spacing_portrait_dp" || key == "bottom_spacing_landscape_dp") updateSpacing()
+            if (key == "height_percent_portrait" || key == "height_percent_landscape") inputArea.requestLayout()
         }.also(prefs::registerOnSharedPreferenceChangeListener)
 
         return LinearLayout(this).apply {
             layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
             orientation = LinearLayout.VERTICAL
             setBackgroundColor(0xFFE5E9EF.toInt())
-            addView(view, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+            addView(inputArea, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
             addView(spacing)
             // Android 15 draws IME windows edge to edge. Keep the last key row
             // above the system navigation controls, independently from user spacing.

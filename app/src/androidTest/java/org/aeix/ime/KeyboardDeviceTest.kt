@@ -7,7 +7,10 @@ import android.view.WindowInsets
 import android.view.WindowManager
 import android.view.inspector.WindowInspector
 import android.view.inputmethod.InputMethodManager
+import android.view.accessibility.AccessibilityNodeInfo
+import android.os.Bundle
 import android.widget.EditText
+import android.widget.TextView
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
@@ -44,7 +47,7 @@ class KeyboardDeviceTest {
         }
     }
 
-    private data class Geometry(val keyboard: Rect, val screen: Rect, val systemInset: Int, val measuredHeight: Int)
+    private data class Geometry(val keyboard: Rect, val area: Rect, val screen: Rect, val systemInset: Int, val measuredHeight: Int)
 
     /** Read the real IME View and system WindowInsets, independently of production calculations. */
     private fun geometry(): Geometry? {
@@ -65,8 +68,12 @@ class KeyboardDeviceTest {
             } else 0
             val position = IntArray(2)
             view.getLocationOnScreen(position)
+            val area = view.parent as View
+            val areaPosition = IntArray(2)
+            area.getLocationOnScreen(areaPosition)
             val wm = view.context.getSystemService(android.content.Context.WINDOW_SERVICE) as WindowManager
             result = Geometry(Rect(position[0], position[1], position[0] + view.width, position[1] + view.height),
+                Rect(areaPosition[0], areaPosition[1], areaPosition[0] + area.width, areaPosition[1] + area.height),
                 wm.currentWindowMetrics.bounds, expected, view.measuredHeight)
         }
         return result
@@ -127,13 +134,51 @@ class KeyboardDeviceTest {
         dir.mkdirs()
         assertTrue(device.takeScreenshot(File(dir, "$name.png")))
     }
-    private fun assertHeight(landscape: Boolean) {
-        val rect = keyboard()
-        val density = instrumentation.targetContext.resources.displayMetrics.density
-        val heightDp = rect.height() / density
-        assertTrue("Keyboard height is $heightDp dp", heightDp in (if (landscape) 120f..185f else 200f..257f))
-        assertTrue("Editor should remain visible", rect.top > device.displayHeight / 3)
-        assertTrue("Keyboard should use available width", rect.width() > device.displayWidth * .85f)
+    private fun assertHeight(landscape: Boolean, percent: Int = 30, headerPx: Int = 0) {
+        val deadline = android.os.SystemClock.uptimeMillis() + 8000
+        var last: Geometry? = null
+        var matching = 0
+        while (android.os.SystemClock.uptimeMillis() < deadline) {
+            val current = geometry()
+            val expectedHeight = current?.let { kotlin.math.round(it.screen.height() * percent / 100f).toInt() }
+            if (current != null && (current.screen.width() > current.screen.height()) == landscape &&
+                current.area.height() == expectedHeight && current.keyboard.height() == expectedHeight - headerPx && current == last
+            ) matching++ else matching = 0
+            last = current
+            if (matching >= 3) {
+                assertTrue("Editor should remain visible", current!!.area.top > current.screen.height() / 3)
+                assertTrue("Keyboard should use available width", current.keyboard.width() > current.screen.width() * .85f)
+                val dir = File(instrumentation.targetContext.getExternalFilesDir(null), "aeix-tests").apply { mkdirs() }
+                File(dir, "height-geometry.txt").appendText("percent=$percent landscape=$landscape headerPx=$headerPx $current\n")
+                return
+            }
+            android.os.SystemClock.sleep(100)
+        }
+        fail("Input area should be $percent% of the window, landscape=$landscape headerPx=$headerPx; actual=$last")
+    }
+
+    private fun adjustHeightSlider(percent: Int) {
+        instrumentation.runOnMainSync {
+            val slider = WindowInspector.getGlobalWindowViews().firstNotNullOfOrNull { root ->
+                findView(root) { it.contentDescription == "输入区高度百分比" }
+            } ?: error("Height percentage slider is missing")
+            assertTrue(slider.performAccessibilityAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_SET_PROGRESS.id,
+                Bundle().apply { putFloat(AccessibilityNodeInfo.ACTION_ARGUMENT_PROGRESS_VALUE, (percent - 20).toFloat()) }))
+            assertEquals("Slider must save the new percentage", percent, KeyboardHeightPrefs.get(instrumentation.targetContext))
+        }
+    }
+
+    private fun showTestHeader(heightPx: Int) {
+        // A stand-in for the future composition/candidate views must share the same budget.
+        instrumentation.runOnMainSync {
+            val area = WindowInspector.getGlobalWindowViews().firstNotNullOfOrNull { root ->
+                findView(root) { it is InputAreaView && it.isShown }
+            } as? InputAreaView ?: error("Input area is missing")
+            area.headerArea.removeAllViews()
+            if (heightPx > 0) area.headerArea.addView(TextView(area.context).apply { text = "Test header" },
+                ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, heightPx))
+            area.headerArea.visibility = if (heightPx > 0) View.VISIBLE else View.GONE
+        }
     }
     @Test fun realImePortraitAndLandscape() {
         try {
@@ -148,6 +193,17 @@ class KeyboardDeviceTest {
             keyboard()
             device.waitForIdle()
             android.os.SystemClock.sleep(300)
+            assertHeight(false)
+            screenshot("portrait-height-30-percent")
+            for (percent in listOf(20, 35, 50, 30)) {
+                adjustHeightSlider(percent)
+                assertHeight(false, percent)
+                assertBottomSpacing(0)
+            }
+            val headerPx = (48 * instrumentation.targetContext.resources.displayMetrics.density + .5f).toInt()
+            showTestHeader(headerPx)
+            assertHeight(false, headerPx = headerPx)
+            showTestHeader(0)
             assertHeight(false)
             val originalKeyboard = assertBottomSpacing(0)
             setSpacing(24)
@@ -222,6 +278,14 @@ class KeyboardDeviceTest {
             screenshot("landscape-letters")
             typeLetters()
             assertEditor(typed + alphabet)
+            adjustHeightSlider(40)
+            assertHeight(true, 40)
+            device.setOrientationNatural()
+            device.waitForIdle()
+            focusEditor()
+            keyboard()
+            assertHeight(false, 30) // Landscape changes must not alter the portrait setting.
+            assertBottomSpacing(0)
         } catch (failure: Throwable) {
             screenshot("failure")
             throw failure

@@ -63,4 +63,12 @@ class KeyboardLayoutTest {
         assertEquals(48, BottomSpacingPrefs.systemBottomInsetPx(navPx = 0, mandatoryGesturePx = 0, systemGesturePx = 20, navFramePx = 48))
         assertEquals(0, BottomSpacingPrefs.systemBottomInsetPx(navPx = 0, mandatoryGesturePx = 0, systemGesturePx = 0, navFramePx = 48))
     }
+
+    @Test fun inputAreaUsesPercentageOfWholeWindowInPixels() {
+        // Current GT Neo6 display setting: 2376px / density 3 => ~238dp at 30%.
+        assertEquals(713, KeyboardHeightPrefs.heightPx(2376, 30))
+        assertEquals(576, KeyboardHeightPrefs.heightPx(1920, 30))
+        assertEquals(324, KeyboardHeightPrefs.heightPx(1080, 30))
+        assertEquals(672, KeyboardHeightPrefs.heightPx(1920, 35))
+    }
 }
