@@ -35,6 +35,40 @@ class KeyboardLayoutTest {
         assertEquals(a.left, 400f - l.right, .01f)
     }
 
+    @Test fun candidatePageGridFillsKeyboardAreaAndKeepsTargetsDistinct() {
+        val candidates = listOf("你好", "你", "拟", "尼", "呢", "泥", "妮", "倪", "腻")
+        for ((width, height, landscape, columns) in listOf(
+            GridCase(360f, 148f, false, 3),
+            GridCase(640f, 98f, true, 5),
+            GridCase(240f, 148f, false, 3),
+            GridCase(480f, 120f, true, 5)
+        )) {
+            val cells = KeyboardLayout.candidateCells(width, height, candidates, landscape)
+            assertEquals("Every Rime candidate must be shown: $landscape", candidates.size, cells.size)
+            val rows = (candidates.size + columns - 1) / columns
+            cells.forEachIndexed { index, cell ->
+                assertEquals(index, cell.index)
+                assertEquals(candidates[index], cell.text)
+                assertEquals(width / columns, cell.right - cell.left, .01f)
+                assertEquals(height / rows, cell.bottom - cell.top, .01f)
+                assertTrue(cell.left >= 0 && cell.top >= 0 && cell.right <= width && cell.bottom <= height)
+                val centerX = (cell.left + cell.right) / 2
+                val centerY = (cell.top + cell.bottom) / 2
+                assertEquals(listOf(cell), cells.filter { it.contains(centerX, centerY) })
+                for (other in cells.drop(index + 1)) {
+                    assertFalse("Candidate targets may not overlap", minOf(cell.right, other.right) -
+                        maxOf(cell.left, other.left) > .01f && minOf(cell.bottom, other.bottom) -
+                        maxOf(cell.top, other.top) > .01f)
+                }
+            }
+        }
+        assertTrue(KeyboardLayout.candidateCells(0f, 148f, candidates, false).isEmpty())
+        assertTrue(KeyboardLayout.candidateCells(360f, 0f, candidates, false).isEmpty())
+        assertTrue(KeyboardLayout.candidateCells(360f, 148f, emptyList(), false).isEmpty())
+    }
+
+    private data class GridCase(val width: Float, val height: Float, val landscape: Boolean, val columns: Int)
+
     @Test fun bottomRowOuterKeysAlignWithShiftAndDelete() {
         for (width in listOf(320f, 412f, 900f)) {
             val keys = KeyboardLayout.cells(width, 256f, false)

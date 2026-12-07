@@ -28,6 +28,7 @@ class AeixInputMethodService : InputMethodService() {
     private var inputArea: InputAreaView? = null
     private var preeditPopup: PreeditPopup? = null
     private var inputViewActive = false
+    private var candidatePageExpanded = false
     private var engine: RimeEngine? = null
     private var engineReady = false
     private var engineError = false
@@ -68,6 +69,7 @@ class AeixInputMethodService : InputMethodService() {
 
     override fun onCreateInputView(): View {
         preeditPopup?.close()
+        candidatePageExpanded = false
         val view = AeixKeyboardView(this).also {
             keyboard = it
             it.onKey = ::handleKey
@@ -79,6 +81,18 @@ class AeixInputMethodService : InputMethodService() {
             topBar = it
             it.onCandidate = { displayed, index -> enqueue(Command.Select(displayed, index)) }
             it.onPage = { displayed, next -> enqueue(Command.Page(displayed, next)) }
+            it.onExpandCandidates = {
+                if ((state?.candidates?.size ?: 0) > 1) {
+                    candidatePageExpanded = true
+                    renderComposition()
+                }
+            }
+            it.onCollapseCandidates = {
+                candidatePageExpanded = false
+                renderComposition()
+            }
+            it.onCandidateDelete = { handleKey(KeyAction.DELETE, "candidate-page") }
+            it.onCandidateEnter = { handleKey(KeyAction.ENTER, "candidate-page") }
             it.onSettings = {
                 startActivity(Intent(this, KeyboardPreviewActivity::class.java).addFlags(
                     Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP))
@@ -175,6 +189,7 @@ class AeixInputMethodService : InputMethodService() {
 
     override fun onFinishInputView(finishingInput: Boolean) {
         inputViewActive = false
+        candidatePageExpanded = false
         preeditPopup?.setActive(false)
         keyboard?.cancelPendingInputEvents()
         resetComposition()
@@ -182,6 +197,8 @@ class AeixInputMethodService : InputMethodService() {
     }
 
     override fun onWindowHidden() {
+        candidatePageExpanded = false
+        renderComposition()
         preeditPopup?.setActive(false)
         super.onWindowHidden()
     }
@@ -215,6 +232,7 @@ class AeixInputMethodService : InputMethodService() {
         inputGeneration++
         pending.clear()
         processing = false
+        candidatePageExpanded = false
         state = null
         currentInputConnection?.finishComposingText()
         engine?.clear { }
@@ -277,8 +295,10 @@ class AeixInputMethodService : InputMethodService() {
             else -> ""
         }
         val displayedState = state.takeIf { chineseMode }
+        if (candidatePageExpanded && displayedState?.candidates.isNullOrEmpty()) candidatePageExpanded = false
         preeditPopup?.render(displayedState?.preedit?.ifEmpty { displayedState.input }.orEmpty(), status, engineError)
-        topBar?.render(displayedState)
+        keyboard?.setCandidatePage(displayedState.takeIf { candidatePageExpanded })
+        topBar?.render(displayedState, candidatePageExpanded)
     }
 
     /** Process one command at a time; stale callbacks cannot write into a new editor. */
@@ -374,6 +394,7 @@ class AeixInputMethodService : InputMethodService() {
 
     private fun switchLanguage() {
         chineseMode = !chineseMode
+        candidatePageExpanded = false
         getSharedPreferences("input-language", MODE_PRIVATE).edit().putBoolean("chinese", chineseMode).apply()
         renderComposition()
     }

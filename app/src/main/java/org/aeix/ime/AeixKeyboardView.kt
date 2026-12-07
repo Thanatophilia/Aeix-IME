@@ -3,15 +3,20 @@ package org.aeix.ime
 import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Paint
+import android.graphics.Rect
 import android.graphics.RectF
 import android.graphics.drawable.Drawable
+import android.view.AccessibilityEvent
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewConfiguration
+import android.view.accessibility.AccessibilityNodeInfo
+import android.view.accessibility.AccessibilityNodeProvider
 
 /** One Canvas, with the same geometry used by painting and touch hit testing. */
 class AeixKeyboardView(context: Context) : View(context) {
     internal var onKey: (KeyAction, String) -> Unit = { _, _ -> }
+    internal var onCandidate: (RimeState, Int) -> Unit = { _, _ -> }
     internal var onDeleteRepeatingStopped: () -> Unit = {}
     private var caps = false
     private var capsLocked = false
@@ -20,7 +25,59 @@ class AeixKeyboardView(context: Context) : View(context) {
     private var shiftTapAt = 0L
     private var enterLabel = "↵"
     private var cells = emptyList<KeyCell>()
-    private data class Touch(val cell: KeyCell, var consumed: Boolean = false)
+    private var candidatePage: RimeState? = null
+    private val candidateAccessibilityProvider = object : AccessibilityNodeProvider() {
+        override fun createAccessibilityNodeInfo(virtualViewId: Int): AccessibilityNodeInfo? {
+            val state = candidatePage ?: return null
+            if (virtualViewId == AccessibilityNodeProvider.HOST_VIEW_ID) {
+                return AccessibilityNodeInfo.obtain(this@AeixKeyboardView).also { host ->
+                    onInitializeAccessibilityNodeInfo(host)
+                }
+            }
+            val candidate = state.candidates.getOrNull(virtualViewId) ?: return null
+            val landscape = resources.configuration.orientation ==
+                android.content.res.Configuration.ORIENTATION_LANDSCAPE
+            val cell = KeyboardLayout.candidateCells(width.toFloat(), height.toFloat(), state.candidates, landscape)
+                .getOrNull(virtualViewId) ?: return null
+            return AccessibilityNodeInfo.obtain().apply {
+                setSource(this@AeixKeyboardView, virtualViewId)
+                setParent(this@AeixKeyboardView)
+                packageName = context.packageName
+                className = android.widget.Button::class.java.name
+                text = candidate
+                contentDescription = "候选 ${virtualViewId + 1} $candidate"
+                isClickable = true
+                isFocusable = true
+                isEnabled = true
+                isVisibleToUser = this@AeixKeyboardView.isShown
+                setBoundsInParent(Rect(cell.left.toInt(), cell.top.toInt(), cell.right.toInt(), cell.bottom.toInt()))
+                addAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_CLICK)
+            }
+        }
+
+        override fun findAccessibilityNodeInfosByText(text: String, virtualViewId: Int): List<AccessibilityNodeInfo> {
+            val state = candidatePage ?: return emptyList()
+            return state.candidates.indices.mapNotNull { index ->
+                createAccessibilityNodeInfo(index)?.takeIf {
+                    it.text?.toString()?.contains(text, ignoreCase = true) == true ||
+                        it.contentDescription?.toString()?.contains(text, ignoreCase = true) == true
+                }
+            }
+        }
+
+        override fun performAction(virtualViewId: Int, action: Int, arguments: android.os.Bundle?): Boolean {
+            if (action != AccessibilityNodeInfo.ACTION_CLICK) return false
+            val state = candidatePage ?: return false
+            if (state.candidates.getOrNull(virtualViewId) == null) return false
+            onCandidate(state, virtualViewId)
+            return true
+        }
+    }
+    private sealed interface TouchTarget {
+        data class Key(val cell: KeyCell) : TouchTarget
+        data class Candidate(val cell: CandidateCell) : TouchTarget
+    }
+    private data class Touch(val target: TouchTarget, var consumed: Boolean = false)
     private val touches = mutableMapOf<Int, Touch>()
     private var repeatingDeletePointerId: Int? = null
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -36,7 +93,9 @@ class AeixKeyboardView(context: Context) : View(context) {
     private val enterIcon = requireNotNull(context.getDrawable(R.drawable.ic_key_enter))
     private val languageIcon = requireNotNull(context.getDrawable(R.drawable.ic_key_language))
     private val longPress = Runnable {
-        touches.values.firstOrNull { it.cell.key.action == KeyAction.LANGUAGE && !it.consumed }?.let {
+        touches.values.firstOrNull {
+            (it.target as? TouchTarget.Key)?.cell?.key?.action == KeyAction.LANGUAGE && !it.consumed
+        }?.let {
             it.consumed = true
             onKey(KeyAction.LANGUAGE, "picker")
             invalidate()
@@ -46,7 +105,8 @@ class AeixKeyboardView(context: Context) : View(context) {
         override fun run() {
             val pointerId = repeatingDeletePointerId ?: return
             val touch = touches[pointerId]
-            if (touch == null || touch.consumed || touch.cell.key.action != KeyAction.DELETE) {
+            val key = (touch?.target as? TouchTarget.Key)?.cell?.key
+            if (touch == null || touch.consumed || key?.action != KeyAction.DELETE) {
                 repeatingDeletePointerId = null
                 return
             }
@@ -88,15 +148,35 @@ class AeixKeyboardView(context: Context) : View(context) {
         chineseMode = chinese
         invalidate()
     }
+    fun setCandidatePage(state: RimeState?) {
+        val page = state?.takeIf { it.candidates.isNotEmpty() }
+        if (candidatePage === page) return
+        cancelTouches()
+        candidatePage = page
+        contentDescription = if (page == null) "Aeix keyboard" else "Aeix candidate page"
+        invalidate()
+        sendAccessibilityEvent(AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED)
+    }
+    override fun getAccessibilityNodeProvider(): AccessibilityNodeProvider? =
+        candidateAccessibilityProvider.takeIf { candidatePage != null }
+
+    override fun onInitializeAccessibilityNodeInfo(info: AccessibilityNodeInfo) {
+        super.onInitializeAccessibilityNodeInfo(info)
+        candidatePage?.candidates?.indices?.forEach { info.addChild(this, it) }
+    }
     private fun rebuildCells() {
         cells = KeyboardLayout.cells(width.toFloat(), height.toFloat(), symbols)
     }
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
+        candidatePage?.let { drawCandidatePage(canvas, it); return }
         val gap = dp(2.5f)
         cells.forEach { cell ->
             val key = cell.key
-            val pressed = touches.values.any { it.cell == cell && !it.consumed }
+            val pressed = touches.values.any {
+                (it.target as? TouchTarget.Key)?.cell == cell && !it.consumed
+            }
+            textPaint.color = 0xFF20242A.toInt()
             val activeShift = key.action == KeyAction.SHIFT && caps
             paint.color = when {
                 pressed -> 0xFFB7C9E2.toInt()
@@ -131,6 +211,30 @@ class AeixKeyboardView(context: Context) : View(context) {
             }
         }
     }
+    private fun drawCandidatePage(canvas: Canvas, state: RimeState) {
+        val landscape = resources.configuration.orientation ==
+            android.content.res.Configuration.ORIENTATION_LANDSCAPE
+        val gap = dp(2.5f)
+        KeyboardLayout.candidateCells(width.toFloat(), height.toFloat(), state.candidates, landscape).forEach { cell ->
+            val pressed = touches.values.any {
+                (it.target as? TouchTarget.Candidate)?.cell == cell && !it.consumed
+            }
+            rect.set(cell.left + gap, cell.top + gap, cell.right - gap, cell.bottom - gap)
+            paint.color = when {
+                pressed -> 0xFFB7C9E2.toInt()
+                cell.index == 0 -> 0xFFDCE8F7.toInt()
+                else -> 0xFFFFFFFF.toInt()
+            }
+            canvas.drawRoundRect(rect, dp(7f), dp(7f), paint)
+            textPaint.color = if (cell.index == 0) 0xFF24578C.toInt() else 0xFF20242A.toInt()
+            textPaint.textSize = minOf(dp(22f), rect.height() * .58f)
+            val maxTextWidth = (rect.width() - dp(12f)).coerceAtLeast(1f)
+            val textWidth = textPaint.measureText(cell.text)
+            if (textWidth > maxTextWidth) textPaint.textSize *= maxTextWidth / textWidth
+            val baseline = rect.centerY() - (textPaint.ascent() + textPaint.descent()) / 2
+            canvas.drawText(cell.text, rect.centerX(), baseline, textPaint)
+        }
+    }
     private fun drawIcon(canvas: Canvas, icon: Drawable, bounds: RectF, locked: Boolean) {
         val size = minOf(dp(24f), bounds.width() * .7f, bounds.height() * .65f)
         val left = bounds.centerX() - size / 2f
@@ -150,10 +254,19 @@ class AeixKeyboardView(context: Context) : View(context) {
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN, MotionEvent.ACTION_POINTER_DOWN -> {
                 if (event.actionMasked == MotionEvent.ACTION_DOWN) cancelTouches()
-                cells.firstOrNull { it.contains(event.getX(index), event.getY(index)) }?.let {
-                    val touch = Touch(it)
+                val target = candidatePage?.let { state ->
+                    val landscape = resources.configuration.orientation ==
+                        android.content.res.Configuration.ORIENTATION_LANDSCAPE
+                    KeyboardLayout.candidateCells(width.toFloat(), height.toFloat(), state.candidates, landscape)
+                        .firstOrNull { it.contains(event.getX(index), event.getY(index)) }
+                        ?.let { TouchTarget.Candidate(it) }
+                } ?: cells.firstOrNull { it.contains(event.getX(index), event.getY(index)) }
+                    ?.let(TouchTarget::Key)
+                target?.let { target ->
+                    val touch = Touch(target)
                     touches[id] = touch
-                    when (it.key.action) {
+                    val key = (target as? TouchTarget.Key)?.cell?.key
+                    when (key?.action) {
                         KeyAction.LANGUAGE -> postDelayed(longPress, ViewConfiguration.getLongPressTimeout().toLong())
                         KeyAction.DELETE -> {
                             // Delete once immediately; the long-press delay applies to repeats.
@@ -161,7 +274,7 @@ class AeixKeyboardView(context: Context) : View(context) {
                                 repeatingDeletePointerId = id
                                 postDelayed(repeatDelete, ViewConfiguration.getLongPressTimeout().toLong())
                             }
-                            activate(it.key, event.eventTime)
+                            activate(key, event.eventTime)
                         }
                         else -> Unit
                     }
@@ -170,9 +283,13 @@ class AeixKeyboardView(context: Context) : View(context) {
             MotionEvent.ACTION_MOVE -> {
                 for (i in 0 until event.pointerCount) {
                     touches[event.getPointerId(i)]?.let { touch ->
-                        if (!touch.cell.contains(event.getX(i), event.getY(i))) {
+                        val contains = when (val target = touch.target) {
+                            is TouchTarget.Key -> target.cell.contains(event.getX(i), event.getY(i))
+                            is TouchTarget.Candidate -> target.cell.contains(event.getX(i), event.getY(i))
+                        }
+                        if (!contains) {
                             touch.consumed = true
-                            when (touch.cell.key.action) {
+                            when ((touch.target as? TouchTarget.Key)?.cell?.key?.action) {
                                 KeyAction.LANGUAGE -> removeCallbacks(longPress)
                                 KeyAction.DELETE -> if (repeatingDeletePointerId == event.getPointerId(i)) {
                                     stopRepeatingDelete()
@@ -185,12 +302,21 @@ class AeixKeyboardView(context: Context) : View(context) {
             }
             MotionEvent.ACTION_UP, MotionEvent.ACTION_POINTER_UP -> {
                 touches.remove(id)?.let { touch ->
-                    if (touch.cell.key.action == KeyAction.LANGUAGE) removeCallbacks(longPress)
-                    if (touch.cell.key.action == KeyAction.DELETE && repeatingDeletePointerId == id) {
+                    val key = (touch.target as? TouchTarget.Key)?.cell?.key
+                    if (key?.action == KeyAction.LANGUAGE) removeCallbacks(longPress)
+                    if (key?.action == KeyAction.DELETE && repeatingDeletePointerId == id) {
                         stopRepeatingDelete()
                     }
-                    if (!touch.consumed && touch.cell.contains(event.getX(index), event.getY(index))) {
-                        if (touch.cell.key.action != KeyAction.DELETE) activate(touch.cell.key, event.eventTime)
+                    val contains = when (val target = touch.target) {
+                        is TouchTarget.Key -> target.cell.contains(event.getX(index), event.getY(index))
+                        is TouchTarget.Candidate -> target.cell.contains(event.getX(index), event.getY(index))
+                    }
+                    if (!touch.consumed && contains) {
+                        when (val target = touch.target) {
+                            is TouchTarget.Key -> if (target.cell.key.action != KeyAction.DELETE)
+                                activate(target.cell.key, event.eventTime)
+                            is TouchTarget.Candidate -> candidatePage?.let { onCandidate(it, target.cell.index) }
+                        }
                         performClick()
                     }
                 }

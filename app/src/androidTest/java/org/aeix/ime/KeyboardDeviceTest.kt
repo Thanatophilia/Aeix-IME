@@ -117,7 +117,8 @@ class KeyboardDeviceTest {
         error("unreachable")
     }
     private fun keyboard(): Rect {
-        val view = device.wait(Until.findObject(By.desc("Aeix keyboard")), 10000)
+        val view = device.wait(Until.findObject(By.desc("Aeix keyboard")), 1500)
+            ?: device.wait(Until.findObject(By.desc("Aeix candidate page")), 8500)
         assertNotNull("Actual IME did not appear", view)
         return view!!.visibleBounds
     }
@@ -125,6 +126,16 @@ class KeyboardDeviceTest {
     private fun tap(x: Float, row: Int) {
         val rect = keyboard()
         assertTrue(device.click((rect.left + rect.width() * x).toInt(), (rect.top + rect.height() * (row + .5f) / 4).toInt()))
+    }
+    private fun tapCandidate(index: Int, landscape: Boolean, count: Int = 9) {
+        val bounds = keyboard()
+        val columns = minOf(count, if (landscape) 5 else 3)
+        val rows = (count + columns - 1) / columns
+        val column = index % columns
+        val row = index / columns
+        val x = bounds.left + bounds.width() * (column + .5f) / columns
+        val y = bounds.top + bounds.height() * (row + .5f) / rows
+        assertTrue("Candidate $index must receive its tap", device.click(x.toInt(), y.toInt()))
     }
     private fun typeLetters() {
         for (i in 0..9) tap((i + .5f) / 10, 0)
@@ -167,9 +178,19 @@ class KeyboardDeviceTest {
         assertSameBarBounds(stable, "Pinyin candidates")
         assertTrue("Candidates must replace the toolbar", device.wait(Until.gone(By.desc("Aeix toolbar")), 5000))
         assertFloatingPreedit(stable)
-        screenshot(if (landscape) "landscape-full-pinyin" else "portrait-full-pinyin")
-        device.findObject(By.text("你好")).click()
+        assertTrue("The compact candidates must expose an expand action", device.wait(Until.hasObject(By.desc("展开候选页")), 5000))
+        device.findObject(By.desc("展开候选页")).click()
+        assertTrue("The expanded candidate page must replace the letter keys", device.wait(Until.hasObject(By.desc("Aeix candidate page")), 5000))
+        assertTrue("The compact candidate strip must yield to the expanded page", device.wait(Until.gone(By.desc("Aeix candidates")), 5000))
+        assertTrue("Expanded candidates must remain individually accessible",
+            device.wait(Until.hasObject(By.desc("候选 1 你好")), 5000))
+        assertTrue("The floating preedit must stay visible on the candidate page", device.wait(Until.hasObject(By.desc("Aeix pinyin preedit")), 5000))
+        assertSameBarBounds(stable, "Expanded candidate page")
+        assertFloatingPreedit(stable)
+        screenshot(if (landscape) "landscape-candidate-page" else "portrait-candidate-page")
+        tapCandidate(0, landscape)
         assertEditor(original + "你好")
+        assertTrue("Selecting a candidate must close the expanded page", device.wait(Until.gone(By.desc("Aeix candidate page")), 5000))
         assertToolbar(stable, "Candidate committed")
         assertPreeditVisible(false, "The floating encoding should disappear after committing")
         typePinyin("zhongguo")
@@ -183,10 +204,15 @@ class KeyboardDeviceTest {
         typePinyin("nihao")
         assertEditor(committed + "nihao")
         assertEquals(helloBounds, awaitPreeditBounds("nihao"))
-        tap(.925f, 2)
+        device.findObject(By.desc("展开候选页")).click()
+        assertTrue("Candidate page must open before editing", device.wait(Until.hasObject(By.desc("Aeix candidate page")), 5000))
+        device.findObject(By.desc("候选页退格")).click()
         assertEditor(committed + "niha")
         val deletedBounds = awaitPreeditBounds("niha")
         assertTrue("Backspace must shrink the encoding popup", deletedBounds.width() < helloBounds.width())
+        assertSameBarBounds(stable, "Candidate-page Backspace")
+        device.findObject(By.desc("收起候选页")).click()
+        assertTrue("Closing the candidate page must restore the keyboard", device.wait(Until.gone(By.desc("Aeix candidate page")), 5000))
         repeat(3) { tap(.925f, 2) }
         assertEditor(committed + "n")
         val remainingLetter = awaitPreeditBounds("n")
@@ -210,19 +236,28 @@ class KeyboardDeviceTest {
         val originalCandidate = originalFirst!!.text
         val nextPage = device.wait(Until.findObject(By.desc("下一页候选")), 5000)
         assertNotNull("Candidate page button is missing", nextPage)
-        nextPage!!.click()
-        assertTrue("Previous page button must appear", device.wait(Until.hasObject(By.desc("上一页候选")), 5000))
+        device.findObject(By.desc("展开候选页")).click()
+        assertTrue("Expanded page must start at the first Rime page",
+            device.wait(Until.hasObject(By.desc("候选页 第1页")), 5000))
+        device.findObject(By.desc("下一页候选")).click()
+        assertTrue("Expanded page navigation must advance the Rime page",
+            device.wait(Until.hasObject(By.desc("候选页 第2页")), 5000))
         device.findObject(By.desc("上一页候选")).click()
+        assertTrue("Expanded page navigation must return to the previous page",
+            device.wait(Until.hasObject(By.desc("候选页 第1页")), 5000))
         val firstPage = device.wait(Until.findObject(By.desc("候选 1 $originalCandidate")), 5000)
         assertNotNull("Previous page must restore the first candidate", firstPage)
-        firstPage!!.click()
+        assertSameBarBounds(stable, "Expanded page previous/next navigation")
+        tapCandidate(0, landscape)
         assertEditor(committed + originalCandidate)
         tap(.925f, 2)
         assertEditor(committed)
 
         typePinyin("nihao")
-        tap(.925f, 3) // Enter commits raw pinyin before running editor actions.
+        device.findObject(By.desc("展开候选页")).click()
+        device.findObject(By.desc("候选页回车")).click() // Expanded-page Enter commits raw pinyin.
         assertEditor(committed + "nihao")
+        assertTrue("Expanded-page Enter must restore the keyboard", device.wait(Until.gone(By.desc("Aeix candidate page")), 5000))
         assertToolbar(stable, "Raw pinyin committed")
         repeat(5) { tap(.925f, 2) }
         assertEditor(committed)

@@ -14,9 +14,9 @@ Build an Android input method with an independent, customizable keyboard fronten
 - Keep the idle toolbar and active candidate row in the same permanent top-bar slot. The preedit remains a separate floating popup above that area.
 - Validate behavior on real Android IME windows, in portrait and landscape, with gesture and three-button navigation.
 
-## Current baseline: v0.2.3
+## Current baseline: v0.3.0
 
-The tagged baseline is v0.2.3.
+The previous tagged release is v0.2.3. The current implementation adds the planned candidate page.
 
 - Android IME frontend with a Canvas QWERTY keyboard: letters, Shift, Backspace, symbols, comma, language switch, Space, period, and Enter.
 - Shift supports one-shot uppercase and double-tap caps lock. Backspace repeats while held and stops on release, slide-off, cancellation, or keyboard dismissal.
@@ -26,13 +26,11 @@ The tagged baseline is v0.2.3.
 - Keyboard height defaults to 34% and is adjustable from 20% to 50%. Portrait and landscape heights are stored separately. System navigation insets and adjustable bottom spacing are handled outside the keyboard-height budget.
 - Android 35 emulator checks cover offline operation, portrait/landscape, gesture/three-button navigation, keyboard geometry, and preedit resizing.
 
-## Next: candidate page
+## Completed in v0.3.0: candidate page
 
-The current keyboard shows candidates in the shared top-bar slot, with horizontal scrolling and previous/next page controls. The next planned work is the candidate page.
+The compact top-bar candidate row keeps its horizontal scroll and previous/next controls. An expand action opens the current Rime candidate page as an adaptive grid in the existing key area. The expanded controls provide previous/next page, Backspace, Enter, and collapse actions. Candidate cells share their geometry for drawing, touch, and accessibility; selecting one commits it and closes the expanded page. The floating preedit remains independent, and opening/closing the page does not resize the host app or keyboard.
 
-The page's appearance, navigation, and interaction details have not yet been decided. Discuss and settle those before implementation. Preserve offline candidate selection and keep the floating preedit independent.
-
-## Then: offline double pinyin
+## Next: offline double pinyin
 
 Add double-pinyin input while preserving full pinyin. Both modes must work with the bundled engine and dictionary without network access.
 

@@ -7,6 +7,10 @@ internal data class KeyRow(val keys: List<KeySpec>, val leading: Float = 0f, val
 internal data class KeyCell(val key: KeySpec, val left: Float, val top: Float, val right: Float, val bottom: Float) {
     fun contains(x: Float, y: Float) = x >= left && x < right && y >= top && y < bottom
 }
+internal data class CandidateCell(val index: Int, val text: String,
+    val left: Float, val top: Float, val right: Float, val bottom: Float) {
+    fun contains(x: Float, y: Float) = x >= left && x < right && y >= top && y < bottom
+}
 
 internal object KeyboardLayout {
     private fun textRow(labels: List<String>) = labels.map { KeySpec(it, KeyAction.TEXT) }
@@ -40,6 +44,21 @@ internal object KeyboardLayout {
                 val right = x + key.weight * unit
                 KeyCell(key, x, index * rowHeight, right, (index + 1) * rowHeight).also { x = right }
             }
+        }
+    }
+
+    /** Expanded candidates use the same measured key area and adapt rows to orientation. */
+    fun candidateCells(width: Float, height: Float, candidates: List<String>, landscape: Boolean): List<CandidateCell> {
+        if (width <= 0f || height <= 0f || candidates.isEmpty()) return emptyList()
+        val columns = minOf(candidates.size, if (landscape) 5 else 3)
+        val rows = (candidates.size + columns - 1) / columns
+        val cellWidth = width / columns
+        val cellHeight = height / rows
+        return candidates.mapIndexed { index, text ->
+            val column = index % columns
+            val row = index / columns
+            CandidateCell(index, text, column * cellWidth, row * cellHeight,
+                (column + 1) * cellWidth, (row + 1) * cellHeight)
         }
     }
 }
