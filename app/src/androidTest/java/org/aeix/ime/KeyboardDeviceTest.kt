@@ -1,6 +1,13 @@
 package org.aeix.ime
 
 import android.graphics.Rect
+import android.view.View
+import android.view.ViewGroup
+import android.view.WindowInsets
+import android.view.WindowManager
+import android.view.inspector.WindowInspector
+import android.view.inputmethod.InputMethodManager
+import android.widget.EditText
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
@@ -15,6 +22,79 @@ import java.io.File
 class KeyboardDeviceTest {
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
     private val device = UiDevice.getInstance(instrumentation)
+    private fun findView(root: View, predicate: (View) -> Boolean): View? {
+        if (predicate(root)) return root
+        if (root is ViewGroup) for (i in 0 until root.childCount) {
+            findView(root.getChildAt(i), predicate)?.let { return it }
+        }
+        return null
+    }
+
+    private fun focusEditor() {
+        instrumentation.runOnMainSync {
+            val editor = WindowInspector.getGlobalWindowViews().firstNotNullOfOrNull {
+                findView(it) { view -> view is EditText && view.contentDescription == "Aeix test editor" }
+            } as? EditText ?: error("Editor is missing")
+            editor.requestFocus()
+            editor.setSelection(editor.text.length)
+            editor.post {
+                (editor.context.getSystemService(android.content.Context.INPUT_METHOD_SERVICE) as InputMethodManager)
+                    .showSoftInput(editor, InputMethodManager.SHOW_IMPLICIT)
+            }
+        }
+    }
+
+    private data class Geometry(val keyboard: Rect, val screen: Rect, val systemInset: Int, val measuredHeight: Int)
+
+    /** Read the real IME View and system WindowInsets, independently of production calculations. */
+    private fun geometry(): Geometry? {
+        var result: Geometry? = null
+        instrumentation.runOnMainSync {
+            val view = WindowInspector.getGlobalWindowViews().firstNotNullOfOrNull { root ->
+                findView(root) { it is AeixKeyboardView && it.isShown }
+            } ?: return@runOnMainSync
+            if (view.isLayoutRequested || view.width <= 0 || view.height <= 0) return@runOnMainSync
+            val insets = view.rootWindowInsets ?: return@runOnMainSync
+            val nav = insets.getInsets(WindowInsets.Type.navigationBars()).bottom
+            val mandatory = insets.getInsets(WindowInsets.Type.mandatorySystemGestures()).bottom
+            val gestures = insets.getInsets(WindowInsets.Type.systemGestures()).bottom
+            val expected = if (maxOf(nav, mandatory) > 0) maxOf(nav, mandatory) else if (gestures > 0) {
+                val id = view.resources.getIdentifier("navigation_bar_frame_height", "dimen", "android")
+                val frame = if (id > 0) view.resources.getDimensionPixelSize(id) else (48 * view.resources.displayMetrics.density).toInt()
+                maxOf(gestures, frame)
+            } else 0
+            val position = IntArray(2)
+            view.getLocationOnScreen(position)
+            val wm = view.context.getSystemService(android.content.Context.WINDOW_SERVICE) as WindowManager
+            result = Geometry(Rect(position[0], position[1], position[0] + view.width, position[1] + view.height),
+                wm.currentWindowMetrics.bounds, expected, view.measuredHeight)
+        }
+        return result
+    }
+
+    private fun assertBottomSpacing(extraDp: Int, landscape: Boolean = false): Rect {
+        val deadline = android.os.SystemClock.uptimeMillis() + 8000
+        var last: Geometry? = null
+        var matching = 0
+        val density = instrumentation.targetContext.resources.displayMetrics.density
+        while (android.os.SystemClock.uptimeMillis() < deadline) {
+            val current = geometry()
+            val expectedExtra = (extraDp * density + .5f).toInt()
+            val matchesOrientation = current != null && (current.screen.width() > current.screen.height()) == landscape
+            val expectedGap = (current?.systemInset ?: 0) + expectedExtra
+            if (matchesOrientation && kotlin.math.abs(current!!.screen.bottom - current.keyboard.bottom - expectedGap) <= 1 &&
+                current == last) matching++ else matching = 0
+            last = current
+            if (matching >= 3) {
+                val dir = File(instrumentation.targetContext.getExternalFilesDir(null), "aeix-tests").apply { mkdirs() }
+                File(dir, "bottom-geometry.txt").appendText("extraDp=$extraDp landscape=$landscape $current\n")
+                return current!!.keyboard
+            }
+            android.os.SystemClock.sleep(100)
+        }
+        fail("Bottom edge must equal system inset + ${extraDp}dp, landscape=$landscape; actual=$last")
+        error("unreachable")
+    }
     private fun keyboard(): Rect {
         val view = device.wait(Until.findObject(By.desc("Aeix keyboard")), 10000)
         assertNotNull("Actual IME did not appear", view)
@@ -64,33 +144,22 @@ class KeyboardDeviceTest {
             device.executeShellCommand("am start -W -n org.aeix.ime/.KeyboardPreviewActivity")
             val editor = device.wait(Until.findObject(By.desc("Aeix test editor")), 15000)
             assertNotNull("Test editor did not open", editor)
-            // The editor can shrink while the IME opens; its stale centre may
-            // land on a letter. Use its top edge, which stays above the IME.
-            val editorBounds = editor!!.visibleBounds
-            device.click(editorBounds.left + 20, editorBounds.top + 20)
+            focusEditor()
             keyboard()
             device.waitForIdle()
             android.os.SystemClock.sleep(300)
             assertHeight(false)
-            val originalKeyboard = keyboard()
+            val originalKeyboard = assertBottomSpacing(0)
             setSpacing(24)
             val spacing = device.wait(Until.findObject(By.desc("Keyboard bottom spacing")), 5000)
             assertNotNull("Adjustable bottom spacer is missing", spacing)
             assertEquals(24f, spacing!!.visibleBounds.height() / instrumentation.targetContext.resources.displayMetrics.density, 1f)
-            val raisedKeyboard = keyboard()
+            val raisedKeyboard = assertBottomSpacing(24)
             assertTrue("Bottom spacer should raise the keys", raisedKeyboard.top < originalKeyboard.top - 15)
             assertEquals("User spacing must not change key area height", originalKeyboard.height(), raisedKeyboard.height())
             screenshot("portrait-bottom-spacing-24dp")
             setSpacing(0)
-            val restored = device.wait(Until.findObject(By.desc("Aeix keyboard")), 5000)
-            assertNotNull(restored)
-            val restoreDeadline = android.os.SystemClock.uptimeMillis() + 5000
-            var restoredBounds = keyboard()
-            while (restoredBounds.top != originalKeyboard.top && android.os.SystemClock.uptimeMillis() < restoreDeadline) {
-                device.waitForIdle()
-                android.os.SystemClock.sleep(100)
-                restoredBounds = keyboard()
-            }
+            val restoredBounds = assertBottomSpacing(0)
             assertEquals("Zero spacing should restore key position", originalKeyboard.top, restoredBounds.top)
             screenshot("portrait-letters")
             typeLetters()
@@ -142,10 +211,11 @@ class KeyboardDeviceTest {
             device.pressBack()
             val returnEditor = device.wait(Until.findObject(By.desc("Aeix test editor")), 5000)
             assertNotNull("Editor disappeared after input method picker", returnEditor)
-            device.executeShellCommand("ime set org.aeix.ime/.AeixInputMethodService")
-            device.click(returnEditor!!.visibleBounds.left + 20, returnEditor.visibleBounds.top + 20)
             device.setOrientationLeft()
+            device.waitForIdle()
+            focusEditor()
             keyboard()
+            assertBottomSpacing(0, landscape = true)
             device.waitForIdle()
             assertHeight(true)
             assertEditor(typed) // Rotation must preserve the demo editor contents.

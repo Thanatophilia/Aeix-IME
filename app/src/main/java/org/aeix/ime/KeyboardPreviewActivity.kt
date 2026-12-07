@@ -2,6 +2,7 @@ package org.aeix.ime
 
 import android.app.Activity
 import android.content.Intent
+import android.content.res.Configuration
 import android.graphics.Color
 import android.os.Build
 import android.os.Bundle
@@ -24,7 +25,8 @@ class KeyboardPreviewActivity : Activity() {
         super.onCreate(savedInstanceState)
         window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
         val density = resources.displayMetrics.density
-        val padding = (16 * density).toInt()
+        val landscape = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
+        val padding = ((if (landscape) 8 else 16) * density).toInt()
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setBackgroundColor(Color.WHITE)
@@ -40,7 +42,7 @@ class KeyboardPreviewActivity : Activity() {
             }
         }
         root.addView(TextView(this).apply {
-            text = "Aeix IME · 0.1.3\n基础键盘测试，尚未接入拼音转换"
+            text = if (landscape) "Aeix IME · 0.1.3" else "Aeix IME · 0.1.3\n基础键盘测试，尚未接入拼音转换"
             textSize = 18f
             setTextColor(Color.DKGRAY)
         })
