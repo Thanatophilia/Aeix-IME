@@ -42,7 +42,7 @@ class KeyboardPreviewActivity : Activity() {
             }
         }
         root.addView(TextView(this).apply {
-            text = if (landscape) "Aeix IME · 0.1.3" else "Aeix IME · 0.1.3\n基础键盘测试，尚未接入拼音转换"
+            text = if (landscape) "Aeix IME · 0.1.4" else "Aeix IME · 0.1.4\n基础键盘测试，尚未接入拼音转换"
             textSize = 18f
             setTextColor(Color.DKGRAY)
         })
