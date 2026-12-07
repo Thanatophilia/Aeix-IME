@@ -1,6 +1,5 @@
 package org.aeix.ime
 
-import android.content.Intent
 import android.graphics.Rect
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -71,8 +70,16 @@ class KeyboardDeviceTest {
             assertEquals("User spacing must not change key area height", originalKeyboard.height(), raisedKeyboard.height())
             screenshot("portrait-bottom-spacing-24dp")
             BottomSpacingPrefs.set(instrumentation.targetContext, 0)
-            device.waitForIdle()
-            assertEquals("Zero spacing should restore key position", originalKeyboard.top, keyboard().top)
+            val restored = device.wait(Until.findObject(By.desc("Aeix keyboard")), 5000)
+            assertNotNull(restored)
+            val restoreDeadline = android.os.SystemClock.uptimeMillis() + 5000
+            var restoredBounds = keyboard()
+            while (restoredBounds.top != originalKeyboard.top && android.os.SystemClock.uptimeMillis() < restoreDeadline) {
+                device.waitForIdle()
+                android.os.SystemClock.sleep(100)
+                restoredBounds = keyboard()
+            }
+            assertEquals("Zero spacing should restore key position", originalKeyboard.top, restoredBounds.top)
             screenshot("portrait-letters")
             typeLetters()
             val alphabet = "qwertyuiopasdfghjklzxcvbnm"
