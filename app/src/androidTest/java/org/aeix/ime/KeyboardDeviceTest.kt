@@ -159,7 +159,7 @@ class KeyboardDeviceTest {
         device.findObject(By.text("你好")).click()
         assertEditor(original + "你好")
         assertToolbar(stable, "Candidate committed")
-        assertTrue("The floating encoding should disappear after committing", device.wait(Until.gone(By.desc("Aeix pinyin preedit")), 5000))
+        assertPreeditVisible(false, "The floating encoding should disappear after committing")
         typePinyin("zhongguo")
         tap(.55f, 3)
         assertEditor(original + "你好中国")
@@ -175,7 +175,7 @@ class KeyboardDeviceTest {
         repeat(4) { tap(.925f, 2) }
         assertEditor(committed)
         assertToolbar(stable, "Composition deleted")
-        assertTrue("Deleting all pinyin must dismiss the floating encoding", device.wait(Until.gone(By.desc("Aeix pinyin preedit")), 5000))
+        assertPreeditVisible(false, "Deleting all pinyin must dismiss the floating encoding")
         tap(.07f, 3)
         assertToolbar(stable, "Chinese symbols")
         tap(.07f, 3)
@@ -217,7 +217,7 @@ class KeyboardDeviceTest {
                 .hideSoftInputFromWindow(editor.windowToken, 0)
         }
         assertTrue("The keyboard must close", device.wait(Until.gone(By.desc("Aeix keyboard")), 5000))
-        assertTrue("Closing the keyboard must dismiss its floating encoding", device.wait(Until.gone(By.desc("Aeix pinyin preedit")), 5000))
+        assertPreeditVisible(false, "Closing the keyboard must dismiss its floating encoding")
         focusEditor()
         keyboard()
         assertToolbar(stable, "Reopened after floating composition")
@@ -243,7 +243,7 @@ class KeyboardDeviceTest {
         tap(.28f, 3) // Preserve remaining raw pinyin and return to English.
         assertEditor(after)
         assertToolbar(stable, "Switched back to English")
-        assertTrue("English mode must dismiss the floating encoding", device.wait(Until.gone(By.desc("Aeix pinyin preedit")), 5000))
+        assertPreeditVisible(false, "English mode must dismiss the floating encoding")
         tap(.05f, 0)
         assertEditor(after + "q")
         setEditorText(original)
@@ -262,8 +262,27 @@ class KeyboardDeviceTest {
         val dir = File(instrumentation.targetContext.getExternalFilesDir(null), "aeix-tests").apply { mkdirs() }
         File(dir, "top-bar-geometry.txt").appendText("stage=$stage $actual\n")
     }
+    // Non-touchable popup windows do not enter the accessibility window tree.
+    // Inspect the actual attached views for both appearance and dismissal.
+    private fun assertPreeditVisible(expected: Boolean, message: String) {
+        val deadline = android.os.SystemClock.uptimeMillis() + 5000
+        var visible = !expected
+        while (android.os.SystemClock.uptimeMillis() < deadline) {
+            instrumentation.runOnMainSync {
+                visible = WindowInspector.getGlobalWindowViews().any { root ->
+                    findView(root) { view ->
+                        view is PreeditView && view.isAttachedToWindow && view.isShown &&
+                            view.windowVisibility == View.VISIBLE && view.width > 0 && view.height > 0
+                    } != null
+                }
+            }
+            if (visible == expected) return
+            android.os.SystemClock.sleep(50)
+        }
+        assertEquals(message, expected, visible)
+    }
     private fun assertFloatingPreedit(expected: Geometry) {
-        assertTrue("Floating encoding must appear", device.wait(Until.hasObject(By.desc("Aeix pinyin preedit")), 5000))
+        assertPreeditVisible(true, "Floating encoding must appear")
         var popupBounds = Rect()
         instrumentation.runOnMainSync {
             val popup = WindowInspector.getGlobalWindowViews().firstNotNullOfOrNull { root ->
