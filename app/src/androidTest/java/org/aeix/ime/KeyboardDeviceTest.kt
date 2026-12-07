@@ -161,6 +161,11 @@ class KeyboardDeviceTest {
         assertEditor(committed)
 
         typePinyin("ni")
+        // Candidate views for the preceding 'n' can still exist while the
+        // worker handles 'i'. Wait for the final composition before reading.
+        assertEditor(committed + "ni")
+        device.waitForIdle()
+        instrumentation.waitForIdleSync()
         val originalFirst = device.wait(Until.findObject(By.descStartsWith("候选 1 ")), 5000)
         assertNotNull(originalFirst)
         val originalCandidate = originalFirst!!.text
