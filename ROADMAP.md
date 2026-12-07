@@ -30,11 +30,14 @@ The previous tagged release is v0.2.3. The current implementation adds the plann
 
 The compact top-bar candidate row keeps its horizontal scroll and previous/next controls. An expand action opens the current Rime candidate page as an adaptive grid in the existing key area. The expanded controls provide previous/next page, Backspace, Enter, and collapse actions. Candidate cells share their geometry for drawing, touch, and accessibility; selecting one commits it and closes the expanded page. The floating preedit remains independent, and opening/closing the page does not resize the host app or keyboard.
 
+This full-QWERTY page does not yet show the CyIME-style left syllable-choice rail: the current Android/Rime bridge exposes the chosen preedit, not alternate valid syllable segmentations. Add an interactive rail only when the engine supplies real alternatives.
+
 ## Next: offline double pinyin
 
 Add double-pinyin input while preserving full pinyin. Both modes must work with the bundled engine and dictionary without network access.
 
 - Provide an input-mode/solution setting that is discoverable from the keyboard settings flow.
+- Investigate engine-backed alternate syllable segmentation and candidate-page choices for ambiguous pinyin input.
 - Keep composition, candidates, paging, selection, Backspace, punctuation, language switching, and the floating preedit consistent across input modes.
 - Add device checks for scheme mapping, candidate conversion, editing, mode switching, and offline operation.
 
