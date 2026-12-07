@@ -4,7 +4,6 @@ import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.RectF
-import android.os.SystemClock
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewConfiguration
@@ -135,7 +134,7 @@ class AeixKeyboardView(context: Context) : View(context) {
                 touches.remove(id)?.let { touch ->
                     if (touch.cell.key.action == KeyAction.LANGUAGE) removeCallbacks(longPress)
                     if (!touch.consumed && touch.cell.contains(event.getX(index), event.getY(index))) {
-                        activate(touch.cell.key)
+                        activate(touch.cell.key, event.eventTime)
                         performClick()
                     }
                 }
@@ -157,7 +156,7 @@ class AeixKeyboardView(context: Context) : View(context) {
         super.performClick()
         return true
     }
-    private fun activate(key: KeySpec) {
+    private fun activate(key: KeySpec, eventTime: Long) {
         if (key.action != KeyAction.SHIFT) shiftTapAt = 0
         when (key.action) {
             KeyAction.TEXT -> {
@@ -165,7 +164,9 @@ class AeixKeyboardView(context: Context) : View(context) {
                 if (!symbols && !capsLocked) caps = false
             }
             KeyAction.SHIFT -> {
-                val now = SystemClock.uptimeMillis()
+                // Use touch timestamps so a busy UI thread cannot turn a physical
+                // double tap into two unrelated Shift presses.
+                val now = eventTime
                 when {
                     capsLocked -> { capsLocked = false; caps = false; shiftTapAt = 0 }
                     shiftTapAt != 0L && now - shiftTapAt <= ViewConfiguration.getDoubleTapTimeout() -> {

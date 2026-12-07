@@ -5,6 +5,8 @@ import android.view.View
 import android.view.ViewGroup
 import android.view.WindowInsets
 import android.view.WindowManager
+import android.view.MotionEvent
+import android.view.InputDevice
 import android.view.inspector.WindowInspector
 import android.view.inputmethod.InputMethodManager
 import android.view.accessibility.AccessibilityNodeInfo
@@ -117,6 +119,22 @@ class KeyboardDeviceTest {
         for (i in 0..8) tap((i + 1f) / 10, 1)
         for (i in 0..6) tap((i + 2f) / 10, 2)
     }
+    private fun doubleTap(x: Int, y: Int) {
+        // Preserve the physical tap interval regardless of emulator dispatch load.
+        val now = android.os.SystemClock.uptimeMillis()
+        for (offset in listOf(160L, 60L)) {
+            val down = now - offset
+            for ((action, time) in listOf(MotionEvent.ACTION_DOWN to down, MotionEvent.ACTION_UP to down + 20)) {
+                val event = MotionEvent.obtain(down, time, action, x.toFloat(), y.toFloat(), 0)
+                event.source = InputDevice.SOURCE_TOUCHSCREEN
+                try {
+                    assertTrue(instrumentation.uiAutomation.injectInputEvent(event, true))
+                } finally {
+                    event.recycle()
+                }
+            }
+        }
+    }
     private fun setSpacing(value: Int) {
         instrumentation.runOnMainSync { BottomSpacingPrefs.set(instrumentation.targetContext, value) }
         device.waitForIdle()
@@ -227,12 +245,11 @@ class KeyboardDeviceTest {
             tap(.05f, 0)
             tap(.15f, 0)
             assertEditor(alphabet + "Qw")
-            // Double tap without UiAutomator's implicit idle wait between taps.
+            // Inject timed touch events instead of timing two UI automation calls.
             val rect = keyboard()
             val sx = (rect.left + rect.width() * .075f).toInt()
             val sy = (rect.top + rect.height() * 2.5f / 4).toInt()
-            device.click(sx, sy)
-            device.click(sx, sy)
+            doubleTap(sx, sy)
             screenshot("portrait-caps-lock")
             tap(.05f, 0)
             tap(.15f, 0)
