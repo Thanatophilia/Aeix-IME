@@ -82,9 +82,8 @@ internal class PreeditPopup(private val anchor: View) {
         val margin = (6 * density + .5f).toInt()
         val gap = (2 * density + .5f).toInt()
         val maxWidth = (anchor.width - margin * 2).coerceAtLeast(1)
-        textView.measure(View.MeasureSpec.makeMeasureSpec(maxWidth, View.MeasureSpec.AT_MOST),
-            View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED))
-        val width = textView.measuredWidth.coerceAtMost(maxWidth)
+        textView.measureContent(maxWidth)
+        val width = textView.measuredWidth
         val height = textView.measuredHeight
         if (Build.VERSION.SDK_INT >= 29) anchor.getLocationOnScreen(position) else anchor.getLocationInWindow(position)
         val x = position[0] + margin

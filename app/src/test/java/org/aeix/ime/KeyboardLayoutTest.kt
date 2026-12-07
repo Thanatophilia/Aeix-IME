@@ -83,10 +83,10 @@ class KeyboardLayoutTest {
     }
 
     @Test fun inputAreaUsesPercentageOfWholeWindowInPixels() {
-        // Current GT Neo6 display setting: 2376px / density 3 => ~238dp at 30%.
-        assertEquals(713, KeyboardHeightPrefs.heightPx(2376, 30))
-        assertEquals(576, KeyboardHeightPrefs.heightPx(1920, 30))
-        assertEquals(324, KeyboardHeightPrefs.heightPx(1080, 30))
+        // Current GT Neo6 display setting: 2376px / density 3 => ~269dp at 34%.
+        assertEquals(808, KeyboardHeightPrefs.heightPx(2376, 34))
+        assertEquals(653, KeyboardHeightPrefs.heightPx(1920, 34))
+        assertEquals(367, KeyboardHeightPrefs.heightPx(1080, 34))
         assertEquals(672, KeyboardHeightPrefs.heightPx(1920, 35))
     }
 }

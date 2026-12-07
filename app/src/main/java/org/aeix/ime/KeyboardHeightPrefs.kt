@@ -10,7 +10,7 @@ import kotlin.math.roundToInt
 internal object KeyboardHeightPrefs {
     const val MIN_PERCENT = 20
     const val MAX_PERCENT = 50
-    const val DEFAULT_PERCENT = 30
+    const val DEFAULT_PERCENT = 34
 
     private fun key(context: Context) = if (
         context.resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE

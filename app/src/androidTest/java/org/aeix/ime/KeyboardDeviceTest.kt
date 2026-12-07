@@ -148,8 +148,20 @@ class KeyboardDeviceTest {
         assertToolbar(stable, "Chinese idle")
         screenshot(if (landscape) "landscape-toolbar-chinese-idle" else "portrait-toolbar-chinese-idle")
         assertBottomSpacing(0, landscape)
-        typePinyin("nihao")
+        typePinyin("n")
+        assertEditor(original + "n", timeout = 90000)
+        val oneLetter = awaitPreeditBounds("n")
+        screenshot(if (landscape) "landscape-preedit-one-letter" else "portrait-preedit-one-letter")
+        typePinyin("i")
+        assertEditor(original + "ni")
+        val twoLetters = awaitPreeditBounds("ni")
+        assertTrue("Adding i must expand the encoding popup", twoLetters.width() > oneLetter.width())
+        typePinyin("hao")
         assertEditor(original + "nihao", timeout = 90000)
+        val helloBounds = awaitPreeditBounds("nihao")
+        assertTrue("Adding hao must expand the encoding popup", helloBounds.width() > twoLetters.width())
+        assertEquals("Encoding must grow from its left anchor", oneLetter.left, helloBounds.left)
+        assertEquals("Encoding width changes must preserve its vertical position", oneLetter.bottom, helloBounds.bottom)
         val hello = device.wait(Until.findObject(By.text("你好")), 5000)
         assertNotNull("nihao must offer 你好", hello)
         assertSameBarBounds(stable, "Pinyin candidates")
@@ -170,9 +182,16 @@ class KeyboardDeviceTest {
 
         typePinyin("nihao")
         assertEditor(committed + "nihao")
+        assertEquals(helloBounds, awaitPreeditBounds("nihao"))
         tap(.925f, 2)
         assertEditor(committed + "niha")
-        repeat(4) { tap(.925f, 2) }
+        val deletedBounds = awaitPreeditBounds("niha")
+        assertTrue("Backspace must shrink the encoding popup", deletedBounds.width() < helloBounds.width())
+        repeat(3) { tap(.925f, 2) }
+        assertEditor(committed + "n")
+        val remainingLetter = awaitPreeditBounds("n")
+        assertEquals("Shrinking to one letter must restore the original width", oneLetter, remainingLetter)
+        tap(.925f, 2)
         assertEditor(committed)
         assertToolbar(stable, "Composition deleted")
         assertPreeditVisible(false, "Deleting all pinyin must dismiss the floating encoding")
@@ -227,6 +246,8 @@ class KeyboardDeviceTest {
 
         typePinyin("nihaozhongguoshijie")
         assertEditor(committed + "nihaozhongguoshijie")
+        val sentenceBounds = awaitPreeditBounds("nihaozhongguoshijie")
+        assertTrue("Longer pinyin must expand beyond nihao", sentenceBounds.width() > helloBounds.width())
         val before = editorText()
         val bounds = keyboard()
         val x = (bounds.left + bounds.width() * .925f).toInt()
@@ -239,7 +260,12 @@ class KeyboardDeviceTest {
         val after = assertDeletionStopped("Rime must not continue queued Backspaces after release")
         assertTrue("Long Backspace must delete pinyin letters", before.length - after.length >= 4)
         assertTrue("Long Backspace must preserve the committed prefix while pinyin remains", after.startsWith(committed) && after.length > committed.length)
+        val afterRepeatBounds = awaitPreeditBounds(after.removePrefix(committed))
+        assertTrue("Repeating Backspace must shrink the encoding popup", afterRepeatBounds.width() < sentenceBounds.width())
         assertFloatingPreedit(stable)
+        val evidence = File(instrumentation.targetContext.getExternalFilesDir(null), "aeix-tests/preedit-width.txt")
+        evidence.appendText("landscape=$landscape n=$oneLetter ni=$twoLetters nihao=$helloBounds " +
+            "niha=$deletedBounds shrunk=$remainingLetter sentence=$sentenceBounds afterRepeat=$afterRepeatBounds\n")
         tap(.28f, 3) // Preserve remaining raw pinyin and return to English.
         assertEditor(after)
         assertToolbar(stable, "Switched back to English")
@@ -280,6 +306,63 @@ class KeyboardDeviceTest {
             android.os.SystemClock.sleep(50)
         }
         assertEquals(message, expected, visible)
+    }
+    private fun awaitPreeditBounds(raw: String): Rect {
+        val deadline = android.os.SystemClock.uptimeMillis() + 5000
+        var previous: Rect? = null
+        var actualText = ""
+        while (android.os.SystemClock.uptimeMillis() < deadline) {
+            var current: Rect? = null
+            instrumentation.runOnMainSync {
+                val view = WindowInspector.getGlobalWindowViews().firstNotNullOfOrNull { root ->
+                    findView(root) { it is PreeditView && it.isAttachedToWindow && it.isShown }
+                } as? PreeditView ?: return@runOnMainSync
+                actualText = view.text.toString()
+                if (actualText.replace(" ", "").replace("'", "") != raw ||
+                    view.isLayoutRequested || view.rootView.isLayoutRequested) return@runOnMainSync
+                val position = IntArray(2)
+                val window = view.rootView
+                window.getLocationOnScreen(position)
+                if (window.width > 0 && window.height > 0)
+                    current = Rect(position[0], position[1], position[0] + window.width, position[1] + window.height)
+            }
+            current?.let { if (it == previous) return it }
+            previous = current
+            android.os.SystemClock.sleep(50)
+        }
+        error("Encoding popup did not settle for $raw; text=$actualText bounds=$previous")
+    }
+
+    private fun verifyPreeditWidthLimit(landscape: Boolean) {
+        val stable = assertHeight(landscape)
+        var popup: PreeditPopup? = null
+        val longEncoding = "ni hao ".repeat(50).trim()
+        try {
+            instrumentation.runOnMainSync {
+                val area = WindowInspector.getGlobalWindowViews().firstNotNullOfOrNull { root ->
+                    findView(root) { it is InputAreaView && it.isShown }
+                } ?: error("Input area is missing")
+                popup = PreeditPopup(area).also {
+                    it.setActive(true)
+                    it.render(longEncoding, "", false)
+                }
+            }
+            val capped = awaitPreeditBounds(longEncoding.replace(" ", ""))
+            assertTrue("Long encoding must use the available width", capped.width() > stable.area.width() * .95f)
+            assertFloatingPreedit(stable)
+            screenshot(if (landscape) "landscape-preedit-width-capped" else "portrait-preedit-width-capped")
+            instrumentation.runOnMainSync { popup!!.render("n", "", false) }
+            val shrunk = awaitPreeditBounds("n")
+            assertTrue("A capped popup must shrink again", shrunk.width() < capped.width() / 4)
+            assertEquals("Shrinking must preserve the left anchor", capped.left, shrunk.left)
+            assertEquals("Shrinking must preserve popup height", capped.height(), shrunk.height())
+            assertFloatingPreedit(stable)
+            val evidence = File(instrumentation.targetContext.getExternalFilesDir(null), "aeix-tests/preedit-width.txt")
+            evidence.appendText("landscape=$landscape capped=$capped shrunk=$shrunk\n")
+        } finally {
+            instrumentation.runOnMainSync { popup?.close() }
+        }
+        assertPreeditVisible(false, "Closing the width-check popup must dismiss it")
     }
     private fun assertFloatingPreedit(expected: Geometry) {
         assertPreeditVisible(true, "Floating encoding must appear")
@@ -458,7 +541,7 @@ class KeyboardDeviceTest {
         dir.mkdirs()
         assertTrue(device.takeScreenshot(File(dir, "$name.png")))
     }
-    private fun assertHeight(landscape: Boolean, percent: Int = 30): Geometry {
+    private fun assertHeight(landscape: Boolean, percent: Int = 34): Geometry {
         val deadline = android.os.SystemClock.uptimeMillis() + 8000
         var last: Geometry? = null
         var matching = 0
@@ -509,9 +592,9 @@ class KeyboardDeviceTest {
             device.waitForIdle()
             android.os.SystemClock.sleep(300)
             assertHeight(false)
-            screenshot("portrait-height-30-percent")
+            screenshot("portrait-height-34-percent")
             assertToolbar(assertHeight(false), "Initial English keyboard")
-            for (percent in listOf(20, 35, 50, 30)) {
+            for (percent in listOf(20, 35, 50, 34)) {
                 adjustHeightSlider(percent)
                 assertHeight(false, percent)
                 assertBottomSpacing(0)
@@ -574,6 +657,7 @@ class KeyboardDeviceTest {
             keyboard()
             screenshot("portrait-language")
             tap(.28f, 3) // Return to English before the remaining basic checks.
+            verifyPreeditWidthLimit(landscape = false)
             verifyFullPinyin(landscape = false)
             // Long press opens the system picker, without committing any text.
             val kb = keyboard()
@@ -597,6 +681,7 @@ class KeyboardDeviceTest {
             typeLetters()
             assertEditor(typed + alphabet)
             verifyBackspaceRepeat(landscape = true)
+            verifyPreeditWidthLimit(landscape = true)
             verifyFullPinyin(landscape = true)
             adjustHeightSlider(40)
             assertHeight(true, 40)
@@ -604,7 +689,7 @@ class KeyboardDeviceTest {
             device.waitForIdle()
             focusEditor()
             keyboard()
-            assertHeight(false, 30) // Landscape changes must not alter the portrait setting.
+            assertHeight(false, 34) // Landscape changes must not alter the portrait setting.
             assertBottomSpacing(0)
             verifyToolbarActions()
         } catch (failure: Throwable) {
