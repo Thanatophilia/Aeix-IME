@@ -6,10 +6,10 @@ import android.graphics.Paint
 import android.graphics.Rect
 import android.graphics.RectF
 import android.graphics.drawable.Drawable
-import android.view.AccessibilityEvent
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewConfiguration
+import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
 import android.view.accessibility.AccessibilityNodeProvider
 
@@ -148,7 +148,7 @@ class AeixKeyboardView(context: Context) : View(context) {
         chineseMode = chinese
         invalidate()
     }
-    fun setCandidatePage(state: RimeState?) {
+    internal fun setCandidatePage(state: RimeState?) {
         val page = state?.takeIf { it.candidates.isNotEmpty() }
         if (candidatePage === page) return
         cancelTouches()
