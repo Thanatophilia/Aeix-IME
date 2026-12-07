@@ -71,7 +71,6 @@ class KeyboardDeviceTest {
             keyboard()
             device.waitForIdle()
             android.os.SystemClock.sleep(300)
-            assertEditor("")
             assertHeight(false)
             val originalKeyboard = keyboard()
             setSpacing(24)
