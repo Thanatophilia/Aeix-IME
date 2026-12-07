@@ -33,10 +33,11 @@ class AeixInputMethodService : InputMethodService() {
         }
         val prefs = getSharedPreferences("keyboard-layout", MODE_PRIVATE)
         fun updateSpacing() {
-            spacing.layoutParams = LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                (BottomSpacingPrefs.get(this) * resources.displayMetrics.density + .5f).toInt()
-            )
+            // Keep the system bottom margin when the user changes only height.
+            val params = spacing.layoutParams as? LinearLayout.LayoutParams
+                ?: LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0)
+            params.height = (BottomSpacingPrefs.get(this) * resources.displayMetrics.density + .5f).toInt()
+            spacing.layoutParams = params
         }
         updateSpacing()
         spacingPreferences?.let { old -> spacingListener?.let(old::unregisterOnSharedPreferenceChangeListener) }
