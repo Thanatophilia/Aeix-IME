@@ -51,7 +51,8 @@ class KeyboardDeviceTest {
     }
 
     private data class Geometry(val keyboard: Rect, val area: Rect, val header: Rect, val bar: Rect,
-        val screen: Rect, val systemInset: Int, val measuredHeight: Int)
+        val screen: Rect, val systemInset: Int, val measuredHeight: Int,
+        val editor: Rect, val app: Rect, val imeInset: Int)
 
     /** Read the real IME View and system WindowInsets, independently of production calculations. */
     private fun geometry(): Geometry? {
@@ -82,10 +83,12 @@ class KeyboardDeviceTest {
             }
             val topBar = findView(area.headerArea) { it is KeyboardTopBar } ?: return@runOnMainSync
             val wm = view.context.getSystemService(android.content.Context.WINDOW_SERVICE) as WindowManager
+            val editor = testEditor()
             result = Geometry(Rect(position[0], position[1], position[0] + view.width, position[1] + view.height),
                 Rect(areaPosition[0], areaPosition[1], areaPosition[0] + area.width, areaPosition[1] + area.height),
                 bounds(area.headerArea), bounds(topBar),
-                wm.currentWindowMetrics.bounds, expected, view.measuredHeight)
+                wm.currentWindowMetrics.bounds, expected, view.measuredHeight,
+                bounds(editor), bounds(editor.rootView), editor.rootWindowInsets.getInsets(WindowInsets.Type.ime()).bottom)
         }
         return result
     }
@@ -151,12 +154,12 @@ class KeyboardDeviceTest {
         assertNotNull("nihao must offer 你好", hello)
         assertSameBarBounds(stable, "Pinyin candidates")
         assertTrue("Candidates must replace the toolbar", device.wait(Until.gone(By.desc("Aeix toolbar")), 5000))
-        assertTrue("The independent encoding strip must appear while composing", device.hasObject(By.desc("Aeix pinyin preedit")))
+        assertFloatingPreedit(stable)
         screenshot(if (landscape) "landscape-full-pinyin" else "portrait-full-pinyin")
         device.findObject(By.text("你好")).click()
         assertEditor(original + "你好")
         assertToolbar(stable, "Candidate committed")
-        assertTrue("The encoding strip should clear after committing", device.wait(Until.gone(By.desc("Aeix pinyin preedit")), 5000))
+        assertTrue("The floating encoding should disappear after committing", device.wait(Until.gone(By.desc("Aeix pinyin preedit")), 5000))
         typePinyin("zhongguo")
         tap(.55f, 3)
         assertEditor(original + "你好中国")
@@ -172,6 +175,7 @@ class KeyboardDeviceTest {
         repeat(4) { tap(.925f, 2) }
         assertEditor(committed)
         assertToolbar(stable, "Composition deleted")
+        assertTrue("Deleting all pinyin must dismiss the floating encoding", device.wait(Until.gone(By.desc("Aeix pinyin preedit")), 5000))
         tap(.07f, 3)
         assertToolbar(stable, "Chinese symbols")
         tap(.07f, 3)
@@ -204,6 +208,23 @@ class KeyboardDeviceTest {
         repeat(5) { tap(.925f, 2) }
         assertEditor(committed)
 
+        typePinyin("nihao")
+        assertEditor(committed + "nihao")
+        assertFloatingPreedit(stable)
+        instrumentation.runOnMainSync {
+            val editor = testEditor()
+            (editor.context.getSystemService(android.content.Context.INPUT_METHOD_SERVICE) as InputMethodManager)
+                .hideSoftInputFromWindow(editor.windowToken, 0)
+        }
+        assertTrue("The keyboard must close", device.wait(Until.gone(By.desc("Aeix keyboard")), 5000))
+        assertTrue("Closing the keyboard must dismiss its floating encoding", device.wait(Until.gone(By.desc("Aeix pinyin preedit")), 5000))
+        focusEditor()
+        keyboard()
+        assertToolbar(stable, "Reopened after floating composition")
+        assertEditor(committed + "nihao")
+        repeat(5) { tap(.925f, 2) }
+        assertEditor(committed)
+
         typePinyin("nihaozhongguoshijie")
         assertEditor(committed + "nihaozhongguoshijie")
         val before = editorText()
@@ -218,9 +239,11 @@ class KeyboardDeviceTest {
         val after = assertDeletionStopped("Rime must not continue queued Backspaces after release")
         assertTrue("Long Backspace must delete pinyin letters", before.length - after.length >= 4)
         assertTrue("Long Backspace must preserve the committed prefix while pinyin remains", after.startsWith(committed) && after.length > committed.length)
+        assertFloatingPreedit(stable)
         tap(.28f, 3) // Preserve remaining raw pinyin and return to English.
         assertEditor(after)
         assertToolbar(stable, "Switched back to English")
+        assertTrue("English mode must dismiss the floating encoding", device.wait(Until.gone(By.desc("Aeix pinyin preedit")), 5000))
         tap(.05f, 0)
         assertEditor(after + "q")
         setEditorText(original)
@@ -233,8 +256,36 @@ class KeyboardDeviceTest {
         assertEquals("$stage must preserve the input-area bounds", expected.area, actual.area)
         assertEquals("$stage must preserve the header bounds", expected.header, actual.header)
         assertEquals("$stage must reuse the same toolbar/candidate slot", expected.bar, actual.bar)
+        assertEquals("$stage must not resize or move the app editor", expected.editor, actual.editor)
+        assertEquals("$stage must not resize the app window", expected.app, actual.app)
+        assertEquals("$stage must not increase app IME insets", expected.imeInset, actual.imeInset)
         val dir = File(instrumentation.targetContext.getExternalFilesDir(null), "aeix-tests").apply { mkdirs() }
         File(dir, "top-bar-geometry.txt").appendText("stage=$stage $actual\n")
+    }
+    private fun assertFloatingPreedit(expected: Geometry) {
+        assertTrue("Floating encoding must appear", device.wait(Until.hasObject(By.desc("Aeix pinyin preedit")), 5000))
+        var popupBounds = Rect()
+        instrumentation.runOnMainSync {
+            val popup = WindowInspector.getGlobalWindowViews().firstNotNullOfOrNull { root ->
+                findView(root) { it is PreeditView && it.isShown }
+            } ?: error("Floating encoding view is missing")
+            val inputArea = WindowInspector.getGlobalWindowViews().firstNotNullOfOrNull { root ->
+                findView(root) { it is InputAreaView && it.isShown }
+            } ?: error("Input area is missing")
+            assertNotSame("Encoding must be a separate window, outside keyboard measurement", inputArea.rootView, popup.rootView)
+            val position = IntArray(2)
+            popup.getLocationOnScreen(position)
+            popupBounds = Rect(position[0], position[1], position[0] + popup.width, position[1] + popup.height)
+            val params = popup.rootView.layoutParams as WindowManager.LayoutParams
+            assertTrue("Encoding popup must not steal focus", params.flags and WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE != 0)
+            assertTrue("Normal encoding must let app touches pass through", params.flags and WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE != 0)
+        }
+        assertTrue("Encoding must sit above the input area: popup=$popupBounds area=${expected.area}",
+            popupBounds.height() > 0 && popupBounds.bottom <= expected.area.top)
+        assertTrue("Encoding must fit the keyboard width", popupBounds.left >= expected.area.left && popupBounds.right <= expected.area.right)
+        assertSameBarBounds(expected, "Floating preedit")
+        val dir = File(instrumentation.targetContext.getExternalFilesDir(null), "aeix-tests").apply { mkdirs() }
+        File(dir, "preedit-overlay-geometry.txt").appendText("popup=$popupBounds $expected\n")
     }
     private fun assertToolbar(expected: Geometry, stage: String) {
         assertTrue("$stage must show the toolbar", device.wait(Until.hasObject(By.desc("Aeix toolbar")), 5000))
@@ -398,7 +449,7 @@ class KeyboardDeviceTest {
             if (current != null && (current.screen.width() > current.screen.height()) == landscape &&
                 current.area.height() == expectedHeight && current.header.height() > 0 && current.bar.height() > 0 &&
                 current.header.top == current.area.top && current.header.bottom == current.keyboard.top &&
-                current.bar.bottom == current.header.bottom && current.keyboard.height() == expectedHeight - current.header.height() && current == last
+                current.bar == current.header && current.keyboard.height() == expectedHeight - current.bar.height() && current == last
             ) matching++ else matching = 0
             last = current
             if (matching >= 3) {

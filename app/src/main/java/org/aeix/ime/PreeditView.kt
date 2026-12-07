@@ -2,33 +2,29 @@ package org.aeix.ime
 
 import android.content.Context
 import android.text.TextUtils
-import android.util.TypedValue
+import android.graphics.drawable.GradientDrawable
 import android.view.Gravity
 import android.widget.TextView
 
-/** The encoding has its own reserved strip; empty text never changes key bounds. */
+/** Popup content only; never attached to the measured input-area hierarchy. */
 internal class PreeditView(context: Context) : TextView(context) {
     init {
         contentDescription = "Aeix pinyin preedit"
         gravity = Gravity.CENTER_VERTICAL
         setTextColor(0xFF404958.toInt())
-        val padding = (10 * resources.displayMetrics.density + .5f).toInt()
-        setPadding(padding, 0, padding, 0)
+        val density = resources.displayMetrics.density
+        setPadding((10 * density + .5f).toInt(), (4 * density + .5f).toInt(),
+            (10 * density + .5f).toInt(), (4 * density + .5f).toInt())
+        textSize = 14f
+        minWidth = (64 * density + .5f).toInt()
+        background = GradientDrawable().apply {
+            setColor(0xFFE5E9EF.toInt())
+            cornerRadius = 5 * density
+            setStroke((density + .5f).toInt(), 0xFFCCD3DD.toInt())
+        }
         isSingleLine = true
         includeFontPadding = false
         ellipsize = TextUtils.TruncateAt.END
         isFocusable = false
-        visibility = INVISIBLE
-    }
-
-    fun render(encoding: String, status: String) {
-        text = status.ifEmpty { encoding }
-        visibility = if (text.isNullOrEmpty()) INVISIBLE else VISIBLE
-    }
-
-    override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
-        val textSize = minOf(12 * resources.displayMetrics.scaledDensity, MeasureSpec.getSize(heightMeasureSpec) * .8f)
-        setTextSize(TypedValue.COMPLEX_UNIT_PX, textSize)
-        super.onMeasure(widthMeasureSpec, heightMeasureSpec)
     }
 }

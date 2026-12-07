@@ -26,6 +26,8 @@ class AeixInputMethodService : InputMethodService() {
     private var spacingListener: SharedPreferences.OnSharedPreferenceChangeListener? = null
     private var topBar: KeyboardTopBar? = null
     private var inputArea: InputAreaView? = null
+    private var preeditPopup: PreeditPopup? = null
+    private var inputViewActive = false
     private var engine: RimeEngine? = null
     private var engineReady = false
     private var engineError = false
@@ -65,6 +67,7 @@ class AeixInputMethodService : InputMethodService() {
     override fun onEvaluateFullscreenMode() = false
 
     override fun onCreateInputView(): View {
+        preeditPopup?.close()
         val view = AeixKeyboardView(this).also {
             keyboard = it
             it.onKey = ::handleKey
@@ -86,7 +89,10 @@ class AeixInputMethodService : InputMethodService() {
             }
         }
         val inputArea = InputAreaView(this, view, bar).also { this.inputArea = it }
-        inputArea.preedit.setOnClickListener { if (engineError) startEngine() }
+        preeditPopup = PreeditPopup(inputArea).also {
+            it.onRetry = { if (engineError) startEngine() }
+            it.setActive(inputViewActive)
+        }
         renderComposition()
         val spacing = View(this).apply {
             isClickable = true
@@ -168,9 +174,16 @@ class AeixInputMethodService : InputMethodService() {
     }
 
     override fun onFinishInputView(finishingInput: Boolean) {
+        inputViewActive = false
+        preeditPopup?.setActive(false)
         keyboard?.cancelPendingInputEvents()
         resetComposition()
         super.onFinishInputView(finishingInput)
+    }
+
+    override fun onWindowHidden() {
+        preeditPopup?.setActive(false)
+        super.onWindowHidden()
     }
 
     override fun onStartInput(attribute: EditorInfo, restarting: Boolean) {
@@ -214,6 +227,8 @@ class AeixInputMethodService : InputMethodService() {
         spacingListener = null
         inputGeneration++
         pending.clear()
+        preeditPopup?.close()
+        preeditPopup = null
         engine?.close()
         engine = null
         keyboard = null
@@ -224,6 +239,8 @@ class AeixInputMethodService : InputMethodService() {
 
     override fun onStartInputView(info: EditorInfo, restarting: Boolean) {
         super.onStartInputView(info, restarting)
+        inputViewActive = true
+        preeditPopup?.setActive(true)
         val label = if (info.imeOptions and EditorInfo.IME_FLAG_NO_ENTER_ACTION != 0) "↵" else when (info.imeOptions and EditorInfo.IME_MASK_ACTION) {
             EditorInfo.IME_ACTION_SEARCH -> "搜索"
             EditorInfo.IME_ACTION_GO -> "前往"
@@ -260,7 +277,7 @@ class AeixInputMethodService : InputMethodService() {
             else -> ""
         }
         val displayedState = state.takeIf { chineseMode }
-        inputArea?.preedit?.render(displayedState?.preedit?.ifEmpty { displayedState.input }.orEmpty(), status)
+        preeditPopup?.render(displayedState?.preedit?.ifEmpty { displayedState.input }.orEmpty(), status, engineError)
         topBar?.render(displayedState)
     }
 

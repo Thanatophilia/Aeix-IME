@@ -4,13 +4,11 @@ import android.content.Context
 import android.widget.LinearLayout
 import kotlin.math.roundToInt
 
-/** Permanent preedit and top-bar slots share one height budget with the keys. */
+/** Only the permanent top bar and keys share the height budget. Preedit floats outside it. */
 internal class InputAreaView(context: Context, keyboard: AeixKeyboardView, topBar: KeyboardTopBar) : LinearLayout(context) {
-    internal val preedit = PreeditView(context)
     internal val headerArea = LinearLayout(context).apply {
         orientation = VERTICAL
-        addView(preedit, LayoutParams(LayoutParams.MATCH_PARENT, 0, 2f))
-        addView(topBar, LayoutParams(LayoutParams.MATCH_PARENT, 0, 5f))
+        addView(topBar, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
     }
 
     init {
@@ -25,7 +23,7 @@ internal class InputAreaView(context: Context, keyboard: AeixKeyboardView, topBa
             KeyboardHeightPrefs.windowHeightPx(context), KeyboardHeightPrefs.get(context)
         )
         val height = resolveSize(requestedHeight, heightMeasureSpec)
-        headerArea.layoutParams.height = minOf((56 * resources.displayMetrics.density).roundToInt(), (height * .25f).roundToInt())
+        headerArea.layoutParams.height = minOf((40 * resources.displayMetrics.density).roundToInt(), (height * .20f).roundToInt())
         super.onMeasure(widthMeasureSpec, MeasureSpec.makeMeasureSpec(height, MeasureSpec.EXACTLY))
     }
 }
