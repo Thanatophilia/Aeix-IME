@@ -15,12 +15,13 @@ for navigation in gestural threebutton; do
     actual_mode=$(adb shell settings get secure navigation_mode | tr -d '\r')
     echo "navigation=$navigation expected=$expected_mode actual=$actual_mode" | tee "$output/navigation.txt"
     if [ "$actual_mode" != "$expected_mode" ]; then exit 1; fi
+    # Instrumentation restarts the target process. Unbind our IME first so Android
+    # cannot retain a dead service connection; the running test selects Aeix and
+    # opens its editor after instrumentation has started.
+    adb shell ime reset || exit 1
     adb shell am force-stop org.aeix.ime
-    adb shell pm clear org.aeix.ime
-    adb shell ime enable org.aeix.ime/.AeixInputMethodService
-    adb shell ime set org.aeix.ime/.AeixInputMethodService
-    adb shell am start -W -n org.aeix.ime/.KeyboardPreviewActivity
-    sleep 3
+    adb shell pm clear org.aeix.ime || exit 1
+    adb shell ime enable org.aeix.ime/.AeixInputMethodService || exit 1
     # Direct instrumentation preserves the app and its screenshots after the test.
     adb shell am instrument -w -r org.aeix.ime.test/androidx.test.runner.AndroidJUnitRunner | tee "$output/instrumentation.txt"
     if [ "${PIPESTATUS[0]}" -ne 0 ]; then check_status=1; fi
