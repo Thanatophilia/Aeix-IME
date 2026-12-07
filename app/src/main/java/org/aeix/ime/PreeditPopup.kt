@@ -25,8 +25,8 @@ internal class PreeditPopup(private val anchor: View) {
         elevation = 2 * anchor.resources.displayMetrics.density
         animationStyle = 0
         if (Build.VERSION.SDK_INT >= 29) {
-            isLaidOutInScreen = true
-            isClippedToScreen = true
+            setIsLaidOutInScreen(true)
+            setIsClippedToScreen(true)
             isTouchModal = false
         }
     }
