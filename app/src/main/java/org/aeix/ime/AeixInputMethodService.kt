@@ -67,8 +67,13 @@ class AeixInputMethodService : InputMethodService() {
                 }
                 val windowGap = (displayBottom - (location[1] + root.height)).coerceAtLeast(0)
                 val bottom = BottomSpacingPrefs.remainingSystemInset(requestedBottom, windowGap, requestedBottom)
-                if (root.paddingLeft != horizontalInsets.left || root.paddingRight != horizontalInsets.right || root.paddingBottom != bottom) {
-                    root.setPadding(horizontalInsets.left, 0, horizontalInsets.right, bottom)
+                val params = spacing.layoutParams as? LinearLayout.LayoutParams ?: return
+                if (params.bottomMargin != bottom) {
+                    params.bottomMargin = bottom
+                    spacing.layoutParams = params
+                }
+                if (root.paddingLeft != horizontalInsets.left || root.paddingRight != horizontalInsets.right || root.paddingBottom != 0) {
+                    root.setPadding(horizontalInsets.left, 0, horizontalInsets.right, 0)
                 }
             }
             val globalLayoutListener = ViewTreeObserver.OnGlobalLayoutListener {
@@ -78,7 +83,10 @@ class AeixInputMethodService : InputMethodService() {
             setOnApplyWindowInsetsListener { root, insets ->
                 horizontalInsets = BottomSpacingPrefs.navigationInsets(insets, this@AeixInputMethodService)
                 requestedBottom = horizontalInsets.bottom
-                root.setPadding(horizontalInsets.left, 0, horizontalInsets.right, requestedBottom)
+                root.setPadding(horizontalInsets.left, 0, horizontalInsets.right, 0)
+                val params = spacing.layoutParams as LinearLayout.LayoutParams
+                params.bottomMargin = requestedBottom
+                spacing.layoutParams = params
                 root.post { applyNavigationSpacing(root) }
                 insets
             }
