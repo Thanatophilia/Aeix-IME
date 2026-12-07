@@ -4,6 +4,7 @@ import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.RectF
+import android.graphics.drawable.Drawable
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewConfiguration
@@ -27,6 +28,10 @@ class AeixKeyboardView(context: Context) : View(context) {
         typeface = android.graphics.Typeface.create("sans-serif", android.graphics.Typeface.NORMAL)
     }
     private val rect = RectF()
+    // Load once; draw vector paths at the key size without rasterising assets.
+    private val shiftIcon = requireNotNull(context.getDrawable(R.drawable.ic_key_shift))
+    private val enterIcon = requireNotNull(context.getDrawable(R.drawable.ic_key_enter))
+    private val languageIcon = requireNotNull(context.getDrawable(R.drawable.ic_key_language))
     private val longPress = Runnable {
         touches.values.firstOrNull { it.cell.key.action == KeyAction.LANGUAGE && !it.consumed }?.let {
             it.consumed = true
@@ -79,14 +84,19 @@ class AeixKeyboardView(context: Context) : View(context) {
             }
             rect.set(cell.left + gap, cell.top + gap, cell.right - gap, cell.bottom - gap)
             canvas.drawRoundRect(rect, dp(7f), dp(7f), paint)
-            if (key.action == KeyAction.LANGUAGE) {
-                drawGlobe(canvas, rect.centerX(), rect.centerY())
+            val icon = when (key.action) {
+                KeyAction.SHIFT -> shiftIcon
+                KeyAction.LANGUAGE -> languageIcon
+                KeyAction.ENTER -> enterIcon.takeIf { enterLabel == "↵" }
+                else -> null
+            }
+            if (icon != null) {
+                drawIcon(canvas, icon, rect, key.action == KeyAction.SHIFT && capsLocked)
             } else {
                 val label = when (key.action) {
                     KeyAction.TEXT -> if (caps && !symbols) key.label.uppercase() else key.label
                     KeyAction.SPACE -> if (chineseMode) "中文 · Aeix" else "English · Aeix"
                     KeyAction.SYMBOLS -> if (symbols) "ABC" else "?123"
-                    KeyAction.SHIFT -> if (capsLocked) "⇪" else "⇧"
                     KeyAction.ENTER -> enterLabel
                     else -> key.label
                 }
@@ -99,15 +109,18 @@ class AeixKeyboardView(context: Context) : View(context) {
             }
         }
     }
-    private fun drawGlobe(canvas: Canvas, x: Float, y: Float) {
-        val radius = minOf(dp(9f), rect.width() * .3f, rect.height() * .3f)
-        paint.color = textPaint.color
-        paint.style = Paint.Style.STROKE
-        paint.strokeWidth = dp(1.4f)
-        canvas.drawCircle(x, y, radius, paint)
-        canvas.drawOval(x - radius * .45f, y - radius, x + radius * .45f, y + radius, paint)
-        canvas.drawLine(x - radius, y, x + radius, y, paint)
-        paint.style = Paint.Style.FILL
+    private fun drawIcon(canvas: Canvas, icon: Drawable, bounds: RectF, locked: Boolean) {
+        val size = minOf(dp(24f), bounds.width() * .7f, bounds.height() * .65f)
+        val left = bounds.centerX() - size / 2f
+        val top = bounds.centerY() - size / 2f
+        icon.setBounds(left.toInt(), top.toInt(), (left + size).toInt(), (top + size).toInt())
+        icon.draw(canvas)
+        if (locked) {
+            paint.color = textPaint.color
+            val y = bounds.centerY() + size / 2f + dp(1.5f)
+            canvas.drawRoundRect(bounds.centerX() - size * .2f, y, bounds.centerX() + size * .2f,
+                y + dp(2f), dp(1f), dp(1f), paint)
+        }
     }
     override fun onTouchEvent(event: MotionEvent): Boolean {
         val index = event.actionIndex

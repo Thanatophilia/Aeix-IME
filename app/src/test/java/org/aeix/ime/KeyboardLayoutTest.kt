@@ -50,6 +50,24 @@ class KeyboardLayoutTest {
         }
     }
 
+    @Test fun bottomMiddleKeysUseThirdRowBoundaries() {
+        for (width in listOf(320f, 412f, 900f)) {
+            val letters = KeyboardLayout.cells(width, 256f, false)
+            fun letter(label: String) = letters.first { it.key.label == label }
+            for (symbols in listOf(false, true)) {
+                val bottom = KeyboardLayout.cells(width, 256f, symbols).filter { it.top >= 192f }
+                for ((action, first, last) in listOf(
+                    Triple(KeyAction.COMMA, "z", "z"), Triple(KeyAction.LANGUAGE, "x", "x"),
+                    Triple(KeyAction.SPACE, "c", "n"), Triple(KeyAction.PERIOD, "m", "m")
+                )) {
+                    val cell = bottom.first { it.key.action == action }
+                    assertEquals("$action left edge", letter(first).left, cell.left, .01f)
+                    assertEquals("$action right edge", letter(last).right, cell.right, .01f)
+                }
+            }
+        }
+    }
+
     @Test fun insetAlreadyReservedByWindowIsNotAddedAgain() {
         assertEquals(0, BottomSpacingPrefs.remainingSystemInset(24, 24, 24))
         assertEquals(12, BottomSpacingPrefs.remainingSystemInset(24, 12, 24))

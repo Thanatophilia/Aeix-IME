@@ -23,10 +23,10 @@ internal object KeyboardLayout {
     )
     private val bottom = KeyRow(listOf(
         KeySpec("?123", KeyAction.SYMBOLS, 1.5f),
-        KeySpec(",", KeyAction.COMMA, .85f),
+        KeySpec(",", KeyAction.COMMA, 1f),
         KeySpec("🌐", KeyAction.LANGUAGE, 1f),
-        KeySpec("English", KeyAction.SPACE, 4.3f),
-        KeySpec(".", KeyAction.PERIOD, .85f),
+        KeySpec("English", KeyAction.SPACE, 4f),
+        KeySpec(".", KeyAction.PERIOD, 1f),
         KeySpec("↵", KeyAction.ENTER, 1.5f)
     ))
     fun cells(width: Float, height: Float, symbolPage: Boolean): List<KeyCell> {
