@@ -106,6 +106,11 @@ class AeixInputMethodService : InputMethodService() {
         }
     }
 
+    override fun onFinishInputView(finishingInput: Boolean) {
+        keyboard?.cancelPendingInputEvents()
+        super.onFinishInputView(finishingInput)
+    }
+
     override fun onDestroy() {
         spacingPreferences?.let { prefs -> spacingListener?.let(prefs::unregisterOnSharedPreferenceChangeListener) }
         spacingPreferences = null

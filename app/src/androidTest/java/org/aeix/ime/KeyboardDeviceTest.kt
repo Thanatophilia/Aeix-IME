@@ -35,11 +35,13 @@ class KeyboardDeviceTest {
         return null
     }
 
+    private fun testEditor(): EditText = WindowInspector.getGlobalWindowViews().firstNotNullOfOrNull {
+        findView(it) { view -> view is EditText && view.contentDescription == "Aeix test editor" }
+    } as? EditText ?: error("Editor is missing")
+
     private fun focusEditor() {
         instrumentation.runOnMainSync {
-            val editor = WindowInspector.getGlobalWindowViews().firstNotNullOfOrNull {
-                findView(it) { view -> view is EditText && view.contentDescription == "Aeix test editor" }
-            } as? EditText ?: error("Editor is missing")
+            val editor = testEditor()
             editor.requestFocus()
             editor.setSelection(editor.text.length)
             editor.post {
@@ -134,6 +136,101 @@ class KeyboardDeviceTest {
                 }
             }
         }
+    }
+    private fun injectTouch(action: Int, x: Int, y: Int, downTime: Long) {
+        val eventTime = android.os.SystemClock.uptimeMillis()
+        val event = MotionEvent.obtain(downTime, eventTime, action, x.toFloat(), y.toFloat(), 0)
+        event.source = InputDevice.SOURCE_TOUCHSCREEN
+        try {
+            assertTrue(instrumentation.uiAutomation.injectInputEvent(event, true))
+        } finally {
+            event.recycle()
+        }
+    }
+    private fun editorText(): String {
+        var text = ""
+        instrumentation.runOnMainSync { text = testEditor().text.toString() }
+        return text
+    }
+    private fun setEditorText(text: String) {
+        instrumentation.runOnMainSync {
+            testEditor().apply {
+                setText(text)
+                setSelection(text.length)
+            }
+        }
+        instrumentation.waitForIdleSync()
+    }
+    private fun assertDeletionStopped(reason: String): String {
+        instrumentation.waitForIdleSync()
+        val stoppedText = editorText()
+        android.os.SystemClock.sleep(android.view.ViewConfiguration.getLongPressTimeout().toLong() + 150)
+        assertEquals(reason, stoppedText, editorText())
+        return stoppedText
+    }
+    private fun verifyBackspaceRepeat(landscape: Boolean) {
+        val originalText = editorText()
+        val seed = "qwertyuiopasdfghjklzxcvbnm".repeat(4)
+        setEditorText(seed)
+        val bounds = keyboard()
+        val x = (bounds.left + bounds.width() * .925f).toInt()
+        val y = (bounds.top + bounds.height() * 2.5f / 4).toInt()
+        val holdTime = android.view.ViewConfiguration.getLongPressTimeout().toLong() + 500
+
+        tap(.925f, 2)
+        assertEditor(seed.dropLast(1))
+        assertEquals("A short tap must delete exactly once", seed.dropLast(1),
+            assertDeletionStopped("A short tap must cancel the scheduled repeats"))
+
+        val beforeHold = editorText()
+        val holdStart = android.os.SystemClock.uptimeMillis()
+        injectTouch(MotionEvent.ACTION_DOWN, x, y, holdStart)
+        android.os.SystemClock.sleep(holdTime)
+        injectTouch(MotionEvent.ACTION_UP, x, y, holdStart)
+        val afterHold = assertDeletionStopped("Backspace kept deleting after release")
+        assertTrue("Holding Backspace should delete several characters", beforeHold.length - afterHold.length >= 4)
+        assertTrue("Deletion must preserve the prefix", beforeHold.startsWith(afterHold))
+        assertTrue("Test text must remain to detect unwanted deletion", afterHold.isNotEmpty())
+
+        val beforeSlide = editorText()
+        val slideStart = android.os.SystemClock.uptimeMillis()
+        injectTouch(MotionEvent.ACTION_DOWN, x, y, slideStart)
+        android.os.SystemClock.sleep(holdTime)
+        val letterX = (bounds.left + bounds.width() * .80f).toInt()
+        injectTouch(MotionEvent.ACTION_MOVE, letterX, y, slideStart)
+        val afterSlideOut = assertDeletionStopped("Backspace kept deleting after sliding off the key")
+        assertTrue("Backspace should repeat before sliding away", beforeSlide.length - afterSlideOut.length >= 4)
+        injectTouch(MotionEvent.ACTION_UP, letterX, y, slideStart)
+        assertEquals("Sliding off Backspace must not activate another key", afterSlideOut, editorText())
+
+        val cancelStart = android.os.SystemClock.uptimeMillis()
+        injectTouch(MotionEvent.ACTION_DOWN, x, y, cancelStart)
+        injectTouch(MotionEvent.ACTION_CANCEL, x, y, cancelStart)
+        val afterCancel = assertDeletionStopped("Touch cancellation must cancel scheduled repeats")
+        assertEquals("Only the initial delete should occur before cancellation", afterSlideOut.dropLast(1), afterCancel)
+
+        val hideStart = android.os.SystemClock.uptimeMillis()
+        injectTouch(MotionEvent.ACTION_DOWN, x, y, hideStart)
+        android.os.SystemClock.sleep(holdTime)
+        instrumentation.runOnMainSync {
+            val editor = testEditor()
+            (editor.context.getSystemService(android.content.Context.INPUT_METHOD_SERVICE) as InputMethodManager)
+                .hideSoftInputFromWindow(editor.windowToken, 0)
+        }
+        assertTrue("Keyboard should close", device.wait(Until.gone(By.desc("Aeix keyboard")), 5000))
+        val afterHide = assertDeletionStopped("Hiding the keyboard must stop deletion")
+        injectTouch(MotionEvent.ACTION_UP, x, y, hideStart)
+        focusEditor()
+        keyboard()
+        assertEditor(afterHide)
+
+        val dir = File(instrumentation.targetContext.getExternalFilesDir(null), "aeix-tests").apply { mkdirs() }
+        File(dir, "backspace-repeat.txt").appendText(
+            "landscape=$landscape shortTap=1 held=${beforeHold.length - afterHold.length} " +
+                "slideOut=${beforeSlide.length - afterSlideOut.length} " +
+                "release=stopped slideOut=stopped cancel=stopped hide=stopped\n")
+        setEditorText(originalText)
+        assertEditor(originalText)
     }
     private fun setSpacing(value: Int) {
         instrumentation.runOnMainSync { BottomSpacingPrefs.set(instrumentation.targetContext, value) }
@@ -241,6 +338,7 @@ class KeyboardDeviceTest {
             typeLetters()
             val alphabet = "qwertyuiopasdfghjklzxcvbnm"
             assertEditor(alphabet)
+            verifyBackspaceRepeat(landscape = false)
             tap(.075f, 2) // Shift once
             screenshot("portrait-shift-uppercase-once")
             tap(.05f, 0)
@@ -298,6 +396,7 @@ class KeyboardDeviceTest {
             screenshot("landscape-letters")
             typeLetters()
             assertEditor(typed + alphabet)
+            verifyBackspaceRepeat(landscape = true)
             adjustHeightSlider(40)
             assertHeight(true, 40)
             device.setOrientationNatural()

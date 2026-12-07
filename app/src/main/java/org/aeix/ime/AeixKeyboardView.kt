@@ -21,6 +21,7 @@ class AeixKeyboardView(context: Context) : View(context) {
     private var cells = emptyList<KeyCell>()
     private data class Touch(val cell: KeyCell, var consumed: Boolean = false)
     private val touches = mutableMapOf<Int, Touch>()
+    private var repeatingDeletePointerId: Int? = null
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = 0xFF20242A.toInt()
@@ -40,6 +41,20 @@ class AeixKeyboardView(context: Context) : View(context) {
             invalidate()
         }
     }
+    private val repeatDelete = object : Runnable {
+        override fun run() {
+            val pointerId = repeatingDeletePointerId ?: return
+            val touch = touches[pointerId]
+            if (touch == null || touch.consumed || touch.cell.key.action != KeyAction.DELETE) {
+                repeatingDeletePointerId = null
+                return
+            }
+            onKey(KeyAction.DELETE, touch.cell.key.label)
+            if (repeatingDeletePointerId == pointerId && touches[pointerId] === touch) {
+                postDelayed(this, DELETE_REPEAT_INTERVAL_MS)
+            }
+        }
+    }
     init {
         isFocusable = false
         contentDescription = "Aeix keyboard"
@@ -55,6 +70,7 @@ class AeixKeyboardView(context: Context) : View(context) {
     }
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
         super.onSizeChanged(w, h, oldw, oldh)
+        cancelTouches()
         rebuildCells()
     }
     fun resetForEditor(actionLabel: String) {
@@ -130,8 +146,20 @@ class AeixKeyboardView(context: Context) : View(context) {
             MotionEvent.ACTION_DOWN, MotionEvent.ACTION_POINTER_DOWN -> {
                 if (event.actionMasked == MotionEvent.ACTION_DOWN) cancelTouches()
                 cells.firstOrNull { it.contains(event.getX(index), event.getY(index)) }?.let {
-                    touches[id] = Touch(it)
-                    if (it.key.action == KeyAction.LANGUAGE) postDelayed(longPress, ViewConfiguration.getLongPressTimeout().toLong())
+                    val touch = Touch(it)
+                    touches[id] = touch
+                    when (it.key.action) {
+                        KeyAction.LANGUAGE -> postDelayed(longPress, ViewConfiguration.getLongPressTimeout().toLong())
+                        KeyAction.DELETE -> {
+                            // Delete once immediately; the long-press delay applies to repeats.
+                            if (repeatingDeletePointerId == null) {
+                                repeatingDeletePointerId = id
+                                postDelayed(repeatDelete, ViewConfiguration.getLongPressTimeout().toLong())
+                            }
+                            activate(it.key, event.eventTime)
+                        }
+                        else -> Unit
+                    }
                 }
             }
             MotionEvent.ACTION_MOVE -> {
@@ -139,7 +167,13 @@ class AeixKeyboardView(context: Context) : View(context) {
                     touches[event.getPointerId(i)]?.let { touch ->
                         if (!touch.cell.contains(event.getX(i), event.getY(i))) {
                             touch.consumed = true
-                            if (touch.cell.key.action == KeyAction.LANGUAGE) removeCallbacks(longPress)
+                            when (touch.cell.key.action) {
+                                KeyAction.LANGUAGE -> removeCallbacks(longPress)
+                                KeyAction.DELETE -> if (repeatingDeletePointerId == event.getPointerId(i)) {
+                                    stopRepeatingDelete()
+                                }
+                                else -> Unit
+                            }
                         }
                     }
                 }
@@ -147,8 +181,11 @@ class AeixKeyboardView(context: Context) : View(context) {
             MotionEvent.ACTION_UP, MotionEvent.ACTION_POINTER_UP -> {
                 touches.remove(id)?.let { touch ->
                     if (touch.cell.key.action == KeyAction.LANGUAGE) removeCallbacks(longPress)
+                    if (touch.cell.key.action == KeyAction.DELETE && repeatingDeletePointerId == id) {
+                        stopRepeatingDelete()
+                    }
                     if (!touch.consumed && touch.cell.contains(event.getX(index), event.getY(index))) {
-                        activate(touch.cell.key, event.eventTime)
+                        if (touch.cell.key.action != KeyAction.DELETE) activate(touch.cell.key, event.eventTime)
                         performClick()
                     }
                 }
@@ -158,9 +195,23 @@ class AeixKeyboardView(context: Context) : View(context) {
         invalidate()
         return true
     }
+    private fun stopRepeatingDelete() {
+        removeCallbacks(repeatDelete)
+        repeatingDeletePointerId = null
+    }
     private fun cancelTouches() {
         removeCallbacks(longPress)
+        stopRepeatingDelete()
         touches.clear()
+    }
+    override fun onCancelPendingInputEvents() {
+        super.onCancelPendingInputEvents()
+        cancelTouches()
+        invalidate()
+    }
+    override fun onWindowVisibilityChanged(visibility: Int) {
+        super.onWindowVisibilityChanged(visibility)
+        if (visibility != VISIBLE) cancelTouches()
     }
     override fun onDetachedFromWindow() {
         cancelTouches()
@@ -195,4 +246,8 @@ class AeixKeyboardView(context: Context) : View(context) {
         }
     }
     private fun dp(value: Float) = value * resources.displayMetrics.density
+
+    private companion object {
+        const val DELETE_REPEAT_INTERVAL_MS = 60L
+    }
 }
