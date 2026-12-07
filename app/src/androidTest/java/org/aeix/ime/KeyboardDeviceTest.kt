@@ -30,6 +30,12 @@ class KeyboardDeviceTest {
         for (i in 0..8) tap((i + 1f) / 10, 1)
         for (i in 0..6) tap((i + 2f) / 10, 2)
     }
+    private fun setSpacing(value: Int) {
+        instrumentation.runOnMainSync { BottomSpacingPrefs.set(instrumentation.targetContext, value) }
+        device.waitForIdle()
+        instrumentation.waitForIdleSync()
+        android.os.SystemClock.sleep(300)
+    }
     private fun assertEditor(expected: String) {
         assertTrue("Expected editor text: $expected", device.wait(Until.hasObject(By.desc("Aeix test editor").text(expected)), 5000))
     }
@@ -52,16 +58,23 @@ class KeyboardDeviceTest {
     @Test fun realImePortraitAndLandscape() {
         try {
             device.setOrientationNatural()
+            setSpacing(0)
             device.executeShellCommand("ime enable org.aeix.ime/.AeixInputMethodService")
             device.executeShellCommand("ime set org.aeix.ime/.AeixInputMethodService")
             device.executeShellCommand("am start -W -n org.aeix.ime/.KeyboardPreviewActivity")
             val editor = device.wait(Until.findObject(By.desc("Aeix test editor")), 15000)
             assertNotNull("Test editor did not open", editor)
-            editor!!.click()
+            // The editor can shrink while the IME opens; its stale centre may
+            // land on a letter. Use its top edge, which stays above the IME.
+            val editorBounds = editor!!.visibleBounds
+            device.click(editorBounds.left + 20, editorBounds.top + 20)
             keyboard()
+            device.waitForIdle()
+            android.os.SystemClock.sleep(300)
+            assertEditor("")
             assertHeight(false)
             val originalKeyboard = keyboard()
-            BottomSpacingPrefs.set(instrumentation.targetContext, 24)
+            setSpacing(24)
             val spacing = device.wait(Until.findObject(By.desc("Keyboard bottom spacing")), 5000)
             assertNotNull("Adjustable bottom spacer is missing", spacing)
             assertEquals(24f, spacing!!.visibleBounds.height() / instrumentation.targetContext.resources.displayMetrics.density, 1f)
@@ -69,7 +82,7 @@ class KeyboardDeviceTest {
             assertTrue("Bottom spacer should raise the keys", raisedKeyboard.top < originalKeyboard.top - 15)
             assertEquals("User spacing must not change key area height", originalKeyboard.height(), raisedKeyboard.height())
             screenshot("portrait-bottom-spacing-24dp")
-            BottomSpacingPrefs.set(instrumentation.targetContext, 0)
+            setSpacing(0)
             val restored = device.wait(Until.findObject(By.desc("Aeix keyboard")), 5000)
             assertNotNull(restored)
             val restoreDeadline = android.os.SystemClock.uptimeMillis() + 5000

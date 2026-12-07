@@ -40,7 +40,7 @@ class KeyboardPreviewActivity : Activity() {
             }
         }
         root.addView(TextView(this).apply {
-            text = "Aeix IME · 0.1.2\n基础键盘测试，尚未接入拼音转换"
+            text = "Aeix IME · 0.1.3\n基础键盘测试，尚未接入拼音转换"
             textSize = 18f
             setTextColor(Color.DKGRAY)
         })
