@@ -63,6 +63,7 @@ class KeyboardPreviewActivity : Activity() {
             setTextColor(Color.DKGRAY)
         }
         val heightSlider = SeekBar(this).apply {
+            isFocusable = false
             max = KeyboardHeightPrefs.MAX_PERCENT - KeyboardHeightPrefs.MIN_PERCENT
             progress = KeyboardHeightPrefs.get(this@KeyboardPreviewActivity) - KeyboardHeightPrefs.MIN_PERCENT
             contentDescription = "输入区高度百分比"
@@ -86,6 +87,7 @@ class KeyboardPreviewActivity : Activity() {
             setTextColor(Color.DKGRAY)
         }
         val spacingSlider = SeekBar(this).apply {
+            isFocusable = false
             max = BottomSpacingPrefs.MAX_DP
             progress = BottomSpacingPrefs.get(this@KeyboardPreviewActivity)
             contentDescription = "键盘底部留白"

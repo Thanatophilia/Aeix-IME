@@ -217,6 +217,8 @@ class KeyboardDeviceTest {
             setSpacing(0)
             val restoredBounds = assertBottomSpacing(0)
             assertEquals("Zero spacing should restore key position", originalKeyboard.top, restoredBounds.top)
+            focusEditor()
+            device.waitForIdle()
             screenshot("portrait-letters")
             typeLetters()
             val alphabet = "qwertyuiopasdfghjklzxcvbnm"
