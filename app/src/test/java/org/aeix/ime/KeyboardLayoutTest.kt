@@ -56,4 +56,11 @@ class KeyboardLayoutTest {
         assertEquals(24, BottomSpacingPrefs.remainingSystemInset(24, 0, 24))
         assertEquals(24, BottomSpacingPrefs.remainingSystemInset(24, 30, 24))
     }
+
+    @Test fun systemBottomInsetUsesNavigationThenGestureFallback() {
+        assertEquals(24, BottomSpacingPrefs.systemBottomInsetPx(navPx = 24, mandatoryGesturePx = 18, systemGesturePx = 32, navFramePx = 48))
+        assertEquals(18, BottomSpacingPrefs.systemBottomInsetPx(navPx = 0, mandatoryGesturePx = 18, systemGesturePx = 32, navFramePx = 48))
+        assertEquals(48, BottomSpacingPrefs.systemBottomInsetPx(navPx = 0, mandatoryGesturePx = 0, systemGesturePx = 20, navFramePx = 48))
+        assertEquals(0, BottomSpacingPrefs.systemBottomInsetPx(navPx = 0, mandatoryGesturePx = 0, systemGesturePx = 0, navFramePx = 48))
+    }
 }

@@ -31,12 +31,47 @@ internal object BottomSpacingPrefs {
         return (requestedPx - alreadyReserved).coerceAtLeast(0)
     }
 
-    @Suppress("DEPRECATION")
-    fun navigationInsets(insets: WindowInsets): Insets = if (android.os.Build.VERSION.SDK_INT >= 30) {
-        val nav = insets.getInsets(WindowInsets.Type.navigationBars())
-        Insets(nav.left, nav.bottom, nav.right)
-    } else {
-        Insets(insets.systemWindowInsetLeft, insets.systemWindowInsetBottom, insets.systemWindowInsetRight)
+    /** Match Fcitx5: protect nav and mandatory gesture areas, then fall back to system gestures. */
+    fun systemBottomInsetPx(navPx: Int, mandatoryGesturePx: Int, systemGesturePx: Int, navFramePx: Int): Int {
+        val primary = maxOf(navPx, mandatoryGesturePx)
+        return if (primary > 0) primary else if (systemGesturePx > 0) maxOf(systemGesturePx, navFramePx) else 0
+    }
+
+    fun navigationInsets(insets: WindowInsets, context: Context): Insets {
+        val sdk = android.os.Build.VERSION.SDK_INT
+        val navLeft: Int
+        val navBottom: Int
+        val navRight: Int
+        val mandatory: Int
+        val gestures: Int
+        if (sdk >= 30) {
+            val nav = insets.getInsets(WindowInsets.Type.navigationBars())
+            navLeft = nav.left
+            navBottom = nav.bottom
+            navRight = nav.right
+            mandatory = insets.getInsets(WindowInsets.Type.mandatorySystemGestures()).bottom
+            gestures = insets.getInsets(WindowInsets.Type.systemGestures()).bottom
+        } else {
+            @Suppress("DEPRECATION")
+            run {
+                navLeft = insets.systemWindowInsetLeft
+                navBottom = insets.systemWindowInsetBottom
+                navRight = insets.systemWindowInsetRight
+            }
+            if (sdk >= 29) {
+                @Suppress("DEPRECATION")
+                run {
+                    mandatory = insets.mandatorySystemGestureInsets.bottom
+                    gestures = insets.systemGestureInsets.bottom
+                }
+            } else {
+                mandatory = 0
+                gestures = 0
+            }
+        }
+        val frameId = context.resources.getIdentifier("navigation_bar_frame_height", "dimen", "android")
+        val navFrame = if (frameId > 0) runCatching { context.resources.getDimensionPixelSize(frameId) }.getOrDefault(0) else 0
+        return Insets(navLeft, systemBottomInsetPx(navBottom, mandatory, gestures, navFrame), navRight)
     }
 
     data class Insets(val left: Int, val bottom: Int, val right: Int)

@@ -76,7 +76,7 @@ class AeixInputMethodService : InputMethodService() {
             }
             viewTreeObserver.addOnGlobalLayoutListener(globalLayoutListener)
             setOnApplyWindowInsetsListener { root, insets ->
-                horizontalInsets = BottomSpacingPrefs.navigationInsets(insets)
+                horizontalInsets = BottomSpacingPrefs.navigationInsets(insets, this@AeixInputMethodService)
                 requestedBottom = horizontalInsets.bottom
                 root.setPadding(horizontalInsets.left, 0, horizontalInsets.right, requestedBottom)
                 root.post { applyNavigationSpacing(root) }
