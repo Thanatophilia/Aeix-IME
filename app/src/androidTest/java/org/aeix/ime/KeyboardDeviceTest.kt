@@ -248,8 +248,7 @@ class KeyboardDeviceTest {
         device.findObject(By.desc("上一页候选")).click()
         assertTrue("Expanded page navigation must return to the previous page",
             device.wait(Until.hasObject(By.desc("候选页 第1页")), 5000))
-        val firstPage = device.wait(Until.findObject(By.desc("候选 1 $originalCandidate")), 5000)
-        assertNotNull("Previous page must restore the first candidate", firstPage)
+        assertAccessibleCandidate(0, originalCandidate)
         assertSameBarBounds(stable, "Expanded page previous/next navigation")
         tapCandidate(0, landscape)
         assertEditor(committed + originalCandidate)
@@ -344,6 +343,18 @@ class KeyboardDeviceTest {
             android.os.SystemClock.sleep(50)
         }
         assertEquals(message, expected, visible)
+    }
+    private fun assertAccessibleCandidate(index: Int, expected: String) {
+        instrumentation.runOnMainSync {
+            val view = WindowInspector.getGlobalWindowViews().firstNotNullOfOrNull { root ->
+                findView(root) { it is AeixKeyboardView && it.isShown }
+            } as? AeixKeyboardView ?: error("Candidate keyboard view is missing")
+            val node = view.accessibilityNodeProvider
+                ?.createAccessibilityNodeInfo(index) ?: error("Candidate accessibility node is missing")
+            assertEquals("Candidate grid must expose the text at index $index", expected, node.text.toString())
+            assertEquals("Candidate grid must expose the matching selection index",
+                "候选 ${index + 1} $expected", node.contentDescription.toString())
+        }
     }
     private fun awaitPreeditBounds(raw: String): Rect {
         val deadline = android.os.SystemClock.uptimeMillis() + 5000
