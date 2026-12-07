@@ -30,6 +30,15 @@ for name in pinyin_simp.dict.yaml LICENSE AUTHORS; do
     if [ "$name" != pinyin_simp.dict.yaml ]; then destination="$assets/licenses/pinyin-simp-$name"; fi
     curl -fL --retry 3 "https://raw.githubusercontent.com/rime/rime-pinyin-simp/$pinyin_revision/$name" -o "$destination"
 done
+cp "$vendor/librime/deps/opencc/deps/darts-clone-0.32h/COPYING.md" "$assets/licenses/darts-clone-COPYING.md"
+curl -fL --retry 3 https://raw.githubusercontent.com/Tencent/rapidjson/f54b0e47a08782a6131cc3d60f94d038fa6e0a51/license.txt -o "$assets/licenses/rapidjson-LICENSE"
+# The NDK's C++ runtime ships beside the engine in the APK.
+ndk_directory="${ANDROID_HOME:-}/ndk/28.2.13676358"
+if [ -d "$ndk_directory" ]; then
+    for notice in "$ndk_directory"/NOTICE* "$ndk_directory"/toolchains/llvm/prebuilt/linux-x86_64/NOTICE*; do
+        if [ -f "$notice" ]; then cp "$notice" "$assets/licenses/android-ndk-$(basename "$notice")"; fi
+    done
+fi
 cp "$vendor/librime/LICENSE" "$assets/licenses/librime-LICENSE"
 cp "$vendor/boost_1_88_0/LICENSE_1_0.txt" "$assets/licenses/boost-LICENSE"
 for dependency in leveldb yaml-cpp marisa-trie opencc; do

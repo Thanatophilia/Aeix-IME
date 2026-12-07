@@ -12,6 +12,8 @@ import java.util.concurrent.TimeUnit
 class RimeDeviceTest {
     @Test fun bundledEngineConvertsFullPinyinOffline() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
+        assertEquals("IME must not request Internet access", android.content.pm.PackageManager.PERMISSION_DENIED,
+            instrumentation.targetContext.checkSelfPermission(android.Manifest.permission.INTERNET))
         var engine: RimeEngine? = null
         var ready: Result<String>? = null
         val initialized = CountDownLatch(1)
@@ -40,6 +42,12 @@ class RimeDeviceTest {
             assertEquals("n", key(RimeEngine.BACKSPACE).input)
             assertEquals("", key(RimeEngine.BACKSPACE).input)
             assertFalse(key(RimeEngine.BACKSPACE).consumed)
+            key('n'.code)
+            key('i'.code)
+            val page = key(RimeEngine.PAGE_DOWN)
+            assertEquals("Candidate page must advance", 1, page.page)
+            assertTrue("More ni candidates must exist", page.candidates.isNotEmpty())
+            assertEquals(0, key(RimeEngine.PAGE_UP).page)
         } finally { engine!!.close() }
     }
 }

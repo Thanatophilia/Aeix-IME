@@ -160,6 +160,28 @@ class KeyboardDeviceTest {
         repeat(4) { tap(.925f, 2) }
         assertEditor(committed)
 
+        typePinyin("ni")
+        val originalFirst = device.wait(Until.findObject(By.descStartsWith("候选 1 ")), 5000)
+        assertNotNull(originalFirst)
+        val originalCandidate = originalFirst!!.text
+        val nextPage = device.wait(Until.findObject(By.desc("下一页候选")), 5000)
+        assertNotNull("Candidate page button is missing", nextPage)
+        nextPage!!.click()
+        assertTrue("Previous page button must appear", device.wait(Until.hasObject(By.desc("上一页候选")), 5000))
+        device.findObject(By.desc("上一页候选")).click()
+        val firstPage = device.wait(Until.findObject(By.desc("候选 1 $originalCandidate")), 5000)
+        assertNotNull("Previous page must restore the first candidate", firstPage)
+        firstPage!!.click()
+        assertEditor(committed + originalCandidate)
+        tap(.925f, 2)
+        assertEditor(committed)
+
+        typePinyin("nihao")
+        tap(.925f, 3) // Enter commits raw pinyin before running editor actions.
+        assertEditor(committed + "nihao")
+        repeat(5) { tap(.925f, 2) }
+        assertEditor(committed)
+
         typePinyin("nihaozhongguoshijie")
         assertEditor(committed + "nihaozhongguoshijie")
         val before = editorText()

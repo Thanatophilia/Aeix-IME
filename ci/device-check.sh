@@ -4,6 +4,12 @@ mkdir -p screenshots
 adb shell settings put secure show_ime_with_hard_keyboard 1
 adb install -r app/build/outputs/apk/debug/app-debug.apk || exit 1
 adb install -r app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk || exit 1
+# Prove first-use dictionary deployment and conversion without a network.
+adb shell cmd connectivity airplane-mode enable || exit 1
+adb shell svc wifi disable || exit 1
+adb shell svc data disable || exit 1
+adb shell settings get global airplane_mode_on > screenshots/offline-mode.txt
+if ! grep -q '^1' screenshots/offline-mode.txt; then exit 1; fi
 check_status=0
 for navigation in gestural threebutton; do
     output="screenshots/$navigation"
