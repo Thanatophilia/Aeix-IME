@@ -1,0 +1,116 @@
+package org.aeix.ime
+
+import android.content.Context
+import android.graphics.Color
+import android.graphics.drawable.ColorDrawable
+import android.util.TypedValue
+import android.view.Gravity
+import android.view.View
+import android.widget.FrameLayout
+import android.widget.HorizontalScrollView
+import android.widget.ImageButton
+import android.widget.LinearLayout
+import android.widget.TextView
+
+/** A permanent slot shared by idle tools and candidates, independent of language. */
+internal class KeyboardTopBar(context: Context) : FrameLayout(context) {
+    var onCandidate: (RimeState, Int) -> Unit = { _, _ -> }
+    var onPage: (RimeState, Boolean) -> Unit = { _, _ -> }
+    var onSettings: () -> Unit = {}
+    var onHideKeyboard: () -> Unit = {}
+    private val words = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL }
+    private val scroller = HorizontalScrollView(context).apply {
+        isHorizontalScrollBarEnabled = false
+        addView(words)
+        isFocusable = false
+    }
+    private val previous = pageButton("‹", "上一页候选")
+    private val next = pageButton("›", "下一页候选")
+    private val candidateRow = LinearLayout(context).apply {
+        orientation = LinearLayout.HORIZONTAL
+        contentDescription = "Aeix candidates"
+        addView(previous, LinearLayout.LayoutParams(dp(36), LayoutParams.MATCH_PARENT))
+        addView(scroller, LinearLayout.LayoutParams(0, LayoutParams.MATCH_PARENT, 1f))
+        addView(next, LinearLayout.LayoutParams(dp(36), LayoutParams.MATCH_PARENT))
+    }
+    private val toolbar = LinearLayout(context).apply {
+        orientation = LinearLayout.HORIZONTAL
+        contentDescription = "Aeix toolbar"
+        addView(toolButton(R.drawable.ic_toolbar_settings, "输入法设置") { onSettings() },
+            LinearLayout.LayoutParams(dp(44), LayoutParams.MATCH_PARENT))
+        addView(View(context), LinearLayout.LayoutParams(0, LayoutParams.MATCH_PARENT, 1f))
+        addView(toolButton(R.drawable.ic_toolbar_hide, "收起键盘") { onHideKeyboard() },
+            LinearLayout.LayoutParams(dp(44), LayoutParams.MATCH_PARENT))
+    }
+    private var displayedState: RimeState? = null
+
+    init {
+        isFocusable = false
+        contentDescription = "Aeix top bar"
+        setBackgroundColor(0xFFE5E9EF.toInt())
+        addView(toolbar, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
+        addView(candidateRow, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
+        render(null)
+    }
+
+    fun render(state: RimeState?) {
+        val composing = state != null && (state.input.isNotEmpty() || state.candidates.isNotEmpty())
+        toolbar.visibility = if (composing) GONE else VISIBLE
+        candidateRow.visibility = if (composing) VISIBLE else GONE
+        if (state === displayedState && words.childCount > 0) return
+        displayedState = state
+        words.removeAllViews()
+        previous.visibility = if (composing && state!!.page > 0) VISIBLE else GONE
+        next.visibility = if (composing && state!!.candidates.isNotEmpty() && !state.lastPage) VISIBLE else GONE
+        previous.setOnClickListener { if (state != null) onPage(state, false) }
+        next.setOnClickListener { if (state != null) onPage(state, true) }
+        if (state != null) state.candidates.forEachIndexed { index, candidate ->
+            words.addView(word(candidate).apply {
+                contentDescription = "候选 ${index + 1} $candidate"
+                setTextColor(if (index == 0) 0xFF24578C.toInt() else 0xFF20242A.toInt())
+                setOnClickListener { onCandidate(state, index) }
+            }, LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.MATCH_PARENT))
+        }
+        scroller.scrollTo(0, 0)
+    }
+
+    override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+        val height = MeasureSpec.getSize(heightMeasureSpec)
+        val textSize = minOf(18 * resources.displayMetrics.scaledDensity, height * .7f)
+        for (i in 0 until words.childCount) (words.getChildAt(i) as TextView)
+            .setTextSize(TypedValue.COMPLEX_UNIT_PX, textSize)
+        previous.setTextSize(TypedValue.COMPLEX_UNIT_PX, textSize)
+        next.setTextSize(TypedValue.COMPLEX_UNIT_PX, textSize)
+        super.onMeasure(widthMeasureSpec, heightMeasureSpec)
+    }
+
+    private fun word(label: String) = TextView(context).apply {
+        text = label
+        textSize = 18f
+        gravity = Gravity.CENTER
+        setPadding(dp(12), 0, dp(12), 0)
+        isSingleLine = true
+        includeFontPadding = false
+        isFocusable = false
+        setTextColor(Color.BLACK)
+        background = selectableBackground()
+    }
+    private fun pageButton(label: String, description: String) = word(label).apply {
+        contentDescription = description
+        setPadding(0, 0, 0, 0)
+    }
+    private fun toolButton(icon: Int, description: String, action: () -> Unit) = ImageButton(context).apply {
+        contentDescription = description
+        isFocusable = false
+        setImageResource(icon)
+        scaleType = android.widget.ImageView.ScaleType.CENTER_INSIDE
+        setPadding(dp(10), dp(5), dp(10), dp(5))
+        background = selectableBackground()
+        setOnClickListener { action() }
+    }
+    private fun selectableBackground() = TypedValue().let {
+        if (context.theme.resolveAttribute(android.R.attr.selectableItemBackground, it, true) && it.resourceId != 0)
+            context.getDrawable(it.resourceId) else ColorDrawable(Color.TRANSPARENT)
+    }
+    private fun dp(value: Int) = (value * resources.displayMetrics.density + .5f).toInt()
+}

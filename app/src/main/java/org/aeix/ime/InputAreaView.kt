@@ -1,12 +1,17 @@
 package org.aeix.ime
 
 import android.content.Context
-import android.widget.FrameLayout
 import android.widget.LinearLayout
+import kotlin.math.roundToInt
 
-/** One height budget for keys, and later the preedit/candidate views. */
-internal class InputAreaView(context: Context, keyboard: AeixKeyboardView) : LinearLayout(context) {
-    internal val headerArea = FrameLayout(context).apply { visibility = GONE }
+/** Permanent preedit and top-bar slots share one height budget with the keys. */
+internal class InputAreaView(context: Context, keyboard: AeixKeyboardView, topBar: KeyboardTopBar) : LinearLayout(context) {
+    internal val preedit = PreeditView(context)
+    internal val headerArea = LinearLayout(context).apply {
+        orientation = VERTICAL
+        addView(preedit, LayoutParams(LayoutParams.MATCH_PARENT, 0, 2f))
+        addView(topBar, LayoutParams(LayoutParams.MATCH_PARENT, 0, 5f))
+    }
 
     init {
         orientation = VERTICAL
@@ -20,6 +25,7 @@ internal class InputAreaView(context: Context, keyboard: AeixKeyboardView) : Lin
             KeyboardHeightPrefs.windowHeightPx(context), KeyboardHeightPrefs.get(context)
         )
         val height = resolveSize(requestedHeight, heightMeasureSpec)
+        headerArea.layoutParams.height = minOf((56 * resources.displayMetrics.density).roundToInt(), (height * .25f).roundToInt())
         super.onMeasure(widthMeasureSpec, MeasureSpec.makeMeasureSpec(height, MeasureSpec.EXACTLY))
     }
 }

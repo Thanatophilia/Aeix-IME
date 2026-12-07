@@ -12,7 +12,6 @@ import android.view.inputmethod.InputMethodManager
 import android.view.accessibility.AccessibilityNodeInfo
 import android.os.Bundle
 import android.widget.EditText
-import android.widget.TextView
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
@@ -25,7 +24,6 @@ import java.io.File
 
 @RunWith(AndroidJUnit4::class)
 class KeyboardDeviceTest {
-    private var savedHeaderViews = emptyList<View>()
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
     private val device = UiDevice.getInstance(instrumentation)
     private fun findView(root: View, predicate: (View) -> Boolean): View? {
@@ -52,7 +50,8 @@ class KeyboardDeviceTest {
         }
     }
 
-    private data class Geometry(val keyboard: Rect, val area: Rect, val screen: Rect, val systemInset: Int, val measuredHeight: Int)
+    private data class Geometry(val keyboard: Rect, val area: Rect, val header: Rect, val bar: Rect,
+        val screen: Rect, val systemInset: Int, val measuredHeight: Int)
 
     /** Read the real IME View and system WindowInsets, independently of production calculations. */
     private fun geometry(): Geometry? {
@@ -73,12 +72,19 @@ class KeyboardDeviceTest {
             } else 0
             val position = IntArray(2)
             view.getLocationOnScreen(position)
-            val area = view.parent as View
+            val area = view.parent as InputAreaView
             val areaPosition = IntArray(2)
             area.getLocationOnScreen(areaPosition)
+            fun bounds(view: View): Rect {
+                val point = IntArray(2)
+                view.getLocationOnScreen(point)
+                return Rect(point[0], point[1], point[0] + view.width, point[1] + view.height)
+            }
+            val topBar = findView(area.headerArea) { it is KeyboardTopBar } ?: return@runOnMainSync
             val wm = view.context.getSystemService(android.content.Context.WINDOW_SERVICE) as WindowManager
             result = Geometry(Rect(position[0], position[1], position[0] + view.width, position[1] + view.height),
                 Rect(areaPosition[0], areaPosition[1], areaPosition[0] + area.width, areaPosition[1] + area.height),
+                bounds(area.headerArea), bounds(topBar),
                 wm.currentWindowMetrics.bounds, expected, view.measuredHeight)
         }
         return result
@@ -133,18 +139,24 @@ class KeyboardDeviceTest {
     }
     private fun verifyFullPinyin(landscape: Boolean) {
         val original = editorText()
+        val stable = assertHeight(landscape)
+        assertToolbar(stable, "English idle")
         tap(.28f, 3)
-        assertTrue("Offline engine must be ready", device.wait(Until.hasObject(By.desc("Aeix pinyin preedit").text("全拼")), 90000))
-        val header = device.findObject(By.desc("Aeix candidates")).visibleBounds
-        assertHeight(landscape, headerPx = header.height())
+        assertToolbar(stable, "Chinese idle")
+        screenshot(if (landscape) "landscape-toolbar-chinese-idle" else "portrait-toolbar-chinese-idle")
         assertBottomSpacing(0, landscape)
         typePinyin("nihao")
-        assertEditor(original + "nihao")
+        assertEditor(original + "nihao", timeout = 90000)
         val hello = device.wait(Until.findObject(By.text("你好")), 5000)
         assertNotNull("nihao must offer 你好", hello)
+        assertSameBarBounds(stable, "Pinyin candidates")
+        assertTrue("Candidates must replace the toolbar", device.wait(Until.gone(By.desc("Aeix toolbar")), 5000))
+        assertTrue("The independent encoding strip must appear while composing", device.hasObject(By.desc("Aeix pinyin preedit")))
         screenshot(if (landscape) "landscape-full-pinyin" else "portrait-full-pinyin")
-        hello!!.click()
+        device.findObject(By.text("你好")).click()
         assertEditor(original + "你好")
+        assertToolbar(stable, "Candidate committed")
+        assertTrue("The encoding strip should clear after committing", device.wait(Until.gone(By.desc("Aeix pinyin preedit")), 5000))
         typePinyin("zhongguo")
         tap(.55f, 3)
         assertEditor(original + "你好中国")
@@ -159,6 +171,10 @@ class KeyboardDeviceTest {
         assertEditor(committed + "niha")
         repeat(4) { tap(.925f, 2) }
         assertEditor(committed)
+        assertToolbar(stable, "Composition deleted")
+        tap(.07f, 3)
+        assertToolbar(stable, "Chinese symbols")
+        tap(.07f, 3)
 
         typePinyin("ni")
         // Candidate views for the preceding 'n' can still exist while the
@@ -184,6 +200,7 @@ class KeyboardDeviceTest {
         typePinyin("nihao")
         tap(.925f, 3) // Enter commits raw pinyin before running editor actions.
         assertEditor(committed + "nihao")
+        assertToolbar(stable, "Raw pinyin committed")
         repeat(5) { tap(.925f, 2) }
         assertEditor(committed)
 
@@ -203,12 +220,42 @@ class KeyboardDeviceTest {
         assertTrue("Long Backspace must preserve the committed prefix while pinyin remains", after.startsWith(committed) && after.length > committed.length)
         tap(.28f, 3) // Preserve remaining raw pinyin and return to English.
         assertEditor(after)
-        assertTrue(device.wait(Until.gone(By.desc("Aeix candidates")), 5000))
+        assertToolbar(stable, "Switched back to English")
         tap(.05f, 0)
         assertEditor(after + "q")
         setEditorText(original)
         assertEditor(original)
         assertHeight(landscape)
+    }
+    private fun assertSameBarBounds(expected: Geometry, stage: String) {
+        val actual = assertHeight(expected.screen.width() > expected.screen.height())
+        assertEquals("$stage must preserve all key bounds", expected.keyboard, actual.keyboard)
+        assertEquals("$stage must preserve the input-area bounds", expected.area, actual.area)
+        assertEquals("$stage must preserve the header bounds", expected.header, actual.header)
+        assertEquals("$stage must reuse the same toolbar/candidate slot", expected.bar, actual.bar)
+        val dir = File(instrumentation.targetContext.getExternalFilesDir(null), "aeix-tests").apply { mkdirs() }
+        File(dir, "top-bar-geometry.txt").appendText("stage=$stage $actual\n")
+    }
+    private fun assertToolbar(expected: Geometry, stage: String) {
+        assertTrue("$stage must show the toolbar", device.wait(Until.hasObject(By.desc("Aeix toolbar")), 5000))
+        assertTrue("$stage must hide old candidates", device.wait(Until.gone(By.desc("Aeix candidates")), 5000))
+        assertSameBarBounds(expected, stage)
+    }
+    private fun verifyToolbarActions() {
+        val text = editorText()
+        val stable = assertHeight(false)
+        device.findObject(By.desc("收起键盘")).click()
+        assertTrue("Toolbar Hide must close the IME", device.wait(Until.gone(By.desc("Aeix keyboard")), 5000))
+        assertEditor(text)
+        focusEditor()
+        keyboard()
+        assertToolbar(stable, "Keyboard reopened")
+        device.findObject(By.desc("输入法设置")).click()
+        assertTrue("Toolbar settings must open the existing settings screen", device.wait(Until.hasObject(By.desc("输入区高度百分比")), 5000))
+        assertEditor(text)
+        focusEditor()
+        keyboard()
+        assertToolbar(stable, "Returned from settings")
     }
     private fun doubleTap(x: Int, y: Int) {
         // Preserve the physical tap interval regardless of emulator dispatch load.
@@ -330,8 +377,8 @@ class KeyboardDeviceTest {
         instrumentation.waitForIdleSync()
         android.os.SystemClock.sleep(300)
     }
-    private fun assertEditor(expected: String) {
-        assertTrue("Expected editor text: $expected", device.wait(Until.hasObject(By.desc("Aeix test editor").text(expected)), 5000))
+    private fun assertEditor(expected: String, timeout: Long = 5000) {
+        assertTrue("Expected editor text: $expected", device.wait(Until.hasObject(By.desc("Aeix test editor").text(expected)), timeout))
     }
     private fun screenshot(name: String) {
         device.waitForIdle()
@@ -341,7 +388,7 @@ class KeyboardDeviceTest {
         dir.mkdirs()
         assertTrue(device.takeScreenshot(File(dir, "$name.png")))
     }
-    private fun assertHeight(landscape: Boolean, percent: Int = 30, headerPx: Int = 0) {
+    private fun assertHeight(landscape: Boolean, percent: Int = 30): Geometry {
         val deadline = android.os.SystemClock.uptimeMillis() + 8000
         var last: Geometry? = null
         var matching = 0
@@ -349,19 +396,22 @@ class KeyboardDeviceTest {
             val current = geometry()
             val expectedHeight = current?.let { kotlin.math.round(it.screen.height() * percent / 100f).toInt() }
             if (current != null && (current.screen.width() > current.screen.height()) == landscape &&
-                current.area.height() == expectedHeight && current.keyboard.height() == expectedHeight - headerPx && current == last
+                current.area.height() == expectedHeight && current.header.height() > 0 && current.bar.height() > 0 &&
+                current.header.top == current.area.top && current.header.bottom == current.keyboard.top &&
+                current.bar.bottom == current.header.bottom && current.keyboard.height() == expectedHeight - current.header.height() && current == last
             ) matching++ else matching = 0
             last = current
             if (matching >= 3) {
                 assertTrue("Editor should remain visible", current!!.area.top > current.screen.height() / 3)
                 assertTrue("Keyboard should use available width", current.keyboard.width() > current.screen.width() * .85f)
                 val dir = File(instrumentation.targetContext.getExternalFilesDir(null), "aeix-tests").apply { mkdirs() }
-                File(dir, "height-geometry.txt").appendText("percent=$percent landscape=$landscape headerPx=$headerPx $current\n")
-                return
+                File(dir, "height-geometry.txt").appendText("percent=$percent landscape=$landscape $current\n")
+                return current
             }
             android.os.SystemClock.sleep(100)
         }
-        fail("Input area should be $percent% of the window, landscape=$landscape headerPx=$headerPx; actual=$last")
+        fail("Input area should be $percent% of the window with a permanent header, landscape=$landscape; actual=$last")
+        error("unreachable")
     }
 
     private fun adjustHeightSlider(percent: Int) {
@@ -375,23 +425,6 @@ class KeyboardDeviceTest {
         }
     }
 
-    private fun showTestHeader(heightPx: Int) {
-        // A stand-in for the future composition/candidate views must share the same budget.
-        instrumentation.runOnMainSync {
-            val area = WindowInspector.getGlobalWindowViews().firstNotNullOfOrNull { root ->
-                findView(root) { it is InputAreaView && it.isShown }
-            } as? InputAreaView ?: error("Input area is missing")
-            if (heightPx > 0) savedHeaderViews = (0 until area.headerArea.childCount).map { area.headerArea.getChildAt(it) }
-            area.headerArea.removeAllViews()
-            if (heightPx > 0) area.headerArea.addView(TextView(area.context).apply { text = "Test header" },
-                ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, heightPx))
-            area.headerArea.visibility = if (heightPx > 0) View.VISIBLE else View.GONE
-            if (heightPx == 0) {
-                savedHeaderViews.forEach { area.headerArea.addView(it) }
-                savedHeaderViews = emptyList()
-            }
-        }
-    }
     @Test fun realImePortraitAndLandscape() {
         try {
             device.setOrientationNatural()
@@ -407,15 +440,12 @@ class KeyboardDeviceTest {
             android.os.SystemClock.sleep(300)
             assertHeight(false)
             screenshot("portrait-height-30-percent")
+            assertToolbar(assertHeight(false), "Initial English keyboard")
             for (percent in listOf(20, 35, 50, 30)) {
                 adjustHeightSlider(percent)
                 assertHeight(false, percent)
                 assertBottomSpacing(0)
             }
-            val headerPx = (48 * instrumentation.targetContext.resources.displayMetrics.density + .5f).toInt()
-            showTestHeader(headerPx)
-            assertHeight(false, headerPx = headerPx)
-            showTestHeader(0)
             assertHeight(false)
             val originalKeyboard = assertBottomSpacing(0)
             setSpacing(24)
@@ -455,6 +485,7 @@ class KeyboardDeviceTest {
             tap(.925f, 2) // Delete
             assertEditor(alphabet + "QwQW")
             tap(.07f, 3) // Symbols
+            assertToolbar(assertHeight(false), "English symbols")
             screenshot("portrait-symbols")
             tap(.05f, 0)
             tap(.95f, 0)
@@ -505,6 +536,7 @@ class KeyboardDeviceTest {
             keyboard()
             assertHeight(false, 30) // Landscape changes must not alter the portrait setting.
             assertBottomSpacing(0)
+            verifyToolbarActions()
         } catch (failure: Throwable) {
             screenshot("failure")
             throw failure

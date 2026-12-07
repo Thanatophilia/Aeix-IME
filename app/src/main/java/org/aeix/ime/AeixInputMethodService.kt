@@ -8,6 +8,7 @@ import android.view.ViewGroup
 import android.view.ViewTreeObserver
 import android.view.WindowManager
 import android.content.SharedPreferences
+import android.content.Intent
 import android.graphics.Point
 import android.widget.LinearLayout
 import android.view.inputmethod.EditorInfo
@@ -23,7 +24,7 @@ class AeixInputMethodService : InputMethodService() {
     private var keyboard: AeixKeyboardView? = null
     private var spacingPreferences: SharedPreferences? = null
     private var spacingListener: SharedPreferences.OnSharedPreferenceChangeListener? = null
-    private var candidates: CandidateBar? = null
+    private var topBar: KeyboardTopBar? = null
     private var inputArea: InputAreaView? = null
     private var engine: RimeEngine? = null
     private var engineReady = false
@@ -71,14 +72,21 @@ class AeixInputMethodService : InputMethodService() {
                 pending.removeAll { command -> command is Command.Key && command.action == KeyAction.DELETE && command.text == "repeat" }
             }
         }
-        val inputArea = InputAreaView(this, view).also { this.inputArea = it }
-        val candidateBar = CandidateBar(this).also {
-            candidates = it
+        val bar = KeyboardTopBar(this).also {
+            topBar = it
             it.onCandidate = { displayed, index -> enqueue(Command.Select(displayed, index)) }
             it.onPage = { displayed, next -> enqueue(Command.Page(displayed, next)) }
-            it.setOnClickListener { if (engineError) startEngine() }
+            it.onSettings = {
+                startActivity(Intent(this, KeyboardPreviewActivity::class.java).addFlags(
+                    Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP))
+            }
+            it.onHideKeyboard = {
+                keyboard?.cancelPendingInputEvents()
+                requestHideSelf(0)
+            }
         }
-        inputArea.headerArea.addView(candidateBar)
+        val inputArea = InputAreaView(this, view, bar).also { this.inputArea = it }
+        inputArea.preedit.setOnClickListener { if (engineError) startEngine() }
         renderComposition()
         val spacing = View(this).apply {
             isClickable = true
@@ -209,7 +217,7 @@ class AeixInputMethodService : InputMethodService() {
         engine?.close()
         engine = null
         keyboard = null
-        candidates = null
+        topBar = null
         inputArea = null
         super.onDestroy()
     }
@@ -245,13 +253,15 @@ class AeixInputMethodService : InputMethodService() {
 
     private fun renderComposition() {
         keyboard?.setChineseMode(chineseMode)
-        inputArea?.headerArea?.visibility = if (chineseMode) View.VISIBLE else View.GONE
         val status = when {
+            !chineseMode -> ""
             engineError -> "中文输入准备失败，点此重试"
             !engineReady -> "正在准备离线词库…"
             else -> ""
         }
-        candidates?.render(state, status)
+        val displayedState = state.takeIf { chineseMode }
+        inputArea?.preedit?.render(displayedState?.preedit?.ifEmpty { displayedState.input }.orEmpty(), status)
+        topBar?.render(displayedState)
     }
 
     /** Process one command at a time; stale callbacks cannot write into a new editor. */
