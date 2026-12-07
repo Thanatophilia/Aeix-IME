@@ -73,6 +73,7 @@ class AeixInputMethodService : InputMethodService() {
         val view = AeixKeyboardView(this).also {
             keyboard = it
             it.onKey = ::handleKey
+            it.onCandidate = { displayed, index -> enqueue(Command.Select(displayed, index)) }
             it.onDeleteRepeatingStopped = {
                 pending.removeAll { command -> command is Command.Key && command.action == KeyAction.DELETE && command.text == "repeat" }
             }
