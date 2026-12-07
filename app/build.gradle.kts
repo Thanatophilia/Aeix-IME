@@ -6,6 +6,7 @@ plugins {
 android {
     namespace = "org.aeix.ime"
     compileSdk = 35
+    ndkVersion = "28.2.13676358"
 
     defaultConfig {
         applicationId = "org.aeix.ime"
@@ -14,6 +15,13 @@ android {
         versionCode = 9
         versionName = "0.1.8"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        ndk { abiFilters += listOf("arm64-v8a", "x86_64") }
+        externalNativeBuild {
+            cmake {
+                arguments += listOf("-DCMAKE_BUILD_TYPE=Release", "-DANDROID_STL=c++_shared")
+                targets += "aeix_rime"
+            }
+        }
     }
 
     compileOptions {
@@ -22,6 +30,12 @@ android {
     }
     kotlinOptions {
         jvmTarget = "17"
+    }
+    externalNativeBuild {
+        cmake {
+            path = file("../native/CMakeLists.txt")
+            version = "3.31.6"
+        }
     }
 }
 

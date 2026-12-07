@@ -1,0 +1,40 @@
+# Aeix full-pinyin schema; dictionary is rime/rime-pinyin-simp (Apache-2.0).
+schema:
+  schema_id: aeix_pinyin
+  name: Aeix 全拼
+  version: '1'
+switches:
+  - name: ascii_mode
+    reset: 0
+engine:
+  processors:
+    - speller
+    - selector
+    - navigator
+    - express_editor
+  segmentors:
+    - abc_segmentor
+    - fallback_segmentor
+  translators:
+    - script_translator
+speller:
+  alphabet: abcdefghijklmnopqrstuvwxyz
+  delimiter: " '"
+  algebra:
+    - erase/^hm$/
+    - erase/^m$/
+    - erase/^n$/
+    - erase/^ng$/
+    - abbrev/^([a-z]).+$/$1/
+    - abbrev/^([zcs]h).+$/$1/
+    - derive/^([nl])ue$/$1ve/
+    - derive/^([jqxy])u/$1v/
+translator:
+  dictionary: pinyin_simp
+  enable_user_dict: true
+  enable_sentence: true
+  preedit_format:
+    - xform/([nl])v/$1ü/
+    - xform/([jqxy])v/$1u/
+menu:
+  page_size: 9

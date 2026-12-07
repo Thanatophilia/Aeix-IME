@@ -1,0 +1,133 @@
+#include <jni.h>
+#include <rime_api.h>
+#include <stdexcept>
+#include <string>
+#include <vector>
+
+namespace {
+RimeApi* api() { return rime_get_api(); }
+bool initialized = false;
+std::string shared_path, user_path;
+
+std::string path_string(JNIEnv* env, jstring value) {
+    const char* chars = env->GetStringUTFChars(value, nullptr);
+    if (!chars) throw std::runtime_error("Cannot read Rime data path");
+    std::string result(chars);
+    env->ReleaseStringUTFChars(value, chars);
+    return result;
+}
+
+// Rime returns standard UTF-8. JNI NewStringUTF expects modified UTF-8, so
+// decode through String(byte[], charset) to preserve supplementary characters.
+jstring java_string(JNIEnv* env, const std::string& value) {
+    auto bytes = env->NewByteArray(static_cast<jsize>(value.size()));
+    if (!bytes) return nullptr;
+    env->SetByteArrayRegion(bytes, 0, static_cast<jsize>(value.size()),
+                           reinterpret_cast<const jbyte*>(value.data()));
+    auto type = env->FindClass("java/lang/String");
+    auto constructor = env->GetMethodID(type, "<init>", "([BLjava/lang/String;)V");
+    auto charset = env->NewStringUTF("UTF-8");
+    auto result = static_cast<jstring>(env->NewObject(type, constructor, bytes, charset));
+    env->DeleteLocalRef(bytes);
+    env->DeleteLocalRef(charset);
+    env->DeleteLocalRef(type);
+    return result;
+}
+
+jobjectArray snapshot(JNIEnv* env, RimeSessionId session, bool consumed) {
+    std::vector<std::string> values{consumed ? "1" : "0", "", "", "", "0", "1"};
+    RIME_STRUCT(RimeCommit, commit);
+    if (api()->get_commit(session, &commit)) {
+        if (commit.text) values[1] = commit.text;
+        api()->free_commit(&commit);
+    }
+    if (const char* raw = api()->get_input(session)) values[2] = raw;
+    RIME_STRUCT(RimeContext, context);
+    if (api()->get_context(session, &context)) {
+        if (context.composition.preedit) values[3] = context.composition.preedit;
+        values[4] = std::to_string(context.menu.page_no);
+        values[5] = context.menu.is_last_page ? "1" : "0";
+        for (int i = 0; i < context.menu.num_candidates; ++i) {
+            values.emplace_back(context.menu.candidates[i].text ? context.menu.candidates[i].text : "");
+        }
+        api()->free_context(&context);
+    }
+    auto string_type = env->FindClass("java/lang/String");
+    auto result = env->NewObjectArray(static_cast<jsize>(values.size()), string_type, nullptr);
+    env->DeleteLocalRef(string_type);
+    if (!result) return nullptr;
+    for (size_t i = 0; i < values.size(); ++i) {
+        auto value = java_string(env, values[i]);
+        if (env->ExceptionCheck()) return nullptr;
+        env->SetObjectArrayElement(result, static_cast<jsize>(i), value);
+        env->DeleteLocalRef(value);
+    }
+    return result;
+}
+
+void fail(JNIEnv* env, const std::exception& error) {
+    if (!env->ExceptionCheck()) env->ThrowNew(env->FindClass("java/lang/IllegalStateException"), error.what());
+}
+}  // namespace
+
+extern "C" JNIEXPORT jlong JNICALL
+Java_org_aeix_ime_NativeRime_open(JNIEnv* env, jclass, jstring shared, jstring user) {
+    try {
+        if (!initialized) {
+            shared_path = path_string(env, shared);
+            user_path = path_string(env, user);
+            RIME_STRUCT(RimeTraits, traits);
+            traits.shared_data_dir = shared_path.c_str();
+            traits.user_data_dir = user_path.c_str();
+            traits.distribution_name = "Aeix IME";
+            traits.distribution_code_name = "aeix";
+            traits.distribution_version = "0.2.0";
+            traits.app_name = "rime.aeix";
+            traits.log_dir = "";
+            traits.min_log_level = 2;
+            api()->setup(&traits);
+            api()->initialize(&traits);
+            api()->start_maintenance(True);
+            api()->join_maintenance_thread();
+            initialized = true;
+        }
+        auto session = api()->create_session();
+        if (!session) throw std::runtime_error("Cannot create Rime session");
+        if (!api()->select_schema(session, "aeix_pinyin")) {
+            api()->destroy_session(session);
+            throw std::runtime_error("Cannot load bundled full-pinyin schema");
+        }
+        api()->set_option(session, "ascii_mode", False);
+        return static_cast<jlong>(session);
+    } catch (const std::exception& error) { fail(env, error); return 0; }
+}
+
+extern "C" JNIEXPORT jobjectArray JNICALL
+Java_org_aeix_ime_NativeRime_key(JNIEnv* env, jclass, jlong session, jint key) {
+    try { return snapshot(env, session, api()->process_key(session, key, 0)); }
+    catch (const std::exception& error) { fail(env, error); return nullptr; }
+}
+
+extern "C" JNIEXPORT jobjectArray JNICALL
+Java_org_aeix_ime_NativeRime_select(JNIEnv* env, jclass, jlong session, jint index) {
+    try {
+        return snapshot(env, session, api()->select_candidate_on_current_page(session, index));
+    } catch (const std::exception& error) { fail(env, error); return nullptr; }
+}
+
+extern "C" JNIEXPORT jobjectArray JNICALL
+Java_org_aeix_ime_NativeRime_clear(JNIEnv* env, jclass, jlong session) {
+    try { api()->clear_composition(session); return snapshot(env, session, true); }
+    catch (const std::exception& error) { fail(env, error); return nullptr; }
+}
+
+extern "C" JNIEXPORT void JNICALL
+Java_org_aeix_ime_NativeRime_close(JNIEnv* env, jclass, jlong session) {
+    try { api()->destroy_session(session); }
+    catch (const std::exception& error) { fail(env, error); }
+}
+
+extern "C" JNIEXPORT jstring JNICALL
+Java_org_aeix_ime_NativeRime_version(JNIEnv* env, jclass) {
+    return java_string(env, api()->get_version());
+}

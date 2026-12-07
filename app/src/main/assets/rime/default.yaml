@@ -1,0 +1,7 @@
+config_version: 'aeix-1'
+schema_list:
+  - schema: aeix_pinyin
+menu:
+  page_size: 9
+switcher:
+  hotkeys: []
