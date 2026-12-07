@@ -141,6 +141,13 @@ class KeyboardDeviceTest {
             .appendText("index=$index landscape=$landscape count=$count bounds=$bounds point=$x,$y\n")
         assertTrue("Candidate $index must receive its tap", device.click(x.toInt(), y.toInt()))
     }
+    private fun tapExpandedEnter() {
+        val bar = geometry()?.bar ?: error("Candidate page controls are unavailable")
+        val density = instrumentation.targetContext.resources.displayMetrics.density
+        // Fixed right-side controls are Backspace, Enter, Collapse (40 dp each).
+        val x = bar.right - (60 * density).toInt()
+        assertTrue("Expanded-page Enter must receive its tap", device.click(x, bar.centerY()))
+    }
     private fun typeLetters() {
         for (i in 0..9) tap((i + .5f) / 10, 0)
         for (i in 0..8) tap((i + 1f) / 10, 1)
@@ -257,7 +264,7 @@ class KeyboardDeviceTest {
 
         typePinyin("nihao")
         device.findObject(By.desc("展开候选页")).click()
-        device.findObject(By.desc("候选页回车")).click() // Expanded-page Enter commits raw pinyin.
+        tapExpandedEnter() // Expanded-page Enter commits raw pinyin.
         assertEditor(committed + "nihao")
         assertTrue("Expanded-page Enter must restore the keyboard", device.wait(Until.gone(By.desc("Aeix candidate page")), 5000))
         assertToolbar(stable, "Raw pinyin committed")
