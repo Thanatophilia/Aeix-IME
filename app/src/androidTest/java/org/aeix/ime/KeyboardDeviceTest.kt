@@ -242,6 +242,7 @@ class KeyboardDeviceTest {
             val alphabet = "qwertyuiopasdfghjklzxcvbnm"
             assertEditor(alphabet)
             tap(.075f, 2) // Shift once
+            screenshot("portrait-shift-uppercase-once")
             tap(.05f, 0)
             tap(.15f, 0)
             assertEditor(alphabet + "Qw")

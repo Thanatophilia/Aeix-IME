@@ -12,11 +12,11 @@ Install `app/build/outputs/apk/debug/app-debug.apk`, then enable **Aeix IME** un
 
 The current English/Chinese key toggles the keyboard's language indicator. Chinese conversion is not included yet; letters are committed directly until the Rime engine is integrated.
 
-## Basic keyboard (0.1.6)
+## Basic keyboard (0.1.7)
 
 The input area defaults to 30% of the current window/display height. It can be adjusted from 20% to 50% in the launcher, with portrait and landscape settings saved separately. The height budget covers the keys and the future preedit/candidate views together; the header is currently hidden and consumes no space. System navigation insets and extra bottom spacing are outside this budget. Pixel bounds are used instead of editor height or a fixed dp value, so opening the IME cannot change the percentage's denominator. The IME keeps the application editor visible instead of using fullscreen extract mode. Layout cells are shared by drawing and touch hit testing; the second QWERTY row is centred with equal letter widths.
 
-Shift supports one uppercase letter and double-tap caps lock. The bottom row provides a symbol page, comma, language indicator, space, period, and the editor action/Enter key. Long-press the globe to open Android's input method picker. The launcher is a setup screen and real multiline editor, not an embedded keyboard preview.
+Shift supports one uppercase letter and double-tap caps lock. The Shift arrow is hollow in lowercase and filled for one-shot uppercase; caps lock uses the filled arrow with an underline. The bottom row provides a symbol page, comma, language indicator, space, period, and the editor action/Enter key. Long-press the globe to open Android's input method picker. The launcher is a setup screen and real multiline editor, not an embedded keyboard preview.
 
 The bottom-row widths share the third letter row's 10-unit grid: symbol/Enter each span 1.5 units; comma, language and period each span one; space spans four. Comma aligns with Z, language with X, space with C through N, and period with M. Shift, Enter and language icons are vector conversions of the owner-supplied SVGs preserved under `artwork/keyboard`. Editor actions such as Search/Send still display their action labels.
 

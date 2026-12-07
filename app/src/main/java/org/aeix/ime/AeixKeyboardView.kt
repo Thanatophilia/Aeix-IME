@@ -29,7 +29,8 @@ class AeixKeyboardView(context: Context) : View(context) {
     }
     private val rect = RectF()
     // Load once; draw vector paths at the key size without rasterising assets.
-    private val shiftIcon = requireNotNull(context.getDrawable(R.drawable.ic_key_shift))
+    private val shiftLowercaseIcon = requireNotNull(context.getDrawable(R.drawable.ic_key_shift))
+    private val shiftUppercaseIcon = requireNotNull(context.getDrawable(R.drawable.ic_key_shift_filled))
     private val enterIcon = requireNotNull(context.getDrawable(R.drawable.ic_key_enter))
     private val languageIcon = requireNotNull(context.getDrawable(R.drawable.ic_key_language))
     private val longPress = Runnable {
@@ -85,7 +86,7 @@ class AeixKeyboardView(context: Context) : View(context) {
             rect.set(cell.left + gap, cell.top + gap, cell.right - gap, cell.bottom - gap)
             canvas.drawRoundRect(rect, dp(7f), dp(7f), paint)
             val icon = when (key.action) {
-                KeyAction.SHIFT -> shiftIcon
+                KeyAction.SHIFT -> if (caps) shiftUppercaseIcon else shiftLowercaseIcon
                 KeyAction.LANGUAGE -> languageIcon
                 KeyAction.ENTER -> enterIcon.takeIf { enterLabel == "↵" }
                 else -> null
