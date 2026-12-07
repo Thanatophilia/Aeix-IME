@@ -137,12 +137,13 @@ class KeyboardDeviceTest {
             }
         }
     }
-    private fun injectTouch(action: Int, x: Int, y: Int, downTime: Long) {
+    private fun injectTouch(action: Int, x: Int, y: Int, downTime: Long, requireDelivery: Boolean = true) {
         val eventTime = android.os.SystemClock.uptimeMillis()
         val event = MotionEvent.obtain(downTime, eventTime, action, x.toFloat(), y.toFloat(), 0)
         event.source = InputDevice.SOURCE_TOUCHSCREEN
         try {
-            assertTrue(instrumentation.uiAutomation.injectInputEvent(event, true))
+            val delivered = instrumentation.uiAutomation.injectInputEvent(event, true)
+            if (requireDelivery) assertTrue("Touch event $action must reach the keyboard", delivered)
         } finally {
             event.recycle()
         }
@@ -219,7 +220,9 @@ class KeyboardDeviceTest {
         }
         assertTrue("Keyboard should close", device.wait(Until.gone(By.desc("Aeix keyboard")), 5000))
         val afterHide = assertDeletionStopped("Hiding the keyboard must stop deletion")
-        injectTouch(MotionEvent.ACTION_UP, x, y, hideStart)
+        // Android may discard this final UP after removing the touched IME window.
+        // It still needs to be sent to finish the injected gesture.
+        injectTouch(MotionEvent.ACTION_UP, x, y, hideStart, requireDelivery = false)
         focusEditor()
         keyboard()
         assertEditor(afterHide)
