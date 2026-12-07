@@ -184,7 +184,6 @@ class KeyboardDeviceTest {
         assertTrue("The compact candidate strip must yield to the expanded page", device.wait(Until.gone(By.desc("Aeix candidates")), 5000))
         assertTrue("Expanded candidates must remain individually accessible",
             device.wait(Until.hasObject(By.desc("候选 1 你好")), 5000))
-        assertTrue("The floating preedit must stay visible on the candidate page", device.wait(Until.hasObject(By.desc("Aeix pinyin preedit")), 5000))
         assertSameBarBounds(stable, "Expanded candidate page")
         assertFloatingPreedit(stable)
         screenshot(if (landscape) "landscape-candidate-page" else "portrait-candidate-page")
