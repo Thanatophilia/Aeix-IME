@@ -128,13 +128,17 @@ class KeyboardDeviceTest {
         assertTrue(device.click((rect.left + rect.width() * x).toInt(), (rect.top + rect.height() * (row + .5f) / 4).toInt()))
     }
     private fun tapCandidate(index: Int, landscape: Boolean, count: Int = 9) {
-        val bounds = keyboard()
+        // Read the measured IME View rather than a cached UiObject: its
+        // contentDescription intentionally changes while the candidate page is open.
+        val bounds = geometry()?.keyboard ?: error("Candidate keyboard geometry is unavailable")
         val columns = minOf(count, if (landscape) 5 else 3)
         val rows = (count + columns - 1) / columns
         val column = index % columns
         val row = index / columns
         val x = bounds.left + bounds.width() * (column + .5f) / columns
         val y = bounds.top + bounds.height() * (row + .5f) / rows
+        File(instrumentation.targetContext.getExternalFilesDir(null), "aeix-tests/candidate-taps.txt")
+            .appendText("index=$index landscape=$landscape count=$count bounds=$bounds point=$x,$y\n")
         assertTrue("Candidate $index must receive its tap", device.click(x.toInt(), y.toInt()))
     }
     private fun typeLetters() {
