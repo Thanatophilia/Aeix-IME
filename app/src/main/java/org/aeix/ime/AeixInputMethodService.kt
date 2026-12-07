@@ -12,11 +12,53 @@ import android.graphics.Point
 import android.widget.LinearLayout
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
+import android.view.inputmethod.InputConnection
+import android.text.InputType
+import android.os.Handler
+import android.os.Looper
+import android.util.Log
+import java.util.ArrayDeque
 
 class AeixInputMethodService : InputMethodService() {
     private var keyboard: AeixKeyboardView? = null
     private var spacingPreferences: SharedPreferences? = null
     private var spacingListener: SharedPreferences.OnSharedPreferenceChangeListener? = null
+    private var candidates: CandidateBar? = null
+    private var inputArea: InputAreaView? = null
+    private var engine: RimeEngine? = null
+    private var engineReady = false
+    private var engineError = false
+    private var chineseMode = false
+    private var asciiEditor = false
+    private var state: RimeState? = null
+    private var inputGeneration = 0
+    private var processing = false
+    private val main = Handler(Looper.getMainLooper())
+    private sealed interface Command {
+        data class Key(val action: KeyAction, val text: String) : Command
+        data class Select(val displayed: RimeState, val index: Int) : Command
+        data class Page(val displayed: RimeState, val next: Boolean) : Command
+    }
+    private val pending = ArrayDeque<Command>()
+
+    override fun onCreate() {
+        super.onCreate()
+        startEngine()
+    }
+
+    private fun startEngine() {
+        engineReady = false
+        engineError = false
+        engine?.close()
+        engine = RimeEngine(this) { result ->
+            engineReady = result.isSuccess
+            engineError = result.isFailure
+            result.exceptionOrNull()?.let { Log.e("Aeix-Rime", "Offline engine initialization failed", it) }
+            if (engineError) pending.clear()
+            renderComposition()
+            drain()
+        }
+    }
 
     // Keep the application editor visible in landscape, too.
     override fun onEvaluateFullscreenMode() = false
@@ -25,8 +67,19 @@ class AeixInputMethodService : InputMethodService() {
         val view = AeixKeyboardView(this).also {
             keyboard = it
             it.onKey = ::handleKey
+            it.onDeleteRepeatingStopped = {
+                pending.removeAll { command -> command is Command.Key && command.action == KeyAction.DELETE && command.text == "repeat" }
+            }
         }
-        val inputArea = InputAreaView(this, view)
+        val inputArea = InputAreaView(this, view).also { this.inputArea = it }
+        val candidateBar = CandidateBar(this).also {
+            candidates = it
+            it.onCandidate = { displayed, index -> enqueue(Command.Select(displayed, index)) }
+            it.onPage = { displayed, next -> enqueue(Command.Page(displayed, next)) }
+            it.setOnClickListener { if (engineError) startEngine() }
+        }
+        inputArea.headerArea.addView(candidateBar)
+        renderComposition()
         val spacing = View(this).apply {
             isClickable = true
             contentDescription = "Keyboard bottom spacing"
@@ -108,13 +161,56 @@ class AeixInputMethodService : InputMethodService() {
 
     override fun onFinishInputView(finishingInput: Boolean) {
         keyboard?.cancelPendingInputEvents()
+        resetComposition()
         super.onFinishInputView(finishingInput)
+    }
+
+    override fun onStartInput(attribute: EditorInfo, restarting: Boolean) {
+        super.onStartInput(attribute, restarting)
+        resetComposition()
+        val inputClass = attribute.inputType and InputType.TYPE_MASK_CLASS
+        val variation = attribute.inputType and InputType.TYPE_MASK_VARIATION
+        asciiEditor = inputClass != InputType.TYPE_CLASS_TEXT || variation in listOf(
+            InputType.TYPE_TEXT_VARIATION_PASSWORD, InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD,
+            InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD, InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS,
+            InputType.TYPE_TEXT_VARIATION_WEB_EMAIL_ADDRESS, InputType.TYPE_TEXT_VARIATION_URI
+        )
+        chineseMode = !asciiEditor && getSharedPreferences("input-language", MODE_PRIVATE).getBoolean("chinese", false)
+        renderComposition()
+    }
+
+    override fun onFinishInput() {
+        resetComposition()
+        super.onFinishInput()
+    }
+
+    override fun onUpdateSelection(oldSelStart: Int, oldSelEnd: Int, newSelStart: Int, newSelEnd: Int, candidatesStart: Int, candidatesEnd: Int) {
+        super.onUpdateSelection(oldSelStart, oldSelEnd, newSelStart, newSelEnd, candidatesStart, candidatesEnd)
+        if (state?.input?.isNotEmpty() == true && candidatesStart >= 0 &&
+            (newSelStart != candidatesEnd || newSelEnd != candidatesEnd)) resetComposition()
+    }
+
+    private fun resetComposition() {
+        inputGeneration++
+        pending.clear()
+        processing = false
+        state = null
+        currentInputConnection?.finishComposingText()
+        engine?.clear { }
+        renderComposition()
     }
 
     override fun onDestroy() {
         spacingPreferences?.let { prefs -> spacingListener?.let(prefs::unregisterOnSharedPreferenceChangeListener) }
         spacingPreferences = null
         spacingListener = null
+        inputGeneration++
+        pending.clear()
+        engine?.close()
+        engine = null
+        keyboard = null
+        candidates = null
+        inputArea = null
         super.onDestroy()
     }
 
@@ -129,6 +225,7 @@ class AeixInputMethodService : InputMethodService() {
             else -> "↵"
         }
         keyboard?.resetForEditor(label)
+        renderComposition()
     }
 
     private fun handleKey(action: KeyAction, text: String) {
@@ -136,25 +233,148 @@ class AeixInputMethodService : InputMethodService() {
             (getSystemService(INPUT_METHOD_SERVICE) as InputMethodManager).showInputMethodPicker()
             return
         }
-        val connection = currentInputConnection ?: return
-        when (action) {
-            KeyAction.TEXT -> connection.commitText(text, 1)
-            KeyAction.COMMA -> connection.commitText(",", 1)
-            KeyAction.PERIOD -> connection.commitText(".", 1)
-            KeyAction.SPACE -> connection.commitText(" ", 1)
-            KeyAction.DELETE -> {
-                if (!connection.getSelectedText(0).isNullOrEmpty()) {
-                    connection.commitText("", 1)
-                } else if (Build.VERSION.SDK_INT >= 24) {
-                    connection.deleteSurroundingTextInCodePoints(1, 0)
-                } else {
-                    val before = connection.getTextBeforeCursor(2, 0)
-                    val count = if (before != null && before.length == 2 && Character.isSurrogatePair(before[0], before[1])) 2 else 1
-                    connection.deleteSurroundingText(count, 0)
-                }
+        if (action == KeyAction.DELETE && text == "repeat" &&
+            pending.any { it is Command.Key && it.action == KeyAction.DELETE && it.text == "repeat" }) return
+        enqueue(Command.Key(action, text))
+    }
+
+    private fun enqueue(command: Command) {
+        pending.addLast(command)
+        drain()
+    }
+
+    private fun renderComposition() {
+        keyboard?.setChineseMode(chineseMode)
+        inputArea?.headerArea?.visibility = if (chineseMode) View.VISIBLE else View.GONE
+        val status = when {
+            engineError -> "中文输入准备失败，点此重试"
+            !engineReady -> "正在准备离线词库…"
+            else -> ""
+        }
+        candidates?.render(state, status)
+    }
+
+    /** Process one command at a time; stale callbacks cannot write into a new editor. */
+    private fun drain() {
+        if (processing || pending.isEmpty()) return
+        val command = pending.peekFirst()
+        if (chineseMode && !engineReady && !(command is Command.Key && command.action == KeyAction.LANGUAGE)) {
+            if (engineError) pending.clear()
+            return
+        }
+        val connection = currentInputConnection ?: run { pending.clear(); return }
+        pending.removeFirst()
+        processing = true
+        val generation = inputGeneration
+        fun complete() {
+            if (generation != inputGeneration) return
+            processing = false
+            main.post { drain() }
+        }
+        fun accept(result: Result<RimeState>, after: (RimeState) -> Unit = {}) {
+            if (generation != inputGeneration) return
+            result.fold(onSuccess = { updated ->
+                applyState(connection, updated)
+                after(updated)
+            }, onFailure = { error ->
+                Log.e("Aeix-Rime", "Input processing failed", error)
+                connection.finishComposingText()
+                state = null
+                engineReady = false
+                engineError = true
+                pending.clear()
+                renderComposition()
+            })
+            complete()
+        }
+        fun literal(text: String) {
+            if (chineseMode && state?.input?.isNotEmpty() == true) {
+                engine!!.finish(true) { result -> accept(result) { connection.commitText(text, 1) } }
+            } else {
+                connection.commitText(text, 1)
+                complete()
             }
-            KeyAction.ENTER -> if (!sendDefaultEditorAction(true)) sendDownUpKeyEvents(KeyEvent.KEYCODE_ENTER)
-            else -> Unit
+        }
+        when (command) {
+            is Command.Select -> {
+                if (command.displayed !== state) complete()
+                else engine!!.select(command.index) { accept(it) }
+            }
+            is Command.Page -> {
+                if (command.displayed !== state) complete()
+                else engine!!.key(if (command.next) RimeEngine.PAGE_DOWN else RimeEngine.PAGE_UP) { accept(it) }
+            }
+            is Command.Key -> when (command.action) {
+                KeyAction.LANGUAGE -> {
+                    if (asciiEditor) complete()
+                    else if (chineseMode && state?.input?.isNotEmpty() == true) {
+                        engine!!.finish(false) { result -> accept(result) { switchLanguage() } }
+                    } else { switchLanguage(); complete() }
+                }
+                KeyAction.TEXT -> {
+                    if (chineseMode && command.text.length == 1 && (command.text[0] in 'a'..'z' || command.text == "'")) {
+                        engine!!.key(command.text[0].code) { result ->
+                            accept(result) { updated ->
+                                if (!updated.consumed) connection.commitText(command.text, 1)
+                            }
+                        }
+                    } else literal(command.text)
+                }
+                KeyAction.SPACE -> {
+                    if (chineseMode && state?.input?.isNotEmpty() == true) {
+                        engine!!.key(' '.code) { result -> accept(result) }
+                    } else literal(" ")
+                }
+                KeyAction.COMMA -> literal(if (chineseMode) "，" else ",")
+                KeyAction.PERIOD -> literal(if (chineseMode) "。" else ".")
+                KeyAction.DELETE -> {
+                    if (chineseMode && state?.input?.isNotEmpty() == true) {
+                        engine!!.key(RimeEngine.BACKSPACE) { accept(it) }
+                    } else { deleteCommittedText(connection); complete() }
+                }
+                KeyAction.ENTER -> {
+                    if (chineseMode && state?.input?.isNotEmpty() == true) engine!!.finish(false) { accept(it) }
+                    else { if (!sendDefaultEditorAction(true)) sendDownUpKeyEvents(KeyEvent.KEYCODE_ENTER); complete() }
+                }
+                KeyAction.SYMBOLS -> {
+                    if (chineseMode && state?.input?.isNotEmpty() == true) engine!!.finish(true) { accept(it) }
+                    else complete()
+                }
+                else -> complete()
+            }
+        }
+    }
+
+    private fun switchLanguage() {
+        chineseMode = !chineseMode
+        getSharedPreferences("input-language", MODE_PRIVATE).edit().putBoolean("chinese", chineseMode).apply()
+        renderComposition()
+    }
+
+    private fun applyState(connection: InputConnection, updated: RimeState) {
+        val wasComposing = state?.input?.isNotEmpty() == true
+        state = updated
+        connection.beginBatchEdit()
+        try {
+            if (updated.commit.isNotEmpty()) connection.commitText(updated.commit, 1)
+            if (updated.input.isNotEmpty()) connection.setComposingText(updated.input, 1)
+            else {
+                if (wasComposing && updated.commit.isEmpty()) connection.setComposingText("", 1)
+                connection.finishComposingText()
+            }
+        } finally { connection.endBatchEdit() }
+        renderComposition()
+    }
+
+    private fun deleteCommittedText(connection: InputConnection) {
+        if (!connection.getSelectedText(0).isNullOrEmpty()) {
+            connection.commitText("", 1)
+        } else if (Build.VERSION.SDK_INT >= 24) {
+            connection.deleteSurroundingTextInCodePoints(1, 0)
+        } else {
+            val before = connection.getTextBeforeCursor(2, 0)
+            val count = if (before != null && before.length == 2 && Character.isSurrogatePair(before[0], before[1])) 2 else 1
+            connection.deleteSurroundingText(count, 0)
         }
     }
 }

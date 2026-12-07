@@ -12,6 +12,7 @@ import android.view.ViewConfiguration
 /** One Canvas, with the same geometry used by painting and touch hit testing. */
 class AeixKeyboardView(context: Context) : View(context) {
     internal var onKey: (KeyAction, String) -> Unit = { _, _ -> }
+    internal var onDeleteRepeatingStopped: () -> Unit = {}
     private var caps = false
     private var capsLocked = false
     private var symbols = false
@@ -49,7 +50,7 @@ class AeixKeyboardView(context: Context) : View(context) {
                 repeatingDeletePointerId = null
                 return
             }
-            onKey(KeyAction.DELETE, touch.cell.key.label)
+            onKey(KeyAction.DELETE, "repeat")
             if (repeatingDeletePointerId == pointerId && touches[pointerId] === touch) {
                 postDelayed(this, DELETE_REPEAT_INTERVAL_MS)
             }
@@ -81,6 +82,10 @@ class AeixKeyboardView(context: Context) : View(context) {
         shiftTapAt = 0
         enterLabel = actionLabel
         rebuildCells()
+        invalidate()
+    }
+    fun setChineseMode(chinese: Boolean) {
+        chineseMode = chinese
         invalidate()
     }
     private fun rebuildCells() {
@@ -198,6 +203,7 @@ class AeixKeyboardView(context: Context) : View(context) {
     private fun stopRepeatingDelete() {
         removeCallbacks(repeatDelete)
         repeatingDeletePointerId = null
+        onDeleteRepeatingStopped()
     }
     private fun cancelTouches() {
         removeCallbacks(longPress)
@@ -240,8 +246,8 @@ class AeixKeyboardView(context: Context) : View(context) {
                     else -> { caps = !caps; shiftTapAt = now }
                 }
             }
-            KeyAction.SYMBOLS -> { symbols = !symbols; cancelTouches(); rebuildCells() }
-            KeyAction.LANGUAGE -> chineseMode = !chineseMode
+            KeyAction.SYMBOLS -> { symbols = !symbols; cancelTouches(); rebuildCells(); onKey(key.action, key.label) }
+            KeyAction.LANGUAGE -> onKey(key.action, "toggle")
             else -> onKey(key.action, key.label)
         }
     }

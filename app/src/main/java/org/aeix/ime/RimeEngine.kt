@@ -12,6 +12,7 @@ internal object NativeRime {
     @JvmStatic external fun key(session: Long, key: Int): Array<String>
     @JvmStatic external fun select(session: Long, index: Int): Array<String>
     @JvmStatic external fun clear(session: Long): Array<String>
+    @JvmStatic external fun finish(session: Long, convert: Boolean): Array<String>
     @JvmStatic external fun close(session: Long)
     @JvmStatic external fun version(): String
 }
@@ -65,6 +66,7 @@ internal class RimeEngine(context: Context, onReady: (Result<String>) -> Unit) {
     fun key(key: Int, callback: (Result<RimeState>) -> Unit) = submit(callback) { NativeRime.key(session, key) }
     fun select(index: Int, callback: (Result<RimeState>) -> Unit) = submit(callback) { NativeRime.select(session, index) }
     fun clear(callback: (Result<RimeState>) -> Unit) = submit(callback) { NativeRime.clear(session) }
+    fun finish(convert: Boolean, callback: (Result<RimeState>) -> Unit) = submit(callback) { NativeRime.finish(session, convert) }
 
     private fun submit(callback: (Result<RimeState>) -> Unit, operation: () -> Array<String>) {
         worker.execute {
@@ -76,7 +78,7 @@ internal class RimeEngine(context: Context, onReady: (Result<String>) -> Unit) {
 
     fun close() {
         closed = true
-        worker.execute { if (session != 0L) { NativeRime.close(session); session = 0L } }
+        worker.execute { if (session != 0L) { runCatching { NativeRime.close(session) }; session = 0L } }
     }
 
     companion object {

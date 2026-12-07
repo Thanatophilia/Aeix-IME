@@ -42,7 +42,7 @@ class KeyboardPreviewActivity : Activity() {
             }
         }
         root.addView(TextView(this).apply {
-            text = if (landscape) "Aeix IME · 0.1.8" else "Aeix IME · 0.1.8\n基础键盘测试，尚未接入拼音转换"
+            text = if (landscape) "Aeix IME · 0.2.0" else "Aeix IME · 0.2.0\n离线全拼、中英文与符号输入测试"
             textSize = 18f
             setTextColor(Color.DKGRAY)
         })
@@ -113,7 +113,7 @@ class KeyboardPreviewActivity : Activity() {
         val editor = EditText(this).apply {
             id = android.R.id.edit
             contentDescription = "Aeix test editor"
-            hint = "在此测试字母、大小写和符号"
+            hint = "在此测试拼音、中英文和符号"
             gravity = Gravity.TOP or Gravity.START
             textSize = 20f
             inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE

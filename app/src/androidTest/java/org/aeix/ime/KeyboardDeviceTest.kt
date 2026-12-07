@@ -25,6 +25,7 @@ import java.io.File
 
 @RunWith(AndroidJUnit4::class)
 class KeyboardDeviceTest {
+    private var savedHeaderViews = emptyList<View>()
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
     private val device = UiDevice.getInstance(instrumentation)
     private fun findView(root: View, predicate: (View) -> Boolean): View? {
@@ -120,6 +121,67 @@ class KeyboardDeviceTest {
         for (i in 0..9) tap((i + .5f) / 10, 0)
         for (i in 0..8) tap((i + 1f) / 10, 1)
         for (i in 0..6) tap((i + 2f) / 10, 2)
+    }
+    private fun typePinyin(text: String) {
+        for (letter in text) {
+            when {
+                letter in "qwertyuiop" -> tap(("qwertyuiop".indexOf(letter) + .5f) / 10, 0)
+                letter in "asdfghjkl" -> tap(("asdfghjkl".indexOf(letter) + 1f) / 10, 1)
+                else -> tap(("zxcvbnm".indexOf(letter) + 2f) / 10, 2)
+            }
+        }
+    }
+    private fun verifyFullPinyin(landscape: Boolean) {
+        val original = editorText()
+        tap(.28f, 3)
+        assertTrue("Offline engine must be ready", device.wait(Until.hasObject(By.desc("Aeix pinyin preedit").text("全拼")), 90000))
+        val header = device.findObject(By.desc("Aeix candidates")).visibleBounds
+        assertHeight(landscape, headerPx = header.height())
+        assertBottomSpacing(0, landscape)
+        typePinyin("nihao")
+        assertEditor(original + "nihao")
+        val hello = device.wait(Until.findObject(By.text("你好")), 5000)
+        assertNotNull("nihao must offer 你好", hello)
+        screenshot(if (landscape) "landscape-full-pinyin" else "portrait-full-pinyin")
+        hello!!.click()
+        assertEditor(original + "你好")
+        typePinyin("zhongguo")
+        tap(.55f, 3)
+        assertEditor(original + "你好中国")
+        typePinyin("wo")
+        tap(.20f, 3)
+        val committed = original + "你好中国我，"
+        assertEditor(committed)
+
+        typePinyin("nihao")
+        assertEditor(committed + "nihao")
+        tap(.925f, 2)
+        assertEditor(committed + "niha")
+        repeat(4) { tap(.925f, 2) }
+        assertEditor(committed)
+
+        typePinyin("nihaozhongguoshijie")
+        assertEditor(committed + "nihaozhongguoshijie")
+        val before = editorText()
+        val bounds = keyboard()
+        val x = (bounds.left + bounds.width() * .925f).toInt()
+        val y = (bounds.top + bounds.height() * 2.5f / 4).toInt()
+        val down = android.os.SystemClock.uptimeMillis()
+        injectTouch(MotionEvent.ACTION_DOWN, x, y, down)
+        android.os.SystemClock.sleep(android.view.ViewConfiguration.getLongPressTimeout().toLong() + 400)
+        injectTouch(MotionEvent.ACTION_UP, x, y, down)
+        device.waitForIdle()
+        val after = assertDeletionStopped("Rime must not continue queued Backspaces after release")
+        assertTrue("Long Backspace must delete pinyin letters", before.length - after.length >= 4)
+        assertTrue("Long Backspace must preserve the committed prefix while pinyin remains", after.startsWith(committed) && after.length > committed.length)
+        tap(.28f, 3) // Preserve remaining raw pinyin and return to English.
+        assertEditor(after)
+        assertTrue(device.wait(Until.gone(By.desc("Aeix candidates")), 5000))
+        tap(.05f, 0)
+        assertEditor(after + "q")
+        setEditorText(original)
+        assertEditor(original)
+        assertHeight(landscape)
     }
     private fun doubleTap(x: Int, y: Int) {
         // Preserve the physical tap interval regardless of emulator dispatch load.
@@ -292,10 +354,15 @@ class KeyboardDeviceTest {
             val area = WindowInspector.getGlobalWindowViews().firstNotNullOfOrNull { root ->
                 findView(root) { it is InputAreaView && it.isShown }
             } as? InputAreaView ?: error("Input area is missing")
+            if (heightPx > 0) savedHeaderViews = (0 until area.headerArea.childCount).map { area.headerArea.getChildAt(it) }
             area.headerArea.removeAllViews()
             if (heightPx > 0) area.headerArea.addView(TextView(area.context).apply { text = "Test header" },
                 ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, heightPx))
             area.headerArea.visibility = if (heightPx > 0) View.VISIBLE else View.GONE
+            if (heightPx == 0) {
+                savedHeaderViews.forEach { area.headerArea.addView(it) }
+                savedHeaderViews = emptyList()
+            }
         }
     }
     @Test fun realImePortraitAndLandscape() {
@@ -378,6 +445,8 @@ class KeyboardDeviceTest {
             assertEditor(typed)
             keyboard()
             screenshot("portrait-language")
+            tap(.28f, 3) // Return to English before the remaining basic checks.
+            verifyFullPinyin(landscape = false)
             // Long press opens the system picker, without committing any text.
             val kb = keyboard()
             val x = (kb.left + kb.width() * .28f).toInt()
@@ -400,6 +469,7 @@ class KeyboardDeviceTest {
             typeLetters()
             assertEditor(typed + alphabet)
             verifyBackspaceRepeat(landscape = true)
+            verifyFullPinyin(landscape = true)
             adjustHeightSlider(40)
             assertHeight(true, 40)
             device.setOrientationNatural()

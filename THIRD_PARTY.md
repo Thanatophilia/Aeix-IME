@@ -1,0 +1,14 @@
+# Engine and data provenance
+
+The Android UI and JNI adapter in this repository are Aeix implementations. No Trime/Fcitx frontend code is included.
+
+| Component | Pinned source | License notice |
+| --- | --- | --- |
+| librime 1.18.0 | https://github.com/rime/librime/tree/1c0a468e7fff2b2763400abe1e892ed66d08b00e | Upstream LICENSE |
+| Full-pinyin dictionary | https://github.com/rime/rime-pinyin-simp/tree/0c6861ef7420ee780270ca6d993d18d4101049d0 | Upstream Apache-2.0 LICENSE and AUTHORS; derived from Android Pinyin IME |
+| Boost 1.88.0 | https://archives.boost.io/release/1.88.0/source/ | LICENSE_1_0.txt; archive SHA-256 checked in ci/prepare-rime.sh |
+| yaml-cpp, LevelDB, marisa-trie, OpenCC | Commits pinned by librime's submodules | Respective upstream license files |
+
+`ci/prepare-rime.sh` stages these notices into `app/src/main/assets/licenses/` for distribution inside the APK. Engine sources and dependencies are fetched at build time; the resulting APK includes the native engine and the full dictionary. Input does not fetch network data.
+
+The `aeix_pinyin` schema is maintained here, with the upstream pinyin_simp dictionary. It omits reverse-stroke lookup and external preset dependencies so the built-in full-pinyin path is self-contained.

@@ -34,13 +34,14 @@ jstring java_string(JNIEnv* env, const std::string& value) {
     return result;
 }
 
-jobjectArray snapshot(JNIEnv* env, RimeSessionId session, bool consumed) {
+jobjectArray snapshot(JNIEnv* env, RimeSessionId session, bool consumed, const std::string& prefix = "") {
     std::vector<std::string> values{consumed ? "1" : "0", "", "", "", "0", "1"};
     RIME_STRUCT(RimeCommit, commit);
     if (api()->get_commit(session, &commit)) {
         if (commit.text) values[1] = commit.text;
         api()->free_commit(&commit);
     }
+    values[1] = prefix + values[1];
     if (const char* raw = api()->get_input(session)) values[2] = raw;
     RIME_STRUCT(RimeContext, context);
     if (api()->get_context(session, &context)) {
@@ -119,6 +120,20 @@ extern "C" JNIEXPORT jobjectArray JNICALL
 Java_org_aeix_ime_NativeRime_clear(JNIEnv* env, jclass, jlong session) {
     try { api()->clear_composition(session); return snapshot(env, session, true); }
     catch (const std::exception& error) { fail(env, error); return nullptr; }
+}
+
+extern "C" JNIEXPORT jobjectArray JNICALL
+Java_org_aeix_ime_NativeRime_finish(JNIEnv* env, jclass, jlong session, jboolean convert) {
+    try {
+        std::string raw;
+        if (convert) {
+            api()->commit_composition(session);
+        } else {
+            if (const char* input = api()->get_input(session)) raw = input;
+            api()->clear_composition(session);
+        }
+        return snapshot(env, session, true, raw);
+    } catch (const std::exception& error) { fail(env, error); return nullptr; }
 }
 
 extern "C" JNIEXPORT void JNICALL
