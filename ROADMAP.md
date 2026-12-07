@@ -26,7 +26,13 @@ The tagged baseline is v0.2.3.
 - Keyboard height defaults to 34% and is adjustable from 20% to 50%. Portrait and landscape heights are stored separately. System navigation insets and adjustable bottom spacing are handled outside the keyboard-height budget.
 - Android 35 emulator checks cover offline operation, portrait/landscape, gesture/three-button navigation, keyboard geometry, and preedit resizing.
 
-## Next: offline double pinyin
+## Next: candidate page
+
+The current keyboard shows candidates in the shared top-bar slot, with horizontal scrolling and previous/next page controls. The next planned work is the candidate page.
+
+The page's appearance, navigation, and interaction details have not yet been decided. Discuss and settle those before implementation. Preserve offline candidate selection and keep the floating preedit independent.
+
+## Then: offline double pinyin
 
 Add double-pinyin input while preserving full pinyin. Both modes must work with the bundled engine and dictionary without network access.
 
