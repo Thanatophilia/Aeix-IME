@@ -43,10 +43,19 @@ class KeyboardDeviceTest {
             val editor = testEditor()
             editor.requestFocus()
             editor.setSelection(editor.text.length)
-            editor.post {
-                (editor.context.getSystemService(android.content.Context.INPUT_METHOD_SERVICE) as InputMethodManager)
-                    .showSoftInput(editor, InputMethodManager.SHOW_IMPLICIT)
+            val inputMethodManager = editor.context.getSystemService(android.content.Context.INPUT_METHOD_SERVICE) as InputMethodManager
+            val deadline = android.os.SystemClock.uptimeMillis() + 8000
+            fun showWhenServed() {
+                if (!editor.isAttachedToWindow || !editor.hasWindowFocus()) {
+                    if (android.os.SystemClock.uptimeMillis() < deadline) editor.postDelayed({ showWhenServed() }, 150)
+                    return
+                }
+                if (!inputMethodManager.showSoftInput(editor, InputMethodManager.SHOW_IMPLICIT) &&
+                    android.os.SystemClock.uptimeMillis() < deadline) {
+                    editor.postDelayed({ showWhenServed() }, 150)
+                }
             }
+            editor.post { showWhenServed() }
         }
     }
 
