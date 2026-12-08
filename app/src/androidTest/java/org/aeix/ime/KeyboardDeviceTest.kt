@@ -284,11 +284,14 @@ class KeyboardDeviceTest {
         val selectedAlternative = device.wait(Until.findObject(By.desc("拼音切分 1 xi · an")), 5000)
         assertNotNull("Selecting the alternate split must update the active Rime reading", selectedAlternative)
         assertTrue("The active Rime syllable split must be marked selected", selectedAlternative!!.isSelected)
+        screenshot(if (landscape) "landscape-candidate-split-selected" else "portrait-candidate-split-selected")
         val segmentedCandidate = device.wait(Until.findObject(By.descStartsWith("候选 1 ")), 5000)
         assertNotNull(segmentedCandidate)
         val segmentedText = segmentedCandidate!!.text
         tapCandidate(0, landscape)
         assertEditor(committed + segmentedText)
+        repeat(segmentedText.codePointCount(0, segmentedText.length)) { tap(.925f, 2) }
+        assertEditor(committed)
 
         typePinyin("nihao")
         device.findObject(By.desc("展开候选页")).click()
