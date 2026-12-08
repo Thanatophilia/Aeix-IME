@@ -4,6 +4,13 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class KeyboardLayoutTest {
+    @Test fun candidateBatchPreservesTextCommentsAndWhetherMoreItemsRemain() {
+        val batch = RimeCandidateBatch.parse(arrayOf("1", "你好", "名词", "你", ""))
+        assertEquals(listOf(RimeCandidate("你好", "名词"), RimeCandidate("你", "")), batch.candidates)
+        assertTrue(batch.hasMore)
+        assertFalse(RimeCandidateBatch.parse(arrayOf("0")).hasMore)
+    }
+
     @Test fun allKeysHaveIndependentVisibleTouchAreas() {
         for ((width, height) in listOf(320f to 256f, 412f to 256f, 900f to 184f)) {
             for (symbols in listOf(false, true)) {
@@ -33,47 +40,6 @@ class KeyboardLayoutTest {
         val l = keys.first { it.key.label == "l" }
         assertEquals(q.right - q.left, a.right - a.left, .01f)
         assertEquals(a.left, 400f - l.right, .01f)
-    }
-
-    @Test fun candidatePageSeparatesPinyinCandidatesAndActionsAcrossOrientations() {
-        val candidates = listOf("你好", "你", "拟", "尼", "呢", "泥", "妮", "倪", "腻")
-        val segmentations = listOf(
-            PinyinSegmentation("nihao", listOf("ni", "hao"), true),
-            PinyinSegmentation("nihao", listOf("nihao"), false)
-        )
-        val state = RimeState(true, "", "nihao", "ni hao", 0, false, candidates)
-        for ((width, height, landscape) in listOf(
-            Triple(360f, 148f, false),
-            Triple(640f, 98f, true)
-        )) {
-            val page = KeyboardLayout.candidatePage(width, height, state, segmentations, landscape)!!
-            assertEquals(candidates.size, page.candidateCells.size)
-            assertEquals(2, page.segmentationCells.size)
-            assertEquals(CandidatePageAction.values().toSet(), page.actionCells.map { it.action }.toSet())
-            assertTrue(page.actionCells.first { it.action == CandidatePageAction.PREVIOUS }.enabled.not())
-            assertTrue(page.actionCells.first { it.action == CandidatePageAction.NEXT }.enabled)
-
-            val leftWidth = width * if (landscape) .18f else .22f
-            val rightWidth = width * if (landscape) .11f else .14f
-            page.segmentationCells.forEach { cell ->
-                assertTrue(cell.left >= 0f && cell.right <= leftWidth + .01f)
-                assertEquals(listOf(cell), page.segmentationCells.filter {
-                    it.contains((cell.left + cell.right) / 2f, (cell.top + cell.bottom) / 2f)
-                })
-            }
-            page.candidateCells.forEach { cell ->
-                assertTrue(cell.left >= leftWidth - .01f && cell.right <= width - rightWidth + .01f)
-                assertEquals(listOf(cell), page.candidateCells.filter {
-                    it.contains((cell.left + cell.right) / 2f, (cell.top + cell.bottom) / 2f)
-                })
-            }
-            page.actionCells.forEach { cell ->
-                assertTrue(cell.left >= width - rightWidth - .01f && cell.right <= width + .01f)
-                assertEquals(listOf(cell), page.actionCells.filter {
-                    it.contains((cell.left + cell.right) / 2f, (cell.top + cell.bottom) / 2f)
-                })
-            }
-        }
     }
 
     @Test fun bottomRowOuterKeysAlignWithShiftAndDelete() {

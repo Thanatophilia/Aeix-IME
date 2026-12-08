@@ -14,9 +14,9 @@ Build an Android input method with an independent, customizable keyboard fronten
 - Keep the idle toolbar and active candidate row in the same permanent top-bar slot. The preedit remains a separate floating popup above that area.
 - Validate behavior on real Android IME windows, in portrait and landscape, with gesture and three-button navigation.
 
-## Current baseline: v0.3.1
+## Current baseline: v0.3.2
 
-The previous tagged release is v0.2.3. The current implementation redesigns the candidate page around pinyin choices and a separate candidate grid.
+The previous tagged release is v0.2.3. The current implementation redesigns the expanded candidate page as a scrollable browser over Rime's full candidate sequence.
 
 - Android IME frontend with a Canvas QWERTY keyboard: letters, Shift, Backspace, symbols, comma, language switch, Space, period, and Enter.
 - Shift supports one-shot uppercase and double-tap caps lock. Backspace repeats while held and stops on release, slide-off, cancellation, or keyboard dismissal.
@@ -26,11 +26,11 @@ The previous tagged release is v0.2.3. The current implementation redesigns the 
 - Keyboard height defaults to 34% and is adjustable from 20% to 50%. Portrait and landscape heights are stored separately. System navigation insets and adjustable bottom spacing are handled outside the keyboard-height budget.
 - Android 35 emulator checks cover offline operation, portrait/landscape, gesture/three-button navigation, keyboard geometry, and preedit resizing.
 
-## Completed in v0.3.1: candidate page redesign
+## Completed in v0.3.2: candidate browser redesign
 
-The compact top-bar candidate row keeps its horizontal scroll and previous/next controls. The expanded page uses three areas in the existing key view: complete pinyin syllable splits on the left, an adaptive candidate grid in the center, and Backspace/page/Enter actions on the right. The top bar shows the page number and a collapse action. Candidate, split, and action cells share geometry for drawing, touch, and accessibility. Selecting a candidate commits it and closes the expanded page. Selecting a split replays the raw full-pinyin code to Rime with apostrophe boundaries; separators stay hidden in the host editor and floating preedit. The floating preedit remains independent, and opening/closing the page does not resize the host app or keyboard.
+The compact top-bar candidate row keeps its horizontal scroll and previous/next controls. The expanded page replaces the letter keys with a flexbox candidate list and a right-side embedded action rail: up/down scroll by one screen, Backspace edits the composition, and Enter commits raw pinyin. Candidate batches load from librime's full candidate-list iterator in groups of 48, and selecting an item uses its absolute engine index. Long-press opens a copy action. The top-bar candidate row remains above the expanded list and changes its expand affordance to collapse. The input height and floating preedit remain independent. Rime does not expose candidate-list action tabs, so the empty left tab column used by Fcitx5 is omitted and the candidate list uses the remaining width.
 
-The split rail derives complete syllable paths from the same bundled simplified-Chinese dictionary, including the active path reported by Rime. This gives the user a working pronunciation choice without a librime fork. It may offer a different set or ordering from CyIME's Prism-graph alternatives; matching those alternatives remains a possible engine-level refinement.
+Fcitx5 populates its left tab column from candidate actions supplied by the active input engine. The current Aeix Rime bridge has no equivalent tab-action data, so this version does not invent static tabs. Engine-provided candidate actions can be added if Aeix later exposes them.
 
 ## Next: offline double pinyin
 

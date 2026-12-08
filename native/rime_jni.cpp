@@ -111,23 +111,50 @@ Java_org_aeix_ime_NativeRime_key(JNIEnv* env, jclass, jlong session, jint key) {
 }
 
 extern "C" JNIEXPORT jobjectArray JNICALL
-Java_org_aeix_ime_NativeRime_replaceInput(JNIEnv* env, jclass, jlong session, jstring input) {
+Java_org_aeix_ime_NativeRime_select(JNIEnv* env, jclass, jlong session, jint index) {
     try {
-        const char* chars = env->GetStringUTFChars(input, nullptr);
-        if (!chars) throw std::runtime_error("Cannot read replacement pinyin");
-        std::string value(chars);
-        env->ReleaseStringUTFChars(input, chars);
-        api()->clear_composition(session);
-        Bool consumed = False;
-        for (const unsigned char key : value) consumed = api()->process_key(session, key, 0);
-        return snapshot(env, session, consumed);
+        return snapshot(env, session, api()->select_candidate_on_current_page(session, index));
     } catch (const std::exception& error) { fail(env, error); return nullptr; }
 }
 
 extern "C" JNIEXPORT jobjectArray JNICALL
-Java_org_aeix_ime_NativeRime_select(JNIEnv* env, jclass, jlong session, jint index) {
+Java_org_aeix_ime_NativeRime_selectCandidate(JNIEnv* env, jclass, jlong session, jint index) {
+    try { return snapshot(env, session, api()->select_candidate(session, static_cast<size_t>(index))); }
+    catch (const std::exception& error) { fail(env, error); return nullptr; }
+}
+
+extern "C" JNIEXPORT jobjectArray JNICALL
+Java_org_aeix_ime_NativeRime_candidateBatch(JNIEnv* env, jclass, jlong session, jint offset, jint limit) {
     try {
-        return snapshot(env, session, api()->select_candidate_on_current_page(session, index));
+        if (offset < 0 || limit <= 0) throw std::runtime_error("Invalid candidate list range");
+        RimeCandidateListIterator iterator{};
+        Bool hasMore = False;
+        std::vector<std::string> candidates;
+        if (api()->candidate_list_from_index(session, &iterator, offset)) {
+            for (int i = 0; i <= limit; ++i) {
+                if (!api()->candidate_list_next(&iterator)) break;
+                if (i == limit) {
+                    hasMore = True;
+                    break;
+                }
+                candidates.emplace_back(iterator.candidate.text ? iterator.candidate.text : "");
+                candidates.emplace_back(iterator.candidate.comment ? iterator.candidate.comment : "");
+            }
+            api()->candidate_list_end(&iterator);
+        }
+        std::vector<std::string> values{hasMore ? "1" : "0"};
+        values.insert(values.end(), candidates.begin(), candidates.end());
+        auto string_type = env->FindClass("java/lang/String");
+        auto result = env->NewObjectArray(static_cast<jsize>(values.size()), string_type, nullptr);
+        env->DeleteLocalRef(string_type);
+        if (!result) return nullptr;
+        for (size_t i = 0; i < values.size(); ++i) {
+            auto value = java_string(env, values[i]);
+            if (env->ExceptionCheck()) return nullptr;
+            env->SetObjectArrayElement(result, static_cast<jsize>(i), value);
+            env->DeleteLocalRef(value);
+        }
+        return result;
     } catch (const std::exception& error) { fail(env, error); return nullptr; }
 }
 

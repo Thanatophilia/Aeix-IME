@@ -29,18 +29,18 @@ class RimeDeviceTest {
             assertTrue("Rime key timed out", done.await(10, TimeUnit.SECONDS))
             return response!!.getOrThrow()
         }
-        fun replaceInput(input: String): RimeState {
+        fun candidates(offset: Int, limit: Int): RimeCandidateBatch {
             val done = CountDownLatch(1)
-            var response: Result<RimeState>? = null
-            engine!!.replaceInput(input) { result -> response = result; done.countDown() }
-            assertTrue("Rime replacement timed out", done.await(10, TimeUnit.SECONDS))
+            var response: Result<RimeCandidateBatch>? = null
+            engine!!.candidateBatch(offset, limit) { result -> response = result; done.countDown() }
+            assertTrue("Rime candidate fetch timed out", done.await(10, TimeUnit.SECONDS))
             return response!!.getOrThrow()
         }
-        fun finish(convert: Boolean): RimeState {
+        fun select(index: Int): RimeState {
             val done = CountDownLatch(1)
             var response: Result<RimeState>? = null
-            engine!!.finish(convert) { result -> response = result; done.countDown() }
-            assertTrue("Rime finish timed out", done.await(10, TimeUnit.SECONDS))
+            engine!!.selectCandidate(index) { result -> response = result; done.countDown() }
+            assertTrue("Rime selection timed out", done.await(10, TimeUnit.SECONDS))
             return response!!.getOrThrow()
         }
         try {
@@ -62,16 +62,57 @@ class RimeDeviceTest {
             assertEquals("Candidate page must advance", 1, page.page)
             assertTrue("More ni candidates must exist", page.candidates.isNotEmpty())
             assertEquals(0, key(RimeEngine.PAGE_UP).page)
-            val fullSyllable = replaceInput("xian'")
-            assertTrue("The full xian choice must be selected explicitly",
-                engine!!.pinyinSegmentations(fullSyllable).first().selected)
-            val split = replaceInput("xi'an'")
-            assertEquals("xi'an'", split.input)
-            assertTrue("Rime must distinguish xian from xi/an", split.preedit != fullSyllable.preedit)
-            assertTrue("Rime must preserve the explicit syllable boundary",
-                engine!!.pinyinSegmentations(split).first().selected)
-            assertTrue("The xi/an reading must offer 西安", split.candidates.contains("西安"))
-            assertEquals("xian", finish(convert = false).commit)
+            val first = candidates(0, 12)
+            val second = candidates(12, 12)
+            assertEquals(12, first.candidates.size)
+            assertEquals(12, second.candidates.size)
+            assertTrue("Expanded candidates must extend past Rime's small menu page", first.hasMore)
+            assertEquals("Fetching separate ranges must preserve global candidate order",
+                first.candidates + second.candidates, candidates(0, 24).candidates)
+            val offPageCandidate = select(10)
+            assertEquals("An absolute index beyond the first page must select the matching candidate",
+                first.candidates[10].text, offPageCandidate.commit)
+            assertEquals("", offPageCandidate.input)
+        } finally { engine!!.close() }
+    }
+
+    @Test fun expandedCandidateListLoadsBeyondTheVisibleRimePageAndSelectsByAbsoluteIndex() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        var engine: RimeEngine? = null
+        val initialized = CountDownLatch(1)
+        var ready: Result<String>? = null
+        instrumentation.runOnMainSync {
+            engine = RimeEngine(instrumentation.targetContext) { result -> ready = result; initialized.countDown() }
+        }
+        assertTrue("Offline dictionary deployment timed out", initialized.await(90, TimeUnit.SECONDS))
+        ready!!.getOrThrow()
+        fun awaitState(action: ( (Result<RimeState>) -> Unit) -> Unit): RimeState {
+            val done = CountDownLatch(1)
+            var result: Result<RimeState>? = null
+            action { result = it; done.countDown() }
+            assertTrue("Rime state operation timed out", done.await(10, TimeUnit.SECONDS))
+            return result!!.getOrThrow()
+        }
+        fun awaitBatch(offset: Int, count: Int): RimeCandidateBatch {
+            val done = CountDownLatch(1)
+            var result: Result<RimeCandidateBatch>? = null
+            engine!!.candidateBatch(offset, count) { result = it; done.countDown() }
+            assertTrue("Candidate list request timed out", done.await(10, TimeUnit.SECONDS))
+            return result!!.getOrThrow()
+        }
+        try {
+            var state: RimeState? = null
+            for (letter in "ni") state = awaitState { engine!!.key(letter.code, it) }
+            assertEquals("ni", state!!.input)
+            val batch = awaitBatch(0, 48)
+            assertEquals("Rime's visible menu remains a small page", 9, state!!.candidates.size)
+            assertEquals(48, batch.candidates.size)
+            assertTrue("Expanded list should tell the UI when more candidates remain", batch.hasMore)
+            assertTrue("Expanded list must preserve the first Rime candidate", batch.candidates.any { it.text == state!!.candidates.first() })
+            val offPage = batch.candidates[12]
+            val selected = awaitState { engine!!.selectCandidate(12, it) }
+            assertEquals("Absolute selection must commit a candidate outside the first page", offPage.text, selected.commit)
+            assertEquals("", selected.input)
         } finally { engine!!.close() }
     }
 }

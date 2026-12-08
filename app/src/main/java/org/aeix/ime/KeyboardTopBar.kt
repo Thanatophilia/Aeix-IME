@@ -28,7 +28,10 @@ internal class KeyboardTopBar(context: Context) : FrameLayout(context) {
     }
     private val previous = pageButton("‹", "上一页候选")
     private val next = pageButton("›", "下一页候选")
-    private val expand = toolButton(R.drawable.ic_toolbar_expand_candidates, "展开候选页") { onExpandCandidates() }
+    private var expanded = false
+    private val expand = toolButton(R.drawable.ic_toolbar_expand_candidates, "展开候选页") {
+        if (expanded) onCollapseCandidates() else onExpandCandidates()
+    }
     private val candidateRow = LinearLayout(context).apply {
         orientation = LinearLayout.HORIZONTAL
         contentDescription = "Aeix candidates"
@@ -36,21 +39,6 @@ internal class KeyboardTopBar(context: Context) : FrameLayout(context) {
         addView(scroller, LinearLayout.LayoutParams(0, LayoutParams.MATCH_PARENT, 1f))
         addView(next, LinearLayout.LayoutParams(dp(36), LayoutParams.MATCH_PARENT))
         addView(expand, LinearLayout.LayoutParams(dp(40), LayoutParams.MATCH_PARENT))
-    }
-    private val pageTitle = TextView(context).apply {
-        gravity = Gravity.CENTER
-        textSize = 13f
-        setTextColor(0xFF404958.toInt())
-        isSingleLine = true
-        includeFontPadding = false
-        isFocusable = false
-    }
-    private val expandedControls = LinearLayout(context).apply {
-        orientation = LinearLayout.HORIZONTAL
-        contentDescription = "Aeix candidate page controls"
-        addView(pageTitle, LinearLayout.LayoutParams(0, LayoutParams.MATCH_PARENT, 1f))
-        addView(toolButton(R.drawable.ic_toolbar_hide, "收起候选页") { onCollapseCandidates() },
-            LinearLayout.LayoutParams(dp(48), LayoutParams.MATCH_PARENT))
     }
     private val toolbar = LinearLayout(context).apply {
         orientation = LinearLayout.HORIZONTAL
@@ -69,16 +57,14 @@ internal class KeyboardTopBar(context: Context) : FrameLayout(context) {
         setBackgroundColor(0xFFE5E9EF.toInt())
         addView(toolbar, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
         addView(candidateRow, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
-        addView(expandedControls, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
         render(null, false)
     }
 
     fun render(state: RimeState?, candidatePageExpanded: Boolean) {
         val composing = state != null && (state.input.isNotEmpty() || state.candidates.isNotEmpty())
-        val expanded = composing && candidatePageExpanded
+        expanded = composing && candidatePageExpanded
         toolbar.visibility = if (composing) GONE else VISIBLE
-        candidateRow.visibility = if (composing && !expanded) VISIBLE else GONE
-        expandedControls.visibility = if (expanded) VISIBLE else GONE
+        candidateRow.visibility = if (composing) VISIBLE else GONE
         if (state !== displayedState) {
             displayedState = state
             words.removeAllViews()
@@ -91,13 +77,13 @@ internal class KeyboardTopBar(context: Context) : FrameLayout(context) {
             }
             scroller.scrollTo(0, 0)
         }
-        previous.visibility = if (composing && state!!.page > 0) VISIBLE else GONE
-        next.visibility = if (composing && state!!.candidates.isNotEmpty() && !state.lastPage) VISIBLE else GONE
+        previous.visibility = if (composing && !expanded && state!!.page > 0) VISIBLE else GONE
+        next.visibility = if (composing && !expanded && state!!.candidates.isNotEmpty() && !state.lastPage) VISIBLE else GONE
         previous.setOnClickListener { if (state != null) onPage(state, false) }
         next.setOnClickListener { if (state != null) onPage(state, true) }
-        expand.visibility = if (composing && state!!.candidates.size > 1 && !expanded) VISIBLE else GONE
-        pageTitle.text = if (composing) "候选页 · ${state!!.page + 1}" else "候选页"
-        pageTitle.contentDescription = if (composing) "候选页 第${state!!.page + 1}页" else "候选页"
+        expand.visibility = if (expanded || (composing && state!!.input.isNotEmpty() && state.candidates.isNotEmpty())) VISIBLE else GONE
+        expand.contentDescription = if (expanded) "收起候选页" else "展开候选页"
+        expand.setImageResource(if (expanded) R.drawable.ic_candidate_collapse else R.drawable.ic_toolbar_expand_candidates)
     }
 
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
@@ -107,7 +93,6 @@ internal class KeyboardTopBar(context: Context) : FrameLayout(context) {
             .setTextSize(TypedValue.COMPLEX_UNIT_PX, textSize)
         previous.setTextSize(TypedValue.COMPLEX_UNIT_PX, textSize)
         next.setTextSize(TypedValue.COMPLEX_UNIT_PX, textSize)
-        pageTitle.setTextSize(TypedValue.COMPLEX_UNIT_PX, minOf(14 * resources.displayMetrics.scaledDensity, height * .55f))
         super.onMeasure(widthMeasureSpec, heightMeasureSpec)
     }
 

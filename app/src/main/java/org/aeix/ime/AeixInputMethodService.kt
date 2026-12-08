@@ -25,6 +25,7 @@ class AeixInputMethodService : InputMethodService() {
     private var spacingPreferences: SharedPreferences? = null
     private var spacingListener: SharedPreferences.OnSharedPreferenceChangeListener? = null
     private var topBar: KeyboardTopBar? = null
+    private var expandedCandidates: ExpandedCandidateView? = null
     private var inputArea: InputAreaView? = null
     private var preeditPopup: PreeditPopup? = null
     private var inputViewActive = false
@@ -42,7 +43,8 @@ class AeixInputMethodService : InputMethodService() {
         data class Key(val action: KeyAction, val text: String) : Command
         data class Select(val displayed: RimeState, val index: Int) : Command
         data class Page(val displayed: RimeState, val next: Boolean) : Command
-        data class Segmentation(val displayed: RimeState, val choice: PinyinSegmentation) : Command
+        data class SelectExpanded(val displayed: RimeState, val index: Int) : Command
+        data class LoadCandidates(val displayed: RimeState, val offset: Int, val limit: Int) : Command
     }
     private val pending = ArrayDeque<Command>()
 
@@ -74,16 +76,15 @@ class AeixInputMethodService : InputMethodService() {
         val view = AeixKeyboardView(this).also {
             keyboard = it
             it.onKey = ::handleKey
-            it.onCandidate = { displayed, index -> enqueue(Command.Select(displayed, index)) }
-            it.onSegmentation = { displayed, choice -> enqueue(Command.Segmentation(displayed, choice)) }
-            it.onCandidatePageAction = { displayed, action ->
-                when (action) {
-                    CandidatePageAction.DELETE -> handleKey(KeyAction.DELETE, "candidate-page")
-                    CandidatePageAction.PREVIOUS -> enqueue(Command.Page(displayed, false))
-                    CandidatePageAction.NEXT -> enqueue(Command.Page(displayed, true))
-                    CandidatePageAction.ENTER -> handleKey(KeyAction.ENTER, "candidate-page")
-                }
+            it.onDeleteRepeatingStopped = {
+                pending.removeAll { command -> command is Command.Key && command.action == KeyAction.DELETE && command.text == "repeat" }
             }
+        }
+        val candidates = ExpandedCandidateView(this).also {
+            expandedCandidates = it
+            it.onSelect = { displayed, index -> enqueue(Command.SelectExpanded(displayed, index)) }
+            it.onLoadMore = { displayed, offset, limit -> enqueue(Command.LoadCandidates(displayed, offset, limit)) }
+            it.onKey = ::handleKey
             it.onDeleteRepeatingStopped = {
                 pending.removeAll { command -> command is Command.Key && command.action == KeyAction.DELETE && command.text == "repeat" }
             }
@@ -93,7 +94,7 @@ class AeixInputMethodService : InputMethodService() {
             it.onCandidate = { displayed, index -> enqueue(Command.Select(displayed, index)) }
             it.onPage = { displayed, next -> enqueue(Command.Page(displayed, next)) }
             it.onExpandCandidates = {
-                if ((state?.candidates?.size ?: 0) > 1) {
+                if (state?.input?.isNotEmpty() == true && state?.candidates?.isNotEmpty() == true) {
                     candidatePageExpanded = true
                     renderComposition()
                 }
@@ -108,10 +109,11 @@ class AeixInputMethodService : InputMethodService() {
             }
             it.onHideKeyboard = {
                 keyboard?.cancelPendingInputEvents()
+                expandedCandidates?.cancelPendingInputEvents()
                 requestHideSelf(0)
             }
         }
-        val inputArea = InputAreaView(this, view, bar).also { this.inputArea = it }
+        val inputArea = InputAreaView(this, view, bar, candidates).also { this.inputArea = it }
         preeditPopup = PreeditPopup(inputArea).also {
             it.onRetry = { if (engineError) startEngine() }
             it.setActive(inputViewActive)
@@ -201,6 +203,7 @@ class AeixInputMethodService : InputMethodService() {
         candidatePageExpanded = false
         preeditPopup?.setActive(false)
         keyboard?.cancelPendingInputEvents()
+        expandedCandidates?.cancelPendingInputEvents()
         resetComposition()
         super.onFinishInputView(finishingInput)
     }
@@ -259,6 +262,7 @@ class AeixInputMethodService : InputMethodService() {
         engine?.close()
         engine = null
         keyboard = null
+        expandedCandidates = null
         topBar = null
         inputArea = null
         super.onDestroy()
@@ -310,7 +314,8 @@ class AeixInputMethodService : InputMethodService() {
             status,
             engineError
         )
-        keyboard?.setCandidatePage(displayedState.takeIf { candidatePageExpanded }, engine?.pinyinSegmentations(displayedState).orEmpty())
+        inputArea?.showCandidates(candidatePageExpanded)
+        expandedCandidates?.render(displayedState.takeIf { candidatePageExpanded })
         topBar?.render(displayedState, candidatePageExpanded)
     }
 
@@ -364,9 +369,25 @@ class AeixInputMethodService : InputMethodService() {
                 if (command.displayed !== state) complete()
                 else engine!!.key(if (command.next) RimeEngine.PAGE_DOWN else RimeEngine.PAGE_UP) { accept(it) }
             }
-            is Command.Segmentation -> {
+            is Command.SelectExpanded -> {
                 if (command.displayed !== state) complete()
-                else engine!!.replaceInput(command.choice.rimeInput) { accept(it) }
+                else engine!!.selectCandidate(command.index) { accept(it) }
+            }
+            is Command.LoadCandidates -> {
+                if (command.displayed !== state || !candidatePageExpanded) complete()
+                else engine!!.candidateBatch(command.offset, command.limit) { result ->
+                    if (generation != inputGeneration) return@candidateBatch
+                    if (command.displayed === state && candidatePageExpanded) {
+                        result.fold(
+                            onSuccess = { expandedCandidates?.append(command.displayed, command.offset, it) },
+                            onFailure = {
+                                Log.e("Aeix-Rime", "Cannot load expanded candidates", it)
+                                expandedCandidates?.loadFailed(command.displayed)
+                            }
+                        )
+                    }
+                    complete()
+                }
             }
             is Command.Key -> when (command.action) {
                 KeyAction.LANGUAGE -> {
@@ -393,10 +414,7 @@ class AeixInputMethodService : InputMethodService() {
                 KeyAction.PERIOD -> literal(if (chineseMode) "。" else ".")
                 KeyAction.DELETE -> {
                     if (chineseMode && state?.input?.isNotEmpty() == true) {
-                        val input = state!!.input
-                        if ('\'' in input) {
-                            engine!!.replaceInput(PinyinSegmentationChoices.removeLastTypedLetter(input)) { accept(it) }
-                        } else engine!!.key(RimeEngine.BACKSPACE) { accept(it) }
+                        engine!!.key(RimeEngine.BACKSPACE) { accept(it) }
                     } else { deleteCommittedText(connection); complete() }
                 }
                 KeyAction.ENTER -> {

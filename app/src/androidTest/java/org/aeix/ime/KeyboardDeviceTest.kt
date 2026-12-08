@@ -58,9 +58,10 @@ class KeyboardDeviceTest {
     private fun geometry(): Geometry? {
         var result: Geometry? = null
         instrumentation.runOnMainSync {
-            val view = WindowInspector.getGlobalWindowViews().firstNotNullOfOrNull { root ->
-                findView(root) { it is AeixKeyboardView && it.isShown }
-            } ?: return@runOnMainSync
+            val area = WindowInspector.getGlobalWindowViews().firstNotNullOfOrNull { root ->
+                findView(root) { it is InputAreaView && it.isShown }
+            } as? InputAreaView ?: return@runOnMainSync
+            val view = area.keyboardArea
             if (view.isLayoutRequested || view.width <= 0 || view.height <= 0) return@runOnMainSync
             val insets = view.rootWindowInsets ?: return@runOnMainSync
             val nav = insets.getInsets(WindowInsets.Type.navigationBars()).bottom
@@ -71,9 +72,6 @@ class KeyboardDeviceTest {
                 val frame = if (id > 0) view.resources.getDimensionPixelSize(id) else (48 * view.resources.displayMetrics.density).toInt()
                 maxOf(gestures, frame)
             } else 0
-            val position = IntArray(2)
-            view.getLocationOnScreen(position)
-            val area = view.parent as InputAreaView
             val areaPosition = IntArray(2)
             area.getLocationOnScreen(areaPosition)
             fun bounds(view: View): Rect {
@@ -84,7 +82,7 @@ class KeyboardDeviceTest {
             val topBar = findView(area.headerArea) { it is KeyboardTopBar } ?: return@runOnMainSync
             val wm = view.context.getSystemService(android.content.Context.WINDOW_SERVICE) as WindowManager
             val editor = testEditor()
-            result = Geometry(Rect(position[0], position[1], position[0] + view.width, position[1] + view.height),
+            result = Geometry(bounds(view),
                 Rect(areaPosition[0], areaPosition[1], areaPosition[0] + area.width, areaPosition[1] + area.height),
                 bounds(area.headerArea), bounds(topBar),
                 wm.currentWindowMetrics.bounds, expected, view.measuredHeight,
@@ -127,33 +125,55 @@ class KeyboardDeviceTest {
         val rect = keyboard()
         assertTrue(device.click((rect.left + rect.width() * x).toInt(), (rect.top + rect.height() * (row + .5f) / 4).toInt()))
     }
-    private fun tapCandidate(index: Int, landscape: Boolean, count: Int = 9) {
-        // Read the measured IME View rather than a cached UiObject: its
-        // contentDescription intentionally changes while the candidate page is open.
-        val bounds = geometry()?.keyboard ?: error("Candidate keyboard geometry is unavailable")
-        val columns = minOf(count, if (landscape) 5 else 3)
-        val rows = (count + columns - 1) / columns
-        val column = index % columns
-        val row = index / columns
-        val leftRail = if (landscape) .18f else .22f
-        val rightRail = if (landscape) .11f else .14f
-        val candidateWidth = bounds.width() * (1f - leftRail - rightRail)
-        val x = bounds.left + bounds.width() * leftRail + candidateWidth * (column + .5f) / columns
-        val y = bounds.top + bounds.height() * (row + .5f) / rows
-        File(instrumentation.targetContext.getExternalFilesDir(null), "aeix-tests/candidate-taps.txt")
-            .appendText("index=$index landscape=$landscape count=$count bounds=$bounds point=$x,$y\n")
-        assertTrue("Candidate $index must receive its tap", device.click(x.toInt(), y.toInt()))
+    private fun tapCandidate(index: Int) {
+        val candidate = device.wait(Until.findObject(By.descStartsWith("展开候选 ${index + 1} ")), 5000)
+        assertNotNull("Expanded candidate $index must be accessible", candidate)
+        val bounds = candidate!!.visibleBounds
+        assertTrue("Expanded candidate target must be visible", bounds.width() > 0 && bounds.height() > 0)
+        assertTrue("Expanded candidate $index must receive its tap", device.click(bounds.centerX(), bounds.centerY()))
     }
-    private fun tapExpandedEnter(landscape: Boolean) {
-        tapCandidatePageAction(CandidatePageAction.ENTER, landscape)
+    private fun tapExpandedEnter() {
+        val enter = device.wait(Until.findObject(By.desc("候选页回车")), 5000)
+        assertNotNull("Expanded candidate Enter must be accessible", enter)
+        val bounds = enter!!.visibleBounds
+        assertTrue("Expanded candidate Enter must receive its tap", device.click(bounds.centerX(), bounds.centerY()))
     }
-    private fun tapCandidatePageAction(action: CandidatePageAction, landscape: Boolean) {
-        val bounds = geometry()?.keyboard ?: error("Candidate page geometry is unavailable")
-        val rightRail = if (landscape) .11f else .14f
-        val actionIndex = CandidatePageAction.values().indexOf(action)
-        val x = bounds.right - (bounds.width() * rightRail / 2f).toInt()
-        val y = bounds.top + (bounds.height() * (actionIndex + .5f) / CandidatePageAction.values().size).toInt()
-        assertTrue("Candidate-page $action must receive its tap", device.click(x, y))
+    private fun tapCandidatePageAction(description: String) {
+        val button = device.wait(Until.findObject(By.desc(description)), 5000)
+        assertNotNull("Candidate page action $description must be accessible", button)
+        val bounds = button!!.visibleBounds
+        assertTrue("Candidate page action $description must receive its tap", device.click(bounds.centerX(), bounds.centerY()))
+    }
+    private data class CandidateViewport(val first: Int, val last: Int, val count: Int, val bounds: Rect)
+
+    private fun candidateViewport(): CandidateViewport? {
+        var result: CandidateViewport? = null
+        instrumentation.runOnMainSync {
+            val page = WindowInspector.getGlobalWindowViews().firstNotNullOfOrNull { root ->
+                findView(root) { it is ExpandedCandidateView && it.isShown }
+            } as? ExpandedCandidateView ?: return@runOnMainSync
+            val list = page.list
+            if (list.isLayoutRequested || list.isComputingLayout || list.childCount == 0) return@runOnMainSync
+            val positions = (0 until list.childCount).map { list.getChildAdapterPosition(list.getChildAt(it)) }.filter { it >= 0 }
+            if (positions.isEmpty()) return@runOnMainSync
+            val location = IntArray(2)
+            list.getLocationOnScreen(location)
+            result = CandidateViewport(positions.minOrNull()!!, positions.maxOrNull()!!, list.adapter!!.itemCount,
+                Rect(location[0], location[1], location[0] + list.width, location[1] + list.height))
+        }
+        return result
+    }
+
+    private fun awaitCandidateViewport(message: String, predicate: (CandidateViewport) -> Boolean): CandidateViewport {
+        val deadline = android.os.SystemClock.uptimeMillis() + 5000
+        var last: CandidateViewport? = null
+        while (android.os.SystemClock.uptimeMillis() < deadline) {
+            val current = candidateViewport()
+            if (current != null && predicate(current) && current == last) return current
+            last = current
+            android.os.SystemClock.sleep(100)
+        }
+        error("$message; actual=$last")
     }
     private fun typeLetters() {
         for (i in 0..9) tap((i + .5f) / 10, 0)
@@ -199,13 +219,13 @@ class KeyboardDeviceTest {
         assertTrue("The compact candidates must expose an expand action", device.wait(Until.hasObject(By.desc("展开候选页")), 5000))
         device.findObject(By.desc("展开候选页")).click()
         assertTrue("The expanded candidate page must replace the letter keys", device.wait(Until.hasObject(By.desc("Aeix candidate page")), 5000))
-        assertTrue("The compact candidate strip must yield to the expanded page", device.wait(Until.gone(By.desc("Aeix candidates")), 5000))
+        assertTrue("The compact candidate strip remains available above the expanded list", device.wait(Until.hasObject(By.desc("Aeix candidates")), 5000))
         assertTrue("Expanded candidates must remain individually accessible",
-            device.wait(Until.hasObject(By.desc("候选 1 你好")), 5000))
+            device.wait(Until.hasObject(By.desc("展开候选 1 你好")), 5000))
         assertSameBarBounds(stable, "Expanded candidate page")
         assertFloatingPreedit(stable)
         screenshot(if (landscape) "landscape-candidate-page" else "portrait-candidate-page")
-        tapCandidate(0, landscape)
+        tapCandidate(0)
         assertEditor(original + "你好")
         assertTrue("Selecting a candidate must close the expanded page", device.wait(Until.gone(By.desc("Aeix candidate page")), 5000))
         assertToolbar(stable, "Candidate committed")
@@ -223,7 +243,7 @@ class KeyboardDeviceTest {
         assertEquals(helloBounds, awaitPreeditBounds("nihao"))
         device.findObject(By.desc("展开候选页")).click()
         assertTrue("Candidate page must open before editing", device.wait(Until.hasObject(By.desc("Aeix candidate page")), 5000))
-        tapCandidatePageAction(CandidatePageAction.DELETE, landscape)
+        tapCandidatePageAction("候选页退格")
         assertEditor(committed + "niha")
         val deletedBounds = awaitPreeditBounds("niha")
         assertTrue("Backspace must shrink the encoding popup", deletedBounds.width() < helloBounds.width())
@@ -254,48 +274,38 @@ class KeyboardDeviceTest {
         val nextPage = device.wait(Until.findObject(By.desc("下一页候选")), 5000)
         assertNotNull("Candidate page button is missing", nextPage)
         device.findObject(By.desc("展开候选页")).click()
-        assertTrue("Expanded page must start at the first Rime page",
-            device.wait(Until.hasObject(By.desc("候选页 第1页")), 5000))
-        val expandedNext = device.wait(Until.findObject(By.desc("下一页候选")), 5000)
-        assertNotNull("Expanded page navigation must be accessible", expandedNext)
-        assertTrue("Canvas page controls must expose their on-screen touch bounds", expandedNext!!.visibleBounds.width() > 0)
-        expandedNext.click()
-        assertTrue("Expanded page navigation must advance the Rime page",
-            device.wait(Until.hasObject(By.desc("候选页 第2页")), 5000))
-        device.findObject(By.desc("上一页候选")).click()
-        assertTrue("Expanded page navigation must return to the previous page",
-            device.wait(Until.hasObject(By.desc("候选页 第1页")), 5000))
-        assertAccessibleCandidate(0, originalCandidate)
-        assertSameBarBounds(stable, "Expanded page previous/next navigation")
-        tapCandidate(0, landscape)
-        assertEditor(committed + originalCandidate)
-        tap(.925f, 2)
-        assertEditor(committed)
-
-        typePinyin("xian")
-        assertEditor(committed + "xian")
-        device.findObject(By.desc("展开候选页")).click()
-        val alternative = device.wait(Until.findObject(By.descContains("xian")), 5000)
-        assertNotNull("The candidate page must show the full xian syllable choice", alternative)
-        val alternativeBounds = alternative!!.visibleBounds
-        assertTrue("The visible pinyin alternative must receive its tap",
-            device.click(alternativeBounds.centerX(), alternativeBounds.centerY()))
-        assertEditor(committed + "xian")
-        val selectedAlternative = device.wait(Until.findObject(By.descContains("xian")), 5000)
-        assertNotNull("Selecting the full xian syllable must update the active Rime reading", selectedAlternative)
-        assertTrue("The active Rime syllable split must be marked selected", selectedAlternative!!.isSelected)
-        screenshot(if (landscape) "landscape-candidate-split-selected" else "portrait-candidate-split-selected")
-        val segmentedCandidate = device.wait(Until.findObject(By.descStartsWith("候选 1 ")), 5000)
-        assertNotNull(segmentedCandidate)
-        val segmentedText = segmentedCandidate!!.text
-        tapCandidate(0, landscape)
-        assertEditor(committed + segmentedText)
-        repeat(segmentedText.codePointCount(0, segmentedText.length)) { tap(.925f, 2) }
+        val expandedList = device.wait(Until.findObject(By.desc("Aeix expanded candidates")), 5000)
+        assertNotNull("Expanded candidates must use an accessible scrolling list", expandedList)
+        val initialViewport = awaitCandidateViewport("A full batch should load") { it.count >= 48 && it.first == 0 }
+        assertNotNull("Expanded list must preserve the first candidate", device.findObject(By.desc("展开候选 1 $originalCandidate")))
+        assertTrue("The synthetic pinyin rail must be absent",
+            device.wait(Until.gone(By.descContains("拼音切分")), 1000))
+        tapCandidatePageAction("候选列表向下翻屏")
+        val nextViewport = awaitCandidateViewport("Page down must scroll the expanded list") { it.first > initialViewport.first }
+        tapCandidatePageAction("候选列表向上翻屏")
+        awaitCandidateViewport("Page up must return towards the first candidates") { it.first < nextViewport.first }
+        val listBounds = candidateViewport()!!.bounds
+        device.swipe(listBounds.centerX(), listBounds.bottom - 10, listBounds.centerX(), listBounds.top + 10, 25)
+        val scrolledViewport = awaitCandidateViewport("Finger swipe must browse additional candidates") { it.first > 0 && it.last > 9 }
+        screenshot(if (landscape) "landscape-candidate-list-scrolled" else "portrait-candidate-list-scrolled")
+        val globalIndex = maxOf(scrolledViewport.first + 2, 10)
+        val offPageCandidate = device.wait(Until.findObject(By.descStartsWith("展开候选 ${globalIndex + 1} ")), 5000)
+            ?: error("An off-page Rime candidate must be visible")
+        val offPageText = offPageCandidate.contentDescription.orEmpty().removePrefix("展开候选 ${globalIndex + 1} ")
+        offPageCandidate.longClick()
+        val copyAction = device.wait(Until.findObject(By.text("复制候选词")), 5000)
+        assertNotNull("Long press must open the candidate action menu", copyAction)
+        copyAction!!.click()
+        assertEditor(committed + "ni")
+        assertSameBarBounds(stable, "Expanded candidate list paging")
+        tapCandidate(globalIndex)
+        assertEditor(committed + offPageText)
+        repeat(offPageText.codePointCount(0, offPageText.length)) { tap(.925f, 2) }
         assertEditor(committed)
 
         typePinyin("nihao")
         device.findObject(By.desc("展开候选页")).click()
-        tapExpandedEnter(landscape) // Expanded-page Enter commits raw pinyin.
+        tapExpandedEnter() // Expanded-page Enter commits raw pinyin.
         assertEditor(committed + "nihao")
         assertTrue("Expanded-page Enter must restore the keyboard", device.wait(Until.gone(By.desc("Aeix candidate page")), 5000))
         assertToolbar(stable, "Raw pinyin committed")
@@ -381,18 +391,6 @@ class KeyboardDeviceTest {
             android.os.SystemClock.sleep(50)
         }
         assertEquals(message, expected, visible)
-    }
-    private fun assertAccessibleCandidate(index: Int, expected: String) {
-        instrumentation.runOnMainSync {
-            val view = WindowInspector.getGlobalWindowViews().firstNotNullOfOrNull { root ->
-                findView(root) { it is AeixKeyboardView && it.isShown }
-            } as? AeixKeyboardView ?: error("Candidate keyboard view is missing")
-            val node = view.accessibilityNodeProvider
-                ?.createAccessibilityNodeInfo(index) ?: error("Candidate accessibility node is missing")
-            assertEquals("Candidate grid must expose the text at index $index", expected, node.text.toString())
-            assertEquals("Candidate grid must expose the matching selection index",
-                "候选 ${index + 1} $expected", node.contentDescription.toString())
-        }
     }
     private fun awaitPreeditBounds(raw: String): Rect {
         val deadline = android.os.SystemClock.uptimeMillis() + 5000
