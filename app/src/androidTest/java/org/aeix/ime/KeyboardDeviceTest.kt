@@ -405,6 +405,7 @@ class KeyboardDeviceTest {
                     findView(root) { it is PreeditView && it.isAttachedToWindow && it.isShown }
                 } as? PreeditView ?: return@runOnMainSync
                 actualText = view.text.toString()
+                assertFalse("The floating pinyin must hide Rime's syllable delimiters", actualText.contains("'"))
                 if (actualText.replace(" ", "").replace("'", "") != raw ||
                     view.isLayoutRequested || view.rootView.isLayoutRequested) return@runOnMainSync
                 val position = IntArray(2)

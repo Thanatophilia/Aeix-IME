@@ -305,7 +305,11 @@ class AeixInputMethodService : InputMethodService() {
         }
         val displayedState = state.takeIf { chineseMode }
         if (candidatePageExpanded && displayedState?.candidates.isNullOrEmpty()) candidatePageExpanded = false
-        preeditPopup?.render(displayedState?.preedit?.ifEmpty { displayedState.input }.orEmpty(), status, engineError)
+        preeditPopup?.render(
+            displayedState?.preedit?.ifEmpty { displayedState.input }.orEmpty().replace("'", ""),
+            status,
+            engineError
+        )
         keyboard?.setCandidatePage(displayedState.takeIf { candidatePageExpanded }, engine?.pinyinSegmentations(displayedState).orEmpty())
         topBar?.render(displayedState, candidatePageExpanded)
     }
