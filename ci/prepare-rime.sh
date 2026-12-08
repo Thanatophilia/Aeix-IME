@@ -30,6 +30,9 @@ for name in pinyin_simp.dict.yaml LICENSE AUTHORS; do
     if [ "$name" != pinyin_simp.dict.yaml ]; then destination="$assets/licenses/pinyin-simp-$name"; fi
     curl -fL --retry 3 "https://raw.githubusercontent.com/rime/rime-pinyin-simp/$pinyin_revision/$name" -o "$destination"
 done
+# Reuse the exact syllable inventory shipped in the APK to build valid full-pinyin splits.
+awk -F '\t' 'NF >= 2 { count = split($2, parts, /[[:space:]]+/); for (i = 1; i <= count; i++) { syllable = tolower(parts[i]); if (syllable ~ /^[a-zv]+$/) print syllable } }' \
+    "$assets/rime/pinyin_simp.dict.yaml" | sort -u > "$assets/pinyin-syllables.txt"
 cp "$vendor/librime/deps/opencc/deps/darts-clone-0.32h/COPYING.md" "$assets/licenses/darts-clone-COPYING.md"
 curl -fL --retry 3 https://raw.githubusercontent.com/Tencent/rapidjson/f54b0e47a08782a6131cc3d60f94d038fa6e0a51/license.txt -o "$assets/licenses/rapidjson-LICENSE"
 # The NDK's C++ runtime ships beside the engine in the APK.

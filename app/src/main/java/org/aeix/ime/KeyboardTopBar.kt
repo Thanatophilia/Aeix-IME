@@ -18,8 +18,6 @@ internal class KeyboardTopBar(context: Context) : FrameLayout(context) {
     var onPage: (RimeState, Boolean) -> Unit = { _, _ -> }
     var onExpandCandidates: () -> Unit = {}
     var onCollapseCandidates: () -> Unit = {}
-    var onCandidateDelete: () -> Unit = {}
-    var onCandidateEnter: () -> Unit = {}
     var onSettings: () -> Unit = {}
     var onHideKeyboard: () -> Unit = {}
     private val words = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL }
@@ -39,8 +37,6 @@ internal class KeyboardTopBar(context: Context) : FrameLayout(context) {
         addView(next, LinearLayout.LayoutParams(dp(36), LayoutParams.MATCH_PARENT))
         addView(expand, LinearLayout.LayoutParams(dp(40), LayoutParams.MATCH_PARENT))
     }
-    private val expandedPrevious = pageButton("‹", "上一页候选")
-    private val expandedNext = pageButton("›", "下一页候选")
     private val pageTitle = TextView(context).apply {
         gravity = Gravity.CENTER
         textSize = 13f
@@ -52,17 +48,9 @@ internal class KeyboardTopBar(context: Context) : FrameLayout(context) {
     private val expandedControls = LinearLayout(context).apply {
         orientation = LinearLayout.HORIZONTAL
         contentDescription = "Aeix candidate page controls"
-        addView(expandedPrevious, LinearLayout.LayoutParams(dp(36), LayoutParams.MATCH_PARENT))
         addView(pageTitle, LinearLayout.LayoutParams(0, LayoutParams.MATCH_PARENT, 1f))
-        addView(expandedNext, LinearLayout.LayoutParams(dp(36), LayoutParams.MATCH_PARENT))
-        addView(pageButton("⌫", "候选页退格").apply {
-            setOnClickListener { onCandidateDelete() }
-        }, LinearLayout.LayoutParams(dp(40), LayoutParams.MATCH_PARENT))
-        addView(pageButton("↵", "候选页回车").apply {
-            setOnClickListener { onCandidateEnter() }
-        }, LinearLayout.LayoutParams(dp(40), LayoutParams.MATCH_PARENT))
         addView(toolButton(R.drawable.ic_toolbar_hide, "收起候选页") { onCollapseCandidates() },
-            LinearLayout.LayoutParams(dp(40), LayoutParams.MATCH_PARENT))
+            LinearLayout.LayoutParams(dp(48), LayoutParams.MATCH_PARENT))
     }
     private val toolbar = LinearLayout(context).apply {
         orientation = LinearLayout.HORIZONTAL
@@ -108,14 +96,6 @@ internal class KeyboardTopBar(context: Context) : FrameLayout(context) {
         previous.setOnClickListener { if (state != null) onPage(state, false) }
         next.setOnClickListener { if (state != null) onPage(state, true) }
         expand.visibility = if (composing && state!!.candidates.size > 1 && !expanded) VISIBLE else GONE
-        val canGoPrevious = composing && state!!.page > 0
-        val canGoNext = composing && state!!.candidates.isNotEmpty() && !state.lastPage
-        expandedPrevious.isEnabled = canGoPrevious
-        expandedPrevious.alpha = if (canGoPrevious) 1f else .38f
-        expandedNext.isEnabled = canGoNext
-        expandedNext.alpha = if (canGoNext) 1f else .38f
-        expandedPrevious.setOnClickListener { if (state != null && canGoPrevious) onPage(state, false) }
-        expandedNext.setOnClickListener { if (state != null && canGoNext) onPage(state, true) }
         pageTitle.text = if (composing) "候选页 · ${state!!.page + 1}" else "候选页"
         pageTitle.contentDescription = if (composing) "候选页 第${state!!.page + 1}页" else "候选页"
     }
@@ -127,8 +107,6 @@ internal class KeyboardTopBar(context: Context) : FrameLayout(context) {
             .setTextSize(TypedValue.COMPLEX_UNIT_PX, textSize)
         previous.setTextSize(TypedValue.COMPLEX_UNIT_PX, textSize)
         next.setTextSize(TypedValue.COMPLEX_UNIT_PX, textSize)
-        expandedPrevious.setTextSize(TypedValue.COMPLEX_UNIT_PX, textSize)
-        expandedNext.setTextSize(TypedValue.COMPLEX_UNIT_PX, textSize)
         pageTitle.setTextSize(TypedValue.COMPLEX_UNIT_PX, minOf(14 * resources.displayMetrics.scaledDensity, height * .55f))
         super.onMeasure(widthMeasureSpec, heightMeasureSpec)
     }

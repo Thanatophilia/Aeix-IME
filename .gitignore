@@ -5,4 +5,5 @@ build-output*/
 native/vendor/
 app/.cxx/
 app/src/main/assets/rime/pinyin_simp.dict.yaml
+app/src/main/assets/pinyin-syllables.txt
 app/src/main/assets/licenses/

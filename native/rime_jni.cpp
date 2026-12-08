@@ -110,6 +110,20 @@ Java_org_aeix_ime_NativeRime_key(JNIEnv* env, jclass, jlong session, jint key) {
 }
 
 extern "C" JNIEXPORT jobjectArray JNICALL
+Java_org_aeix_ime_NativeRime_replaceInput(JNIEnv* env, jclass, jlong session, jstring input) {
+    try {
+        const char* chars = env->GetStringUTFChars(input, nullptr);
+        if (!chars) throw std::runtime_error("Cannot read replacement pinyin");
+        std::string value(chars);
+        env->ReleaseStringUTFChars(input, chars);
+        api()->clear_composition(session);
+        Bool consumed = False;
+        for (const unsigned char key : value) consumed = api()->process_key(session, key, 0);
+        return snapshot(env, session, consumed);
+    } catch (const std::exception& error) { fail(env, error); return nullptr; }
+}
+
+extern "C" JNIEXPORT jobjectArray JNICALL
 Java_org_aeix_ime_NativeRime_select(JNIEnv* env, jclass, jlong session, jint index) {
     try {
         return snapshot(env, session, api()->select_candidate_on_current_page(session, index));

@@ -135,18 +135,25 @@ class KeyboardDeviceTest {
         val rows = (count + columns - 1) / columns
         val column = index % columns
         val row = index / columns
-        val x = bounds.left + bounds.width() * (column + .5f) / columns
+        val leftRail = if (landscape) .18f else .22f
+        val rightRail = if (landscape) .11f else .14f
+        val candidateWidth = bounds.width() * (1f - leftRail - rightRail)
+        val x = bounds.left + bounds.width() * leftRail + candidateWidth * (column + .5f) / columns
         val y = bounds.top + bounds.height() * (row + .5f) / rows
         File(instrumentation.targetContext.getExternalFilesDir(null), "aeix-tests/candidate-taps.txt")
             .appendText("index=$index landscape=$landscape count=$count bounds=$bounds point=$x,$y\n")
         assertTrue("Candidate $index must receive its tap", device.click(x.toInt(), y.toInt()))
     }
-    private fun tapExpandedEnter() {
-        val bar = geometry()?.bar ?: error("Candidate page controls are unavailable")
-        val density = instrumentation.targetContext.resources.displayMetrics.density
-        // Fixed right-side controls are Backspace, Enter, Collapse (40 dp each).
-        val x = bar.right - (60 * density).toInt()
-        assertTrue("Expanded-page Enter must receive its tap", device.click(x, bar.centerY()))
+    private fun tapExpandedEnter(landscape: Boolean) {
+        tapCandidatePageAction(CandidatePageAction.ENTER, landscape)
+    }
+    private fun tapCandidatePageAction(action: CandidatePageAction, landscape: Boolean) {
+        val bounds = geometry()?.keyboard ?: error("Candidate page geometry is unavailable")
+        val rightRail = if (landscape) .11f else .14f
+        val actionIndex = CandidatePageAction.values().indexOf(action)
+        val x = bounds.right - (bounds.width() * rightRail / 2f).toInt()
+        val y = bounds.top + (bounds.height() * (actionIndex + .5f) / CandidatePageAction.values().size).toInt()
+        assertTrue("Candidate-page $action must receive its tap", device.click(x, y))
     }
     private fun typeLetters() {
         for (i in 0..9) tap((i + .5f) / 10, 0)
@@ -216,7 +223,7 @@ class KeyboardDeviceTest {
         assertEquals(helloBounds, awaitPreeditBounds("nihao"))
         device.findObject(By.desc("展开候选页")).click()
         assertTrue("Candidate page must open before editing", device.wait(Until.hasObject(By.desc("Aeix candidate page")), 5000))
-        device.findObject(By.desc("候选页退格")).click()
+        tapCandidatePageAction(CandidatePageAction.DELETE, landscape)
         assertEditor(committed + "niha")
         val deletedBounds = awaitPreeditBounds("niha")
         assertTrue("Backspace must shrink the encoding popup", deletedBounds.width() < helloBounds.width())
@@ -262,9 +269,27 @@ class KeyboardDeviceTest {
         tap(.925f, 2)
         assertEditor(committed)
 
+        typePinyin("xian")
+        assertEditor(committed + "xian")
+        device.findObject(By.desc("展开候选页")).click()
+        val alternative = device.wait(Until.findObject(By.desc("拼音切分 2 xi · an")), 5000)
+        assertNotNull("The candidate page must show the xi/an pronunciation alternative", alternative)
+        val alternativeBounds = alternative!!.visibleBounds
+        assertTrue("The visible pinyin alternative must receive its tap",
+            device.click(alternativeBounds.centerX(), alternativeBounds.centerY()))
+        assertEditor(committed + "xian")
+        val selectedAlternative = device.wait(Until.findObject(By.desc("拼音切分 1 xi · an")), 5000)
+        assertNotNull("Selecting the alternate split must update the active Rime reading", selectedAlternative)
+        assertTrue("The active Rime syllable split must be marked selected", selectedAlternative!!.isSelected)
+        val segmentedCandidate = device.wait(Until.findObject(By.descStartsWith("候选 1 ")), 5000)
+        assertNotNull(segmentedCandidate)
+        val segmentedText = segmentedCandidate!!.text
+        tapCandidate(0, landscape)
+        assertEditor(committed + segmentedText)
+
         typePinyin("nihao")
         device.findObject(By.desc("展开候选页")).click()
-        tapExpandedEnter() // Expanded-page Enter commits raw pinyin.
+        tapExpandedEnter(landscape) // Expanded-page Enter commits raw pinyin.
         assertEditor(committed + "nihao")
         assertTrue("Expanded-page Enter must restore the keyboard", device.wait(Until.gone(By.desc("Aeix candidate page")), 5000))
         assertToolbar(stable, "Raw pinyin committed")

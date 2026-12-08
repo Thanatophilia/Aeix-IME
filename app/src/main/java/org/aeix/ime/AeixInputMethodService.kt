@@ -42,6 +42,7 @@ class AeixInputMethodService : InputMethodService() {
         data class Key(val action: KeyAction, val text: String) : Command
         data class Select(val displayed: RimeState, val index: Int) : Command
         data class Page(val displayed: RimeState, val next: Boolean) : Command
+        data class Segmentation(val displayed: RimeState, val choice: PinyinSegmentation) : Command
     }
     private val pending = ArrayDeque<Command>()
 
@@ -74,6 +75,15 @@ class AeixInputMethodService : InputMethodService() {
             keyboard = it
             it.onKey = ::handleKey
             it.onCandidate = { displayed, index -> enqueue(Command.Select(displayed, index)) }
+            it.onSegmentation = { displayed, choice -> enqueue(Command.Segmentation(displayed, choice)) }
+            it.onCandidatePageAction = { displayed, action ->
+                when (action) {
+                    CandidatePageAction.DELETE -> handleKey(KeyAction.DELETE, "candidate-page")
+                    CandidatePageAction.PREVIOUS -> enqueue(Command.Page(displayed, false))
+                    CandidatePageAction.NEXT -> enqueue(Command.Page(displayed, true))
+                    CandidatePageAction.ENTER -> handleKey(KeyAction.ENTER, "candidate-page")
+                }
+            }
             it.onDeleteRepeatingStopped = {
                 pending.removeAll { command -> command is Command.Key && command.action == KeyAction.DELETE && command.text == "repeat" }
             }
@@ -92,8 +102,6 @@ class AeixInputMethodService : InputMethodService() {
                 candidatePageExpanded = false
                 renderComposition()
             }
-            it.onCandidateDelete = { handleKey(KeyAction.DELETE, "candidate-page") }
-            it.onCandidateEnter = { handleKey(KeyAction.ENTER, "candidate-page") }
             it.onSettings = {
                 startActivity(Intent(this, KeyboardPreviewActivity::class.java).addFlags(
                     Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP))
@@ -298,7 +306,7 @@ class AeixInputMethodService : InputMethodService() {
         val displayedState = state.takeIf { chineseMode }
         if (candidatePageExpanded && displayedState?.candidates.isNullOrEmpty()) candidatePageExpanded = false
         preeditPopup?.render(displayedState?.preedit?.ifEmpty { displayedState.input }.orEmpty(), status, engineError)
-        keyboard?.setCandidatePage(displayedState.takeIf { candidatePageExpanded })
+        keyboard?.setCandidatePage(displayedState.takeIf { candidatePageExpanded }, engine?.pinyinSegmentations(displayedState).orEmpty())
         topBar?.render(displayedState, candidatePageExpanded)
     }
 
@@ -351,6 +359,10 @@ class AeixInputMethodService : InputMethodService() {
             is Command.Page -> {
                 if (command.displayed !== state) complete()
                 else engine!!.key(if (command.next) RimeEngine.PAGE_DOWN else RimeEngine.PAGE_UP) { accept(it) }
+            }
+            is Command.Segmentation -> {
+                if (command.displayed !== state) complete()
+                else engine!!.replaceInput(command.choice.rimeInput) { accept(it) }
             }
             is Command.Key -> when (command.action) {
                 KeyAction.LANGUAGE -> {
@@ -406,7 +418,7 @@ class AeixInputMethodService : InputMethodService() {
         connection.beginBatchEdit()
         try {
             if (updated.commit.isNotEmpty()) connection.commitText(updated.commit, 1)
-            if (updated.input.isNotEmpty()) connection.setComposingText(updated.input, 1)
+            if (updated.input.isNotEmpty()) connection.setComposingText(updated.input.replace("'", ""), 1)
             else {
                 if (wasComposing && updated.commit.isEmpty()) connection.setComposingText("", 1)
                 connection.finishComposingText()

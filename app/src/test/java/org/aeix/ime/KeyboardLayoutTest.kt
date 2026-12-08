@@ -35,39 +35,46 @@ class KeyboardLayoutTest {
         assertEquals(a.left, 400f - l.right, .01f)
     }
 
-    @Test fun candidatePageGridFillsKeyboardAreaAndKeepsTargetsDistinct() {
+    @Test fun candidatePageSeparatesPinyinCandidatesAndActionsAcrossOrientations() {
         val candidates = listOf("你好", "你", "拟", "尼", "呢", "泥", "妮", "倪", "腻")
-        for ((width, height, landscape, columns) in listOf(
-            GridCase(360f, 148f, false, 3),
-            GridCase(640f, 98f, true, 5),
-            GridCase(240f, 148f, false, 3),
-            GridCase(480f, 120f, true, 5)
+        val segmentations = listOf(
+            PinyinSegmentation("nihao", listOf("ni", "hao"), true),
+            PinyinSegmentation("nihao", listOf("nihao"), false)
+        )
+        val state = RimeState(true, "", "nihao", "ni hao", 0, false, candidates)
+        for ((width, height, landscape) in listOf(
+            Triple(360f, 148f, false),
+            Triple(640f, 98f, true)
         )) {
-            val cells = KeyboardLayout.candidateCells(width, height, candidates, landscape)
-            assertEquals("Every Rime candidate must be shown: $landscape", candidates.size, cells.size)
-            val rows = (candidates.size + columns - 1) / columns
-            cells.forEachIndexed { index, cell ->
-                assertEquals(index, cell.index)
-                assertEquals(candidates[index], cell.text)
-                assertEquals(width / columns, cell.right - cell.left, .01f)
-                assertEquals(height / rows, cell.bottom - cell.top, .01f)
-                assertTrue(cell.left >= 0 && cell.top >= 0 && cell.right <= width && cell.bottom <= height)
-                val centerX = (cell.left + cell.right) / 2
-                val centerY = (cell.top + cell.bottom) / 2
-                assertEquals(listOf(cell), cells.filter { it.contains(centerX, centerY) })
-                for (other in cells.drop(index + 1)) {
-                    assertFalse("Candidate targets may not overlap", minOf(cell.right, other.right) -
-                        maxOf(cell.left, other.left) > .01f && minOf(cell.bottom, other.bottom) -
-                        maxOf(cell.top, other.top) > .01f)
-                }
+            val page = KeyboardLayout.candidatePage(width, height, state, segmentations, landscape)!!
+            assertEquals(candidates.size, page.candidateCells.size)
+            assertEquals(2, page.segmentationCells.size)
+            assertEquals(CandidatePageAction.values().toSet(), page.actionCells.map { it.action }.toSet())
+            assertTrue(page.actionCells.first { it.action == CandidatePageAction.PREVIOUS }.enabled.not())
+            assertTrue(page.actionCells.first { it.action == CandidatePageAction.NEXT }.enabled)
+
+            val leftWidth = width * if (landscape) .18f else .22f
+            val rightWidth = width * if (landscape) .11f else .14f
+            page.segmentationCells.forEach { cell ->
+                assertTrue(cell.left >= 0f && cell.right <= leftWidth + .01f)
+                assertEquals(listOf(cell), page.segmentationCells.filter {
+                    it.contains((cell.left + cell.right) / 2f, (cell.top + cell.bottom) / 2f)
+                })
+            }
+            page.candidateCells.forEach { cell ->
+                assertTrue(cell.left >= leftWidth - .01f && cell.right <= width - rightWidth + .01f)
+                assertEquals(listOf(cell), page.candidateCells.filter {
+                    it.contains((cell.left + cell.right) / 2f, (cell.top + cell.bottom) / 2f)
+                })
+            }
+            page.actionCells.forEach { cell ->
+                assertTrue(cell.left >= width - rightWidth - .01f && cell.right <= width + .01f)
+                assertEquals(listOf(cell), page.actionCells.filter {
+                    it.contains((cell.left + cell.right) / 2f, (cell.top + cell.bottom) / 2f)
+                })
             }
         }
-        assertTrue(KeyboardLayout.candidateCells(0f, 148f, candidates, false).isEmpty())
-        assertTrue(KeyboardLayout.candidateCells(360f, 0f, candidates, false).isEmpty())
-        assertTrue(KeyboardLayout.candidateCells(360f, 148f, emptyList(), false).isEmpty())
     }
-
-    private data class GridCase(val width: Float, val height: Float, val landscape: Boolean, val columns: Int)
 
     @Test fun bottomRowOuterKeysAlignWithShiftAndDelete() {
         for (width in listOf(320f, 412f, 900f)) {

@@ -10,6 +10,7 @@ internal object NativeRime {
     init { System.loadLibrary("aeix_rime") }
     @JvmStatic external fun open(shared: String, user: String): Long
     @JvmStatic external fun key(session: Long, key: Int): Array<String>
+    @JvmStatic external fun replaceInput(session: Long, input: String): Array<String>
     @JvmStatic external fun select(session: Long, index: Int): Array<String>
     @JvmStatic external fun clear(session: Long): Array<String>
     @JvmStatic external fun finish(session: Long, convert: Boolean): Array<String>
@@ -40,11 +41,15 @@ internal class RimeEngine(context: Context, onReady: (Result<String>) -> Unit) {
     private val app = context.applicationContext
     private val main = Handler(Looper.getMainLooper())
     private var session = 0L // worker only
+    @Volatile private var pinyinSyllables: Set<String> = emptySet()
     @Volatile private var closed = false
 
     init {
         worker.execute {
             val result = runCatching {
+                pinyinSyllables = app.assets.open("pinyin-syllables.txt").bufferedReader().useLines { lines ->
+                    lines.map(String::trim).filter { it.isNotEmpty() }.toSet()
+                }
                 val shared = File(app.filesDir, "rime/shared-v1").apply { mkdirs() }
                 val user = File(app.filesDir, "rime/user").apply { mkdirs() }
                 val marker = File(shared, ".installed")
@@ -64,9 +69,15 @@ internal class RimeEngine(context: Context, onReady: (Result<String>) -> Unit) {
     }
 
     fun key(key: Int, callback: (Result<RimeState>) -> Unit) = submit(callback) { NativeRime.key(session, key) }
+    fun replaceInput(input: String, callback: (Result<RimeState>) -> Unit) =
+        submit(callback) { NativeRime.replaceInput(session, input) }
     fun select(index: Int, callback: (Result<RimeState>) -> Unit) = submit(callback) { NativeRime.select(session, index) }
     fun clear(callback: (Result<RimeState>) -> Unit) = submit(callback) { NativeRime.clear(session) }
     fun finish(convert: Boolean, callback: (Result<RimeState>) -> Unit) = submit(callback) { NativeRime.finish(session, convert) }
+
+    fun pinyinSegmentations(state: RimeState?): List<PinyinSegmentation> = state?.let {
+        PinyinSegmentationChoices.build(it.input, it.preedit, pinyinSyllables)
+    }.orEmpty()
 
     private fun submit(callback: (Result<RimeState>) -> Unit, operation: () -> Array<String>) {
         worker.execute {
