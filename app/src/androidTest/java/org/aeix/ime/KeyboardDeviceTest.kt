@@ -164,6 +164,49 @@ class KeyboardDeviceTest {
         error("Candidate page did not settle; expanded=$expanded")
     }
 
+    /** Trigger the real top-bar control and verify the drawer moves in the requested direction. */
+    private fun tapCandidateDrawer(expanding: Boolean) {
+        val label = if (expanding) "展开候选页" else "收起候选页"
+        var startY = 0f
+        var drawerHeight = 0f
+        instrumentation.runOnMainSync {
+            val area = WindowInspector.getGlobalWindowViews().firstNotNullOfOrNull { root ->
+                findView(root) { it is InputAreaView && it.isShown }
+            } as? InputAreaView ?: error("IME input area is missing")
+            val control = findView(area.headerArea) { it.contentDescription == label && it.isClickable }
+                ?: error("Candidate drawer control $label is missing")
+            assertTrue("Candidate drawer control $label must handle the action", control.performClick())
+            val page = findView(area.keyboardArea) { it is ExpandedCandidateView } as? ExpandedCandidateView
+                ?: error("Expanded candidate page is missing")
+            startY = page.translationY
+            drawerHeight = area.keyboardArea.height.toFloat()
+            assertTrue("Candidate drawer animation must start", area.isCandidatePageAnimating)
+            if (expanding) assertEquals("Expansion starts above the keyboard area", -drawerHeight, startY, 1f)
+            else assertEquals("Collapse starts at its expanded position", 0f, startY, 1f)
+        }
+
+        val deadline = android.os.SystemClock.uptimeMillis() + 1000
+        var movedInDirection = false
+        while (android.os.SystemClock.uptimeMillis() < deadline && !movedInDirection) {
+            instrumentation.runOnMainSync {
+                val area = WindowInspector.getGlobalWindowViews().firstNotNullOfOrNull { root ->
+                    findView(root) { it is InputAreaView && it.isShown }
+                } as? InputAreaView ?: return@runOnMainSync
+                val page = findView(area.keyboardArea) { it is ExpandedCandidateView } as? ExpandedCandidateView
+                    ?: return@runOnMainSync
+                movedInDirection = area.isCandidatePageAnimating && if (expanding) {
+                    page.translationY > startY
+                } else {
+                    page.translationY < startY
+                }
+            }
+            if (!movedInDirection) android.os.SystemClock.sleep(8)
+        }
+        assertTrue(if (expanding) "Candidate drawer must move down into the keyboard area"
+            else "Candidate drawer must move up out of the keyboard area", movedInDirection)
+        awaitCandidatePageSettled(expanding)
+    }
+
     private fun candidateViewport(): CandidateViewport? {
         var result: CandidateViewport? = null
         instrumentation.runOnMainSync {
@@ -235,9 +278,8 @@ class KeyboardDeviceTest {
         assertTrue("Candidates must replace the toolbar", device.wait(Until.gone(By.desc("Aeix toolbar")), 5000))
         assertFloatingPreedit(stable)
         assertTrue("The compact candidates must expose an expand action", device.wait(Until.hasObject(By.desc("展开候选页")), 5000))
-        device.findObject(By.desc("展开候选页")).click()
+        tapCandidateDrawer(expanding = true)
         assertTrue("The expanded candidate page must replace the letter keys", device.wait(Until.hasObject(By.desc("Aeix candidate page")), 5000))
-        awaitCandidatePageSettled(true)
         assertTrue("The compact candidate strip remains available above the expanded list", device.wait(Until.hasObject(By.desc("Aeix candidates")), 5000))
         assertTrue("Expanded candidates must remain individually accessible",
             device.wait(Until.hasObject(By.desc("展开候选 1 你好")), 5000))
@@ -268,9 +310,8 @@ class KeyboardDeviceTest {
         val deletedBounds = awaitPreeditBounds("niha")
         assertTrue("Backspace must shrink the encoding popup", deletedBounds.width() < helloBounds.width())
         assertSameBarBounds(stable, "Candidate-page Backspace")
-        device.findObject(By.desc("收起候选页")).click()
+        tapCandidateDrawer(expanding = false)
         assertTrue("Closing the candidate page must restore the keyboard", device.wait(Until.gone(By.desc("Aeix candidate page")), 5000))
-        awaitCandidatePageSettled(false)
         repeat(3) { tap(.925f, 2) }
         assertEditor(committed + "n")
         val remainingLetter = awaitPreeditBounds("n")
