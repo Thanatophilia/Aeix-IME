@@ -329,15 +329,11 @@ class KeyboardDeviceTest {
         assertTrue("The compact candidate strip remains available above the expanded list", device.wait(Until.hasObject(By.desc("Aeix candidates")), 5000))
         assertTrue("Expanded candidates must remain individually accessible",
             device.wait(Until.hasObject(By.desc("展开候选 1 你好")), 5000))
-        assertTrue("Expanded left rail must show a real Rime syllable choice",
-            device.wait(Until.hasObject(By.desc("选择拼音 ni")), 5000))
+        assertTrue("After choosing ni from the initial, the rail must advance to hao",
+            device.wait(Until.hasObject(By.desc("选择拼音 hao")), 5000))
         assertSameBarBounds(stable, "Expanded candidate page")
         assertFloatingPreedit(stable)
         screenshot(if (landscape) "landscape-candidate-page" else "portrait-candidate-page")
-        device.findObject(By.desc("选择拼音 ni")).click()
-        assertEditor(original + "nihao")
-        assertTrue("Choosing ni must advance the reading rail to hao",
-            device.wait(Until.hasObject(By.desc("选择拼音 hao")), 5000))
         device.findObject(By.desc("选择拼音 hao")).click()
         assertEditor(original + "nihao")
         assertTrue("Choosing a pinyin reading must not commit it", device.wait(Until.hasObject(By.text("你好")), 5000))
