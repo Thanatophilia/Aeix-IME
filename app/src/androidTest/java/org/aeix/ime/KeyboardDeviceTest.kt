@@ -149,6 +149,30 @@ class KeyboardDeviceTest {
         val bounds = enter!!.visibleBounds
         assertTrue("Expanded candidate Enter must receive its tap", device.click(bounds.centerX(), bounds.centerY()))
     }
+    private fun waitForDescriptionPrefix(prefix: String, timeoutMs: Long = 5000): String? {
+        val deadline = android.os.SystemClock.uptimeMillis() + timeoutMs
+        while (android.os.SystemClock.uptimeMillis() < deadline) {
+            val description = runCatching {
+                device.findObject(By.descStartsWith(prefix))?.contentDescription?.toString()
+            }.getOrNull()
+            if (description != null) return description
+            android.os.SystemClock.sleep(50)
+        }
+        return null
+    }
+    private fun clickDescription(description: String) {
+        val deadline = android.os.SystemClock.uptimeMillis() + 5000
+        while (android.os.SystemClock.uptimeMillis() < deadline) {
+            val clicked = runCatching {
+                val item = device.findObject(By.desc(description)) ?: return@runCatching false
+                item.click()
+                true
+            }.getOrDefault(false)
+            if (clicked) return
+            android.os.SystemClock.sleep(50)
+        }
+        error("Accessibility item '$description' did not remain available for a tap")
+    }
     private fun tapCandidatePageAction(description: String) {
         val button = device.wait(Until.findObject(By.desc(description)), 5000)
         assertNotNull("Candidate page action $description must be accessible", button)
@@ -402,13 +426,13 @@ class KeyboardDeviceTest {
         val filter = device.wait(Until.findObject(By.desc("仅显示单字")), 5000)
             ?: error("The left rail must expose single-character mode")
         filter.click()
-        val singleCandidate = device.wait(Until.findObject(By.descStartsWith("展开候选 ")), 5000)
-            ?: error("Single-character filtering must retain selectable candidates")
-        val singleDescription = singleCandidate.contentDescription.toString().removePrefix("展开候选 ")
+        val singleDescription = waitForDescriptionPrefix("展开候选 ")
+            ?.removePrefix("展开候选 ")
+            ?: error("Single-character filtering must retain accessible candidates")
         val singleText = singleDescription.substringAfter(' ')
         assertEquals("Single-character mode must show one Unicode code point", 1,
             singleText.codePointCount(0, singleText.length))
-        singleCandidate.click()
+        clickDescription("展开候选 $singleDescription")
         assertEditor(committed + singleText)
         tap(.925f, 2)
         assertEditor(committed)
