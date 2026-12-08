@@ -45,7 +45,8 @@ add_subdirectory("${AEIX_RIME}" rime)
 # logging disabled, some internal headers do not include rime_api.h first.
 target_compile_definitions(rime-static PRIVATE RIME_DLL=)
 add_library(aeix_rime SHARED rime_jni.cpp pinyin_choices.cpp)
-target_include_directories(aeix_rime PRIVATE "${AEIX_RIME}/src" "${CMAKE_CURRENT_BINARY_DIR}/rime/src")
+target_include_directories(aeix_rime PRIVATE "${AEIX_RIME}/src" "${CMAKE_CURRENT_BINARY_DIR}/rime/src"
+    "${AEIX_VENDOR}/boost_1_88_0")
 target_include_directories(rime-static PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
 target_link_libraries(aeix_rime PRIVATE rime-static log)
 target_link_options(aeix_rime PRIVATE "-Wl,-z,max-page-size=16384")
