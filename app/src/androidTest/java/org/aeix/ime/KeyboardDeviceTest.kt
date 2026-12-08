@@ -169,10 +169,12 @@ class KeyboardDeviceTest {
         val label = if (expanding) "展开候选页" else "收起候选页"
         var startY = 0f
         var drawerHeight = 0f
+        val translations = mutableListOf<Float>()
         instrumentation.runOnMainSync {
             val area = WindowInspector.getGlobalWindowViews().firstNotNullOfOrNull { root ->
                 findView(root) { it is InputAreaView && it.isShown }
             } as? InputAreaView ?: error("IME input area is missing")
+            area.onCandidateDrawerTranslation = { translations.add(it) }
             val control = findView(area.headerArea) { it.contentDescription == label && it.isClickable }
                 ?: error("Candidate drawer control $label is missing")
             assertTrue("Candidate drawer control $label must handle the action", control.performClick())
@@ -184,27 +186,17 @@ class KeyboardDeviceTest {
             if (expanding) assertEquals("Expansion starts above the keyboard area", -drawerHeight, startY, 1f)
             else assertEquals("Collapse starts at its expanded position", 0f, startY, 1f)
         }
-
-        val deadline = android.os.SystemClock.uptimeMillis() + 1000
-        var movedInDirection = false
-        while (android.os.SystemClock.uptimeMillis() < deadline && !movedInDirection) {
-            instrumentation.runOnMainSync {
-                val area = WindowInspector.getGlobalWindowViews().firstNotNullOfOrNull { root ->
-                    findView(root) { it is InputAreaView && it.isShown }
-                } as? InputAreaView ?: return@runOnMainSync
-                val page = findView(area.keyboardArea) { it is ExpandedCandidateView } as? ExpandedCandidateView
-                    ?: return@runOnMainSync
-                movedInDirection = area.isCandidatePageAnimating && if (expanding) {
-                    page.translationY > startY
-                } else {
-                    page.translationY < startY
-                }
-            }
-            if (!movedInDirection) android.os.SystemClock.sleep(8)
-        }
-        assertTrue(if (expanding) "Candidate drawer must move down into the keyboard area"
-            else "Candidate drawer must move up out of the keyboard area", movedInDirection)
         awaitCandidatePageSettled(expanding)
+        instrumentation.runOnMainSync {
+            val area = WindowInspector.getGlobalWindowViews().firstNotNullOfOrNull { root ->
+                findView(root) { it is InputAreaView && it.isShown }
+            } as? InputAreaView ?: error("IME input area is missing after drawer transition")
+            area.onCandidateDrawerTranslation = null
+        }
+        assertTrue("Drawer must emit animated positions", translations.size > 2)
+        assertTrue(if (expanding) "Candidate drawer must move down into the keyboard area"
+            else "Candidate drawer must move up out of the keyboard area",
+            translations.zipWithNext().any { (before, after) -> if (expanding) after > before else after < before })
     }
 
     private fun candidateViewport(): CandidateViewport? {

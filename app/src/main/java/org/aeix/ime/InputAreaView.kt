@@ -17,6 +17,7 @@ internal class InputAreaView(context: Context, private val keyboard: AeixKeyboar
     private var candidateTransitionGeneration = 0
     private var candidatePageExpanded = false
 
+    internal var onCandidateDrawerTranslation: ((Float) -> Unit)? = null
     internal val isCandidatePageExpanded get() = candidatePageExpanded
     internal val isCandidatePageAnimating get() = candidateTransition?.isRunning == true
 
@@ -61,12 +62,15 @@ internal class InputAreaView(context: Context, private val keyboard: AeixKeyboar
         val from = if (wasVisible) previousTranslation else -distance
         val to = if (expanded) 0f else -distance
         candidates.translationY = from
+        onCandidateDrawerTranslation?.invoke(from)
         candidateTransition = ValueAnimator.ofFloat(from, to).apply {
             duration = DRAWER_DURATION_MS
             interpolator = AccelerateDecelerateInterpolator()
             addUpdateListener { animator ->
                 if (generation == candidateTransitionGeneration) {
-                    candidates.translationY = animator.animatedValue as Float
+                    val translation = animator.animatedValue as Float
+                    candidates.translationY = translation
+                    onCandidateDrawerTranslation?.invoke(translation)
                 }
             }
             addListener(object : AnimatorListenerAdapter() {
