@@ -389,7 +389,10 @@ class AeixInputMethodService : InputMethodService() {
                 KeyAction.PERIOD -> literal(if (chineseMode) "。" else ".")
                 KeyAction.DELETE -> {
                     if (chineseMode && state?.input?.isNotEmpty() == true) {
-                        engine!!.key(RimeEngine.BACKSPACE) { accept(it) }
+                        val input = state!!.input
+                        if ('\'' in input) {
+                            engine!!.replaceInput(PinyinSegmentationChoices.removeLastTypedLetter(input)) { accept(it) }
+                        } else engine!!.key(RimeEngine.BACKSPACE) { accept(it) }
                     } else { deleteCommittedText(connection); complete() }
                 }
                 KeyAction.ENTER -> {

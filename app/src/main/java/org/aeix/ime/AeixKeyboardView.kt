@@ -91,6 +91,9 @@ class AeixKeyboardView(context: Context) : View(context) {
                 isSelected = node.selected
                 isVisibleToUser = this@AeixKeyboardView.isShown
                 setBoundsInParent(node.bounds)
+                val location = IntArray(2)
+                this@AeixKeyboardView.getLocationOnScreen(location)
+                setBoundsInScreen(Rect(node.bounds).apply { offset(location[0], location[1]) })
                 addAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_CLICK)
             }
         }

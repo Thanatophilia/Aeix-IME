@@ -29,6 +29,20 @@ class RimeDeviceTest {
             assertTrue("Rime key timed out", done.await(10, TimeUnit.SECONDS))
             return response!!.getOrThrow()
         }
+        fun replaceInput(input: String): RimeState {
+            val done = CountDownLatch(1)
+            var response: Result<RimeState>? = null
+            engine!!.replaceInput(input) { result -> response = result; done.countDown() }
+            assertTrue("Rime replacement timed out", done.await(10, TimeUnit.SECONDS))
+            return response!!.getOrThrow()
+        }
+        fun finish(convert: Boolean): RimeState {
+            val done = CountDownLatch(1)
+            var response: Result<RimeState>? = null
+            engine!!.finish(convert) { result -> response = result; done.countDown() }
+            assertTrue("Rime finish timed out", done.await(10, TimeUnit.SECONDS))
+            return response!!.getOrThrow()
+        }
         try {
             var state: RimeState? = null
             for (letter in "nihao") state = key(letter.code)
@@ -48,6 +62,11 @@ class RimeDeviceTest {
             assertEquals("Candidate page must advance", 1, page.page)
             assertTrue("More ni candidates must exist", page.candidates.isNotEmpty())
             assertEquals(0, key(RimeEngine.PAGE_UP).page)
+            val split = replaceInput("xi'an")
+            assertEquals("xi'an", split.input)
+            assertTrue("Rime must preserve the explicit syllable boundary",
+                engine!!.pinyinSegmentations(split).first().selected)
+            assertEquals("xian", finish(convert = false).commit)
         } finally { engine!!.close() }
     }
 }

@@ -12,6 +12,13 @@ internal data class PinyinSegmentation(
 
 /** Enumerates only complete syllable paths from the same dictionary shipped with librime. */
 internal object PinyinSegmentationChoices {
+    /** Remove one visible pinyin character, consuming a trailing hidden boundary with it. */
+    fun removeLastTypedLetter(rawInput: String): String {
+        val lastLetter = rawInput.indexOfLast { it in 'a'..'z' || it in 'A'..'Z' }
+        if (lastLetter < 0) return ""
+        return rawInput.removeRange(lastLetter, lastLetter + 1).trimEnd('\'')
+    }
+
     fun build(rawInput: String, preedit: String, validSyllables: Set<String>, limit: Int = 4): List<PinyinSegmentation> {
         val input = rawInput.lowercase().filter { it in 'a'..'z' || it == 'v' }
         if (input.isEmpty() || validSyllables.isEmpty() || limit <= 0) return emptyList()

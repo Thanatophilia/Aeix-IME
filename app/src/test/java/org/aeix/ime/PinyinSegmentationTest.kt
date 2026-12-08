@@ -41,4 +41,11 @@ class PinyinSegmentationTest {
         assertTrue(choices.all { it.syllables.joinToString("") == "xian" })
         assertTrue(PinyinSegmentationChoices.build("xian", "", setOf("xi", "n")).isEmpty())
     }
+
+    @Test fun deletingAcrossAHiddenSeparatorRemovesOneVisibleLetterAtATime() {
+        assertEquals("xi'a", PinyinSegmentationChoices.removeLastTypedLetter("xi'an"))
+        assertEquals("xi", PinyinSegmentationChoices.removeLastTypedLetter("xi'a"))
+        assertEquals("x", PinyinSegmentationChoices.removeLastTypedLetter("xi"))
+        assertEquals("", PinyinSegmentationChoices.removeLastTypedLetter("x"))
+    }
 }

@@ -1,5 +1,6 @@
 #include <jni.h>
 #include <rime_api.h>
+#include <algorithm>
 #include <stdexcept>
 #include <string>
 #include <vector>
@@ -144,6 +145,7 @@ Java_org_aeix_ime_NativeRime_finish(JNIEnv* env, jclass, jlong session, jboolean
             api()->commit_composition(session);
         } else {
             if (const char* input = api()->get_input(session)) raw = input;
+            raw.erase(std::remove(raw.begin(), raw.end(), '\''), raw.end());
             api()->clear_composition(session);
         }
         return snapshot(env, session, true, raw);

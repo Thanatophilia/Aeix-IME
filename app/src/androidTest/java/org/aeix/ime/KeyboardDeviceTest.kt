@@ -256,7 +256,10 @@ class KeyboardDeviceTest {
         device.findObject(By.desc("展开候选页")).click()
         assertTrue("Expanded page must start at the first Rime page",
             device.wait(Until.hasObject(By.desc("候选页 第1页")), 5000))
-        device.findObject(By.desc("下一页候选")).click()
+        val expandedNext = device.wait(Until.findObject(By.desc("下一页候选")), 5000)
+        assertNotNull("Expanded page navigation must be accessible", expandedNext)
+        assertTrue("Canvas page controls must expose their on-screen touch bounds", expandedNext!!.visibleBounds.width() > 0)
+        expandedNext.click()
         assertTrue("Expanded page navigation must advance the Rime page",
             device.wait(Until.hasObject(By.desc("候选页 第2页")), 5000))
         device.findObject(By.desc("上一页候选")).click()
