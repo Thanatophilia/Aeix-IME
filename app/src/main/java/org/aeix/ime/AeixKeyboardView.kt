@@ -17,6 +17,7 @@ class AeixKeyboardView(context: Context) : View(context) {
     private var capsLocked = false
     private var symbols = false
     private var chineseMode = false
+    private var inputEnabled = true
     private var shiftTapAt = 0L
     private var enterLabel = "↵"
     private var cells = emptyList<KeyCell>()
@@ -88,6 +89,11 @@ class AeixKeyboardView(context: Context) : View(context) {
         chineseMode = chinese
         invalidate()
     }
+    internal fun setInputEnabled(enabled: Boolean) {
+        if (inputEnabled == enabled) return
+        inputEnabled = enabled
+        if (!enabled) cancelTouches()
+    }
     private fun rebuildCells() {
         cells = KeyboardLayout.cells(width.toFloat(), height.toFloat(), symbols)
     }
@@ -145,6 +151,10 @@ class AeixKeyboardView(context: Context) : View(context) {
         }
     }
     override fun onTouchEvent(event: MotionEvent): Boolean {
+        if (!inputEnabled) {
+            if (event.actionMasked == MotionEvent.ACTION_CANCEL) cancelTouches()
+            return true
+        }
         val index = event.actionIndex
         val id = event.getPointerId(index)
         when (event.actionMasked) {

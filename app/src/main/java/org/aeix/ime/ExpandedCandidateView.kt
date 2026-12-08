@@ -41,6 +41,7 @@ internal class ExpandedCandidateView(context: Context) : LinearLayout(context) {
     private var loading = false
     private var advanceAfterLoad = false
     private var candidateMenu: PopupMenu? = null
+    private var inputEnabled = true
     private val rowHeight = dp(40)
     private val flowLayout = FlexboxLayoutManager(context).apply {
         flexDirection = FlexDirection.ROW
@@ -236,6 +237,15 @@ internal class ExpandedCandidateView(context: Context) : LinearLayout(context) {
         loading = false
         hasMore = false
         updateControls()
+    }
+
+    fun setInputEnabled(enabled: Boolean) {
+        inputEnabled = enabled
+        if (!enabled) cancelPendingInputEvents()
+    }
+
+    override fun dispatchTouchEvent(event: MotionEvent): Boolean {
+        return if (inputEnabled) super.dispatchTouchEvent(event) else true
     }
 
     private fun requestMoreIfNeeded(force: Boolean = false) {

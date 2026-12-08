@@ -1,7 +1,11 @@
 package org.aeix.ime
 
+import android.animation.Animator
+import android.animation.AnimatorListenerAdapter
+import android.animation.ValueAnimator
 import android.content.Context
 import android.view.View
+import android.view.animation.AccelerateDecelerateInterpolator
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import kotlin.math.roundToInt
@@ -9,6 +13,13 @@ import kotlin.math.roundToInt
 /** The top bar and interchangeable key/candidate area share a height budget. Preedit floats outside it. */
 internal class InputAreaView(context: Context, private val keyboard: AeixKeyboardView,
     topBar: KeyboardTopBar, private val candidates: ExpandedCandidateView) : LinearLayout(context) {
+    private var candidateTransition: ValueAnimator? = null
+    private var candidateTransitionGeneration = 0
+    private var candidatePageExpanded = false
+
+    internal val isCandidatePageExpanded get() = candidatePageExpanded
+    internal val isCandidatePageAnimating get() = candidateTransition?.isRunning == true
+
     internal val headerArea = LinearLayout(context).apply {
         orientation = VERTICAL
         addView(topBar, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
@@ -19,12 +30,71 @@ internal class InputAreaView(context: Context, private val keyboard: AeixKeyboar
         candidates.visibility = View.GONE
     }
 
-    fun showCandidates(expanded: Boolean) {
-        if (expanded == (candidates.visibility == View.VISIBLE)) return
+    fun showCandidates(expanded: Boolean, animate: Boolean = true, onCollapsed: () -> Unit = {}) {
+        if (expanded == candidatePageExpanded && candidateTransition?.isRunning == true && animate) return
+        if (expanded == candidatePageExpanded && candidateTransition?.isRunning != true) {
+            if (!expanded) onCollapsed()
+            return
+        }
+
+        val wasVisible = candidates.visibility == View.VISIBLE
+        val previousTranslation = candidates.translationY
+        val generation = ++candidateTransitionGeneration
+        candidateTransition?.cancel()
+        candidateTransition = null
         keyboard.cancelPendingInputEvents()
         candidates.cancelPendingInputEvents()
-        keyboard.visibility = if (expanded) View.GONE else View.VISIBLE
+        candidatePageExpanded = expanded
+
+        keyboard.visibility = View.VISIBLE
+        candidates.visibility = if (expanded || wasVisible) View.VISIBLE else View.GONE
+        keyboard.setInputEnabled(false)
+        candidates.setInputEnabled(false)
+        if (expanded) candidates.bringToFront()
+
+        val distance = keyboardArea.height.toFloat()
+        if (!animate || distance <= 0f || !keyboardArea.isLaidOut || candidates.visibility != View.VISIBLE) {
+            finishCandidateTransition(generation, expanded, onCollapsed)
+            return
+        }
+
+        val from = if (wasVisible) previousTranslation else -distance
+        val to = if (expanded) 0f else -distance
+        candidates.translationY = from
+        candidateTransition = ValueAnimator.ofFloat(from, to).apply {
+            duration = DRAWER_DURATION_MS
+            interpolator = AccelerateDecelerateInterpolator()
+            addUpdateListener { animator ->
+                if (generation == candidateTransitionGeneration) {
+                    candidates.translationY = animator.animatedValue as Float
+                }
+            }
+            addListener(object : AnimatorListenerAdapter() {
+                private var cancelled = false
+
+                override fun onAnimationCancel(animation: Animator) {
+                    cancelled = true
+                }
+
+                override fun onAnimationEnd(animation: Animator) {
+                    if (cancelled || generation != candidateTransitionGeneration) return
+                    candidateTransition = null
+                    finishCandidateTransition(generation, expanded, onCollapsed)
+                }
+            })
+            start()
+        }
+    }
+
+    private fun finishCandidateTransition(generation: Int, expanded: Boolean, onCollapsed: () -> Unit) {
+        if (generation != candidateTransitionGeneration) return
+        candidateTransition = null
+        candidates.translationY = 0f
         candidates.visibility = if (expanded) View.VISIBLE else View.GONE
+        keyboard.visibility = if (expanded) View.GONE else View.VISIBLE
+        keyboard.setInputEnabled(true)
+        candidates.setInputEnabled(true)
+        if (!expanded) onCollapsed()
     }
 
     init {
@@ -41,5 +111,22 @@ internal class InputAreaView(context: Context, private val keyboard: AeixKeyboar
         val height = resolveSize(requestedHeight, heightMeasureSpec)
         headerArea.layoutParams.height = minOf((40 * resources.displayMetrics.density).roundToInt(), (height * .20f).roundToInt())
         super.onMeasure(widthMeasureSpec, MeasureSpec.makeMeasureSpec(height, MeasureSpec.EXACTLY))
+    }
+
+    override fun onDetachedFromWindow() {
+        candidateTransitionGeneration++
+        candidateTransition?.cancel()
+        candidateTransition = null
+        candidatePageExpanded = false
+        candidates.translationY = 0f
+        candidates.visibility = View.GONE
+        keyboard.visibility = View.VISIBLE
+        keyboard.setInputEnabled(true)
+        candidates.setInputEnabled(true)
+        super.onDetachedFromWindow()
+    }
+
+    private companion object {
+        const val DRAWER_DURATION_MS = 240L
     }
 }

@@ -126,6 +126,7 @@ class KeyboardDeviceTest {
         assertTrue(device.click((rect.left + rect.width() * x).toInt(), (rect.top + rect.height() * (row + .5f) / 4).toInt()))
     }
     private fun tapCandidate(index: Int) {
+        awaitCandidatePageSettled(true)
         val candidate = device.wait(Until.findObject(By.descStartsWith("展开候选 ${index + 1} ")), 5000)
         assertNotNull("Expanded candidate $index must be accessible", candidate)
         val bounds = candidate!!.visibleBounds
@@ -133,6 +134,7 @@ class KeyboardDeviceTest {
         assertTrue("Expanded candidate $index must receive its tap", device.click(bounds.centerX(), bounds.centerY()))
     }
     private fun tapExpandedEnter() {
+        awaitCandidatePageSettled(true)
         val enter = device.wait(Until.findObject(By.desc("候选页回车")), 5000)
         assertNotNull("Expanded candidate Enter must be accessible", enter)
         val bounds = enter!!.visibleBounds
@@ -145,6 +147,22 @@ class KeyboardDeviceTest {
         assertTrue("Candidate page action $description must receive its tap", device.click(bounds.centerX(), bounds.centerY()))
     }
     private data class CandidateViewport(val first: Int, val last: Int, val count: Int, val bounds: Rect)
+
+    private fun awaitCandidatePageSettled(expanded: Boolean) {
+        val deadline = android.os.SystemClock.uptimeMillis() + 5000
+        var settled = false
+        while (android.os.SystemClock.uptimeMillis() < deadline) {
+            instrumentation.runOnMainSync {
+                val area = WindowInspector.getGlobalWindowViews().firstNotNullOfOrNull { root ->
+                    findView(root) { it is InputAreaView && it.isShown }
+                } as? InputAreaView ?: return@runOnMainSync
+                settled = area.isCandidatePageExpanded == expanded && !area.isCandidatePageAnimating
+            }
+            if (settled) return
+            android.os.SystemClock.sleep(25)
+        }
+        error("Candidate page did not settle; expanded=$expanded")
+    }
 
     private fun candidateViewport(): CandidateViewport? {
         var result: CandidateViewport? = null
@@ -219,6 +237,7 @@ class KeyboardDeviceTest {
         assertTrue("The compact candidates must expose an expand action", device.wait(Until.hasObject(By.desc("展开候选页")), 5000))
         device.findObject(By.desc("展开候选页")).click()
         assertTrue("The expanded candidate page must replace the letter keys", device.wait(Until.hasObject(By.desc("Aeix candidate page")), 5000))
+        awaitCandidatePageSettled(true)
         assertTrue("The compact candidate strip remains available above the expanded list", device.wait(Until.hasObject(By.desc("Aeix candidates")), 5000))
         assertTrue("Expanded candidates must remain individually accessible",
             device.wait(Until.hasObject(By.desc("展开候选 1 你好")), 5000))
@@ -243,6 +262,7 @@ class KeyboardDeviceTest {
         assertEquals(helloBounds, awaitPreeditBounds("nihao"))
         device.findObject(By.desc("展开候选页")).click()
         assertTrue("Candidate page must open before editing", device.wait(Until.hasObject(By.desc("Aeix candidate page")), 5000))
+        awaitCandidatePageSettled(true)
         tapCandidatePageAction("候选页退格")
         assertEditor(committed + "niha")
         val deletedBounds = awaitPreeditBounds("niha")
@@ -250,6 +270,7 @@ class KeyboardDeviceTest {
         assertSameBarBounds(stable, "Candidate-page Backspace")
         device.findObject(By.desc("收起候选页")).click()
         assertTrue("Closing the candidate page must restore the keyboard", device.wait(Until.gone(By.desc("Aeix candidate page")), 5000))
+        awaitCandidatePageSettled(false)
         repeat(3) { tap(.925f, 2) }
         assertEditor(committed + "n")
         val remainingLetter = awaitPreeditBounds("n")
@@ -276,6 +297,7 @@ class KeyboardDeviceTest {
         device.findObject(By.desc("展开候选页")).click()
         val expandedList = device.wait(Until.findObject(By.desc("Aeix expanded candidates")), 5000)
         assertNotNull("Expanded candidates must use an accessible scrolling list", expandedList)
+        awaitCandidatePageSettled(true)
         val initialViewport = awaitCandidateViewport("A full batch should load") { it.count >= 48 && it.first == 0 }
         assertNotNull("Expanded list must preserve the first candidate", device.findObject(By.desc("展开候选 1 $originalCandidate")))
         assertTrue("The synthetic pinyin rail must be absent",
@@ -305,6 +327,7 @@ class KeyboardDeviceTest {
 
         typePinyin("nihao")
         device.findObject(By.desc("展开候选页")).click()
+        awaitCandidatePageSettled(true)
         tapExpandedEnter() // Expanded-page Enter commits raw pinyin.
         assertEditor(committed + "nihao")
         assertTrue("Expanded-page Enter must restore the keyboard", device.wait(Until.gone(By.desc("Aeix candidate page")), 5000))

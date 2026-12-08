@@ -210,7 +210,7 @@ class AeixInputMethodService : InputMethodService() {
 
     override fun onWindowHidden() {
         candidatePageExpanded = false
-        renderComposition()
+        renderComposition(animateCandidatePage = false)
         preeditPopup?.setActive(false)
         super.onWindowHidden()
     }
@@ -248,10 +248,11 @@ class AeixInputMethodService : InputMethodService() {
         state = null
         currentInputConnection?.finishComposingText()
         engine?.clear { }
-        renderComposition()
+        renderComposition(animateCandidatePage = false)
     }
 
     override fun onDestroy() {
+        inputArea?.showCandidates(false, animate = false) { expandedCandidates?.render(null) }
         spacingPreferences?.let { prefs -> spacingListener?.let(prefs::unregisterOnSharedPreferenceChangeListener) }
         spacingPreferences = null
         spacingListener = null
@@ -299,7 +300,7 @@ class AeixInputMethodService : InputMethodService() {
         drain()
     }
 
-    private fun renderComposition() {
+    private fun renderComposition(animateCandidatePage: Boolean = true) {
         keyboard?.setChineseMode(chineseMode)
         val status = when {
             !chineseMode -> ""
@@ -314,8 +315,10 @@ class AeixInputMethodService : InputMethodService() {
             status,
             engineError
         )
-        inputArea?.showCandidates(candidatePageExpanded)
-        expandedCandidates?.render(displayedState.takeIf { candidatePageExpanded })
+        if (candidatePageExpanded) expandedCandidates?.render(displayedState)
+        inputArea?.showCandidates(candidatePageExpanded, animateCandidatePage) {
+            expandedCandidates?.render(null)
+        }
         topBar?.render(displayedState, candidatePageExpanded)
     }
 
