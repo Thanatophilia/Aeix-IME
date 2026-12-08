@@ -152,7 +152,8 @@ std::vector<PinyinChoice> OptionsAt(rime::Context* context, rime::Schema* schema
         if (!choice.abbreviated) fully_spelled.emplace(choice.start, choice.syllable);
     }
     result.erase(std::remove_if(result.begin(), result.end(), [&](const auto& choice) {
-        return choice.abbreviated && fully_spelled.contains({choice.start, choice.syllable});
+        return choice.abbreviated &&
+            fully_spelled.find({choice.start, choice.syllable}) != fully_spelled.end();
     }), result.end());
     std::stable_sort(result.begin(), result.end(), [](const auto& a, const auto& b) {
         return a.end != b.end ? a.end > b.end : a.label < b.label;
