@@ -14,7 +14,7 @@ Build an Android input method with an independent, customizable keyboard fronten
 - Keep the idle toolbar and active candidate row in the same permanent top-bar slot. The preedit remains a separate floating popup above that area.
 - Validate behavior on real Android IME windows, in portrait and landscape, with gesture and three-button navigation.
 
-## Current baseline: v0.3.4
+## Current baseline: v0.3.5
 
 The previous tagged release is v0.2.3. The current implementation redesigns the expanded candidate page as a scrollable browser over Rime's full candidate sequence.
 
@@ -23,7 +23,7 @@ The previous tagged release is v0.2.3. The current implementation redesigns the 
 - Tap the language key to switch English/Chinese; long-press it to open Android's input-method picker.
 - Offline full pinyin through bundled librime and a simplified-Chinese dictionary, with a shared candidate/toolbar slot, candidate paging, and a floating pinyin preedit.
 - The preedit popup grows with typed letters, shrinks when deleted, and is capped at the available keyboard width. It does not contribute to keyboard height or resize the app.
-- Keyboard height defaults to 34% and is adjustable from 20% to 50%. Portrait and landscape heights are stored separately. System navigation insets and adjustable bottom spacing are handled outside the keyboard-height budget.
+- Keyboard height defaults to 34% in portrait and 49% in landscape and is adjustable from 20% to 50%. Portrait and landscape heights are stored separately. System navigation insets and adjustable bottom spacing are handled outside the keyboard-height budget.
 - Android 35 emulator checks cover offline operation, portrait/landscape, gesture/three-button navigation, keyboard geometry, and preedit resizing.
 
 ## Completed in v0.3.2: candidate browser redesign
@@ -39,6 +39,10 @@ The expanded candidate page slides down into the key area and slides upward when
 ## Completed in v0.3.4: pinyin rail and single-character filter
 
 The expanded page's left rail reads real syllable choices from the bundled Rime pinyin prism. Selecting one constrains librime's syllable graph and refreshes candidates without committing input; subsequent choices advance to the next syllable. The pinned “单字” control filters the full candidate browser to single-code-point entries and continues batch loading while preserving global Rime indices. The native bridge validates choices against the current input and schema, and discards stale choices as the composition changes.
+
+## Completed in v0.3.5: initial pinyin choices and touch targets
+
+The left rail includes Rime abbreviation spellings, so initial-only input can offer full syllable choices when the bundled prism provides them. Selecting an initial choice and then typing the remaining letters extends that same reading. Each pinyin row fills the rail and has a 48 dp touch target. Keyboard height defaults to 34% in portrait and 49% in landscape; existing 34% landscape defaults migrate once to 49% while other saved values remain intact.
 
 ## Next: offline double pinyin
 

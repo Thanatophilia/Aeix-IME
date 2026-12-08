@@ -25,6 +25,8 @@ struct ReadingLock {
     std::vector<PinyinChoice> chosen;
 };
 
+std::string Delimiters(rime::Schema* schema);
+
 // All accesses run on Aeix-Rime's single worker, including translator hooks.
 std::map<rime::Context*, ReadingLock> locks;
 
@@ -52,7 +54,39 @@ ReadingLock* CurrentLock(rime::Context* context, rime::Schema* schema) {
     }
     size_t shared = 0;
     while (shared < input.size() && shared < lock.input.size() && input[shared] == lock.input[shared]) ++shared;
-    while (!lock.chosen.empty() && lock.chosen.back().end > shared) lock.chosen.pop_back();
+    std::vector<bool> extended(lock.chosen.size(), false);
+    const auto delimiters = Delimiters(schema);
+    for (size_t index = 0; index < lock.chosen.size(); ++index) {
+        auto& choice = lock.chosen[index];
+        if (!choice.abbreviated || choice.start >= context->caret_pos()) continue;
+        size_t token_end = choice.start;
+        while (token_end < context->caret_pos() &&
+               delimiters.find(input[token_end]) == std::string::npos) ++token_end;
+        const auto typed = input.substr(choice.start, token_end - choice.start);
+        if (typed.empty()) continue;
+        if (typed.size() >= choice.label.size() &&
+            typed.compare(0, choice.label.size(), choice.label) == 0) {
+            choice.end = choice.start + choice.label.size();
+            choice.abbreviated = false;
+            while (choice.end < context->caret_pos() &&
+                   delimiters.find(input[choice.end]) != std::string::npos) ++choice.end;
+            extended[index] = true;
+        } else if (typed.size() < choice.label.size() &&
+                   choice.label.compare(0, typed.size(), typed) == 0) {
+            choice.end = token_end;
+            while (choice.end < context->caret_pos() &&
+                   delimiters.find(input[choice.end]) != std::string::npos) ++choice.end;
+            extended[index] = true;
+        }
+    }
+    size_t invalid = lock.chosen.size();
+    for (size_t index = 0; index < lock.chosen.size(); ++index) {
+        if (lock.chosen[index].end > shared && !extended[index]) {
+            invalid = index;
+            break;
+        }
+    }
+    if (invalid < lock.chosen.size()) lock.chosen.resize(invalid);
     if (lock.chosen.empty()) {
         locks.erase(found);
         return nullptr;
@@ -103,15 +137,23 @@ std::vector<PinyinChoice> OptionsAt(rime::Context* context, rime::Schema* schema
              !spelling.exhausted(); spelling.Next()) {
             const auto properties = spelling.properties();
             const auto id = spelling.syllable_id();
-            if (properties.type > rime::kFuzzySpelling || properties.is_correction ||
+            if (properties.type > rime::kAbbreviation || properties.is_correction ||
                 !seen.emplace(end, id).second) continue;
             auto label = dictionary->primary_table()->GetSyllableById(id);
             if (label.empty()) continue;
             const bool selected = lock && std::any_of(lock->chosen.begin(), lock->chosen.end(),
                 [&](const auto& choice) { return choice.start == start && choice.end == end && choice.syllable == id; });
-            result.push_back({id, std::move(label), start, end, selected});
+            result.push_back({id, std::move(label), start, end, selected,
+                              properties.type == rime::kAbbreviation});
         }
     }
+    std::set<std::pair<size_t, int>> fully_spelled;
+    for (const auto& choice : result) {
+        if (!choice.abbreviated) fully_spelled.emplace(choice.start, choice.syllable);
+    }
+    result.erase(std::remove_if(result.begin(), result.end(), [&](const auto& choice) {
+        return choice.abbreviated && fully_spelled.contains({choice.start, choice.syllable});
+    }), result.end());
     std::stable_sort(result.begin(), result.end(), [](const auto& a, const auto& b) {
         return a.end != b.end ? a.end > b.end : a.label < b.label;
     });

@@ -88,6 +88,21 @@ class RimeDeviceTest {
                 first.candidates[10].text, offPageCandidate.commit)
             assertEquals("", offPageCandidate.input)
 
+            key('n'.code)
+            val initialChoices = pinyinChoices()
+            val ni = initialChoices.firstOrNull { it.text == "ni" }
+            assertNotNull("An initial consonant must offer the Rime syllables that extend it", ni)
+            val selectedInitial = selectPinyin("n", ni!!)
+            assertEquals("Selecting a syllable from an initial keeps the raw code", "n", selectedInitial.input)
+            assertTrue("The selected initial reading must leave candidates available", selectedInitial.candidates.isNotEmpty())
+            val completedInitial = key('i'.code)
+            assertEquals("Typing the rest of the chosen syllable must complete its locked span", "ni", completedInitial.input)
+            assertTrue("The continued ni reading must remain decodable", completedInitial.candidates.contains("你"))
+            assertEquals("Backspace must return to the initial without a stale reading lock", "n",
+                key(RimeEngine.BACKSPACE).input)
+            assertEquals("Deleting the initial must clear the reading", "",
+                key(RimeEngine.BACKSPACE).input)
+
             for (letter in "xian") state = key(letter.code)
             val ambiguous = pinyinChoices()
             val xi = ambiguous.firstOrNull { it.text == "xi" }

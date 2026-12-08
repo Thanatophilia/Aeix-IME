@@ -102,8 +102,9 @@ internal class ExpandedCandidateView(context: Context) : LinearLayout(context) {
                 includeFontPadding = false
                 isSingleLine = true
                 ellipsize = TextUtils.TruncateAt.END
-                minHeight = dp(36)
-                setPadding(dp(2), dp(3), dp(2), dp(3))
+                layoutParams = RecyclerView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(48))
+                minHeight = dp(48)
+                setPadding(dp(2), dp(4), dp(2), dp(4))
                 background = ripple()
             }
             return PinyinHolder(label)

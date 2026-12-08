@@ -21,6 +21,7 @@ struct PinyinChoice {
     size_t start;
     size_t end;
     bool selected = false;
+    bool abbreviated = false;
 };
 
 std::vector<PinyinChoice> ReadPinyinChoices(uintptr_t session);

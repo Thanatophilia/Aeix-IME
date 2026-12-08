@@ -291,6 +291,23 @@ class KeyboardDeviceTest {
         assertEditor(original + "n", timeout = 90000)
         val oneLetter = awaitPreeditBounds("n")
         screenshot(if (landscape) "landscape-preedit-one-letter" else "portrait-preedit-one-letter")
+        tapCandidateDrawer(expanding = true)
+        assertTrue("An initial consonant with Rime candidates must open its candidate page",
+            device.wait(Until.hasObject(By.desc("Aeix candidate page")), 5000))
+        val initialChoice = device.wait(Until.findObject(By.desc("选择拼音 ni")), 5000)
+        assertNotNull("The candidate rail must offer ni while only n is typed", initialChoice)
+        val rail = device.wait(Until.findObject(By.desc("候选拼音选项")), 5000)
+        assertNotNull("The pinyin rail must remain accessible", rail)
+        val choiceBounds = initialChoice!!.visibleBounds
+        val railBounds = rail!!.visibleBounds
+        val density = instrumentation.targetContext.resources.displayMetrics.density
+        assertTrue("A pinyin choice must fill the rail width", choiceBounds.width() >= railBounds.width() - 2)
+        assertTrue("A pinyin choice must provide a comfortable touch height", choiceBounds.height() >= (48 * density).toInt())
+        screenshot(if (landscape) "landscape-candidate-page-initial" else "portrait-candidate-page-initial")
+        assertTrue("The initial pinyin choice must receive a tap", device.click(choiceBounds.centerX(), choiceBounds.centerY()))
+        assertEditor(original + "n")
+        tapCandidateDrawer(expanding = false)
+        keyboard()
         typePinyin("i")
         assertEditor(original + "ni")
         val twoLetters = awaitPreeditBounds("ni")
@@ -762,7 +779,8 @@ class KeyboardDeviceTest {
         dir.mkdirs()
         assertTrue(device.takeScreenshot(File(dir, "$name.png")))
     }
-    private fun assertHeight(landscape: Boolean, percent: Int = 34): Geometry {
+    private fun assertHeight(landscape: Boolean, percent: Int = if (landscape)
+        KeyboardHeightPrefs.DEFAULT_LANDSCAPE_PERCENT else KeyboardHeightPrefs.DEFAULT_PORTRAIT_PERCENT): Geometry {
         val deadline = android.os.SystemClock.uptimeMillis() + 8000
         var last: Geometry? = null
         var matching = 0
@@ -797,6 +815,14 @@ class KeyboardDeviceTest {
                 Bundle().apply { putFloat(AccessibilityNodeInfo.ACTION_ARGUMENT_PROGRESS_VALUE, (percent - 20).toFloat()) }))
             assertEquals("Slider must save the new percentage", percent, KeyboardHeightPrefs.get(instrumentation.targetContext))
         }
+    }
+
+    private fun setLegacyLandscapeHeightPreference() {
+        instrumentation.targetContext.getSharedPreferences("keyboard-layout", android.content.Context.MODE_PRIVATE)
+            .edit()
+            .putInt("height_percent_landscape", 34)
+            .remove("landscape_default_49_migrated")
+            .commit()
     }
 
     @Test fun realImePortraitAndLandscape() {
@@ -890,10 +916,13 @@ class KeyboardDeviceTest {
             device.pressBack()
             val returnEditor = device.wait(Until.findObject(By.desc("Aeix test editor")), 5000)
             assertNotNull("Editor disappeared after input method picker", returnEditor)
+            setLegacyLandscapeHeightPreference()
             device.setOrientationLeft()
             device.waitForIdle()
             focusEditor()
             keyboard()
+            assertEquals("A legacy landscape default must migrate to 49%", 49,
+                KeyboardHeightPrefs.get(instrumentation.targetContext))
             assertBottomSpacing(0, landscape = true)
             device.waitForIdle()
             assertHeight(true)
