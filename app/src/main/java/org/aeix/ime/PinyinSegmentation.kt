@@ -7,7 +7,9 @@ internal data class PinyinSegmentation(
     val selected: Boolean
 ) {
     val label: String get() = syllables.joinToString(" · ")
-    val rimeInput: String get() = syllables.joinToString("'")
+    // A trailing delimiter forces Rime to keep the final syllable as chosen,
+    // even when its automatic syllabifier would split an ambiguous prefix.
+    val rimeInput: String get() = syllables.joinToString("'") + "'"
 }
 
 /** Enumerates only complete syllable paths from the same dictionary shipped with librime. */

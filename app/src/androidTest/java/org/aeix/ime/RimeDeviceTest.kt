@@ -62,10 +62,15 @@ class RimeDeviceTest {
             assertEquals("Candidate page must advance", 1, page.page)
             assertTrue("More ni candidates must exist", page.candidates.isNotEmpty())
             assertEquals(0, key(RimeEngine.PAGE_UP).page)
-            val split = replaceInput("xi'an")
-            assertEquals("xi'an", split.input)
+            val fullSyllable = replaceInput("xian'")
+            assertTrue("The full xian choice must be selected explicitly",
+                engine!!.pinyinSegmentations(fullSyllable).first().selected)
+            val split = replaceInput("xi'an'")
+            assertEquals("xi'an'", split.input)
+            assertTrue("Rime must distinguish xian from xi/an", split.preedit != fullSyllable.preedit)
             assertTrue("Rime must preserve the explicit syllable boundary",
                 engine!!.pinyinSegmentations(split).first().selected)
+            assertTrue("The xi/an reading must offer 西安", split.candidates.contains("西安"))
             assertEquals("xian", finish(convert = false).commit)
         } finally { engine!!.close() }
     }

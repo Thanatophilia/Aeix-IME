@@ -16,7 +16,7 @@ class PinyinSegmentationTest {
         val alternate = choices.first { it.syllables == listOf("xi", "an") }
         assertFalse(alternate.selected)
         assertEquals("xi · an", alternate.label)
-        assertEquals("xi'an", alternate.rimeInput)
+        assertEquals("xi'an'", alternate.rimeInput)
     }
 
     @Test fun recognizesTheSegmentationAlreadyPresentInRimePreedit() {

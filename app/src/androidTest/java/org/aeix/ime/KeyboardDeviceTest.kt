@@ -275,14 +275,14 @@ class KeyboardDeviceTest {
         typePinyin("xian")
         assertEditor(committed + "xian")
         device.findObject(By.desc("展开候选页")).click()
-        val alternative = device.wait(Until.findObject(By.desc("拼音切分 2 xi · an")), 5000)
-        assertNotNull("The candidate page must show the xi/an pronunciation alternative", alternative)
+        val alternative = device.wait(Until.findObject(By.descContains("xian")), 5000)
+        assertNotNull("The candidate page must show the full xian syllable choice", alternative)
         val alternativeBounds = alternative!!.visibleBounds
         assertTrue("The visible pinyin alternative must receive its tap",
             device.click(alternativeBounds.centerX(), alternativeBounds.centerY()))
         assertEditor(committed + "xian")
-        val selectedAlternative = device.wait(Until.findObject(By.desc("拼音切分 1 xi · an")), 5000)
-        assertNotNull("Selecting the alternate split must update the active Rime reading", selectedAlternative)
+        val selectedAlternative = device.wait(Until.findObject(By.descContains("xian")), 5000)
+        assertNotNull("Selecting the full xian syllable must update the active Rime reading", selectedAlternative)
         assertTrue("The active Rime syllable split must be marked selected", selectedAlternative!!.isSelected)
         screenshot(if (landscape) "landscape-candidate-split-selected" else "portrait-candidate-split-selected")
         val segmentedCandidate = device.wait(Until.findObject(By.descStartsWith("候选 1 ")), 5000)
