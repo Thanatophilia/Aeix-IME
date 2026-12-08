@@ -197,6 +197,10 @@ class KeyboardDeviceTest {
         assertTrue(if (expanding) "Candidate drawer must move down into the keyboard area"
             else "Candidate drawer must move up out of the keyboard area",
             translations.zipWithNext().any { (before, after) -> if (expanding) after > before else after < before })
+        val expectedEnd = if (expanding) 0f else -drawerHeight
+        assertEquals("Drawer must reach its requested edge", expectedEnd, translations.last(), 1f)
+        val dir = File(instrumentation.targetContext.getExternalFilesDir(null), "aeix-tests").apply { mkdirs() }
+        File(dir, "candidate-drawer-animation.txt").appendText("expanding=$expanding height=$drawerHeight positions=$translations\n")
     }
 
     private fun candidateViewport(): CandidateViewport? {

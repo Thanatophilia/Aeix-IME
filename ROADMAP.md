@@ -14,7 +14,7 @@ Build an Android input method with an independent, customizable keyboard fronten
 - Keep the idle toolbar and active candidate row in the same permanent top-bar slot. The preedit remains a separate floating popup above that area.
 - Validate behavior on real Android IME windows, in portrait and landscape, with gesture and three-button navigation.
 
-## Current baseline: v0.3.2
+## Current baseline: v0.3.3
 
 The previous tagged release is v0.2.3. The current implementation redesigns the expanded candidate page as a scrollable browser over Rime's full candidate sequence.
 
@@ -31,6 +31,10 @@ The previous tagged release is v0.2.3. The current implementation redesigns the 
 The compact top-bar candidate row keeps its horizontal scroll and previous/next controls. The expanded page replaces the letter keys with a flexbox candidate list and a right-side embedded action rail: up/down scroll by one screen, Backspace edits the composition, and Enter commits raw pinyin. Candidate batches load from librime's full candidate-list iterator in groups of 48, and selecting an item uses its absolute engine index. Long-press opens a copy action. The top-bar candidate row remains above the expanded list and changes its expand affordance to collapse. The input height and floating preedit remain independent. Rime does not expose candidate-list action tabs, so the empty left tab column used by Fcitx5 is omitted and the candidate list uses the remaining width.
 
 Fcitx5 populates its left tab column from candidate actions supplied by the active input engine. The current Aeix Rime bridge has no equivalent tab-action data, so this version does not invent static tabs. Engine-provided candidate actions can be added if Aeix later exposes them.
+
+## Completed in v0.3.3: candidate drawer animation
+
+The expanded candidate page slides down into the key area and slides upward when closed. The permanent top bar, keyboard-height budget, floating pinyin popup, and editor layout stay fixed during the transition. Device checks verify the direction and end position of both movements with Android animations enabled.
 
 ## Next: offline double pinyin
 

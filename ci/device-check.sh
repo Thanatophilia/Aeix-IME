@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 set -u
 mkdir -p screenshots
+adb shell settings put global animator_duration_scale 1 || exit 1
+adb shell settings get global animator_duration_scale > screenshots/animation-scale.txt
 adb shell settings put secure show_ime_with_hard_keyboard 1
 adb install -r app/build/outputs/apk/debug/app-debug.apk || exit 1
 adb install -r app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk || exit 1
