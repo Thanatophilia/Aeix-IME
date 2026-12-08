@@ -12,8 +12,9 @@ if [ ! -d "$vendor/librime/.git" ]; then
     git -C "$vendor/librime" remote add origin https://github.com/rime/librime.git
 fi
 git -C "$vendor/librime" fetch --depth 1 origin "$rime_revision"
-git -C "$vendor/librime" checkout --detach "$rime_revision"
+git -C "$vendor/librime" checkout --force --detach "$rime_revision"
 git -C "$vendor/librime" submodule update --init --depth 1 deps/leveldb deps/yaml-cpp deps/marisa-trie deps/opencc
+git -C "$vendor/librime" apply --unidiff-zero "$PWD/native/patches/librime-pinyin-choice-hook.patch"
 
 boost_sha=46d9d2c06637b219270877c9e16155cbd015b6dc84349af064c088e9b5b12f7b
 if [ ! -f "$vendor/boost_1_88_0/boost/version.hpp" ]; then

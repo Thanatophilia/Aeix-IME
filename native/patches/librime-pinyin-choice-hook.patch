@@ -1,0 +1,28 @@
+diff --git a/src/rime/gear/script_translator.cc b/src/rime/gear/script_translator.cc
+index b85d1d6..d344cb1 100644
+--- a/src/rime/gear/script_translator.cc
++++ b/src/rime/gear/script_translator.cc
+@@ -28,0 +29 @@
++#include "pinyin_choices.h"
+@@ -375,2 +376,11 @@ size_t ScriptSyllabifier::BuildSyllableGraph(Prism& prism) {
+-  return (size_t)syllabifier_.BuildSyllableGraph(input_, prism,
+-                                                 &syllable_graph_);
++  return aeix::BuildSyllableGraph(translator_->context(), translator_->schema(),
++                                  syllabifier_, input_, start_, prism,
++                                  &syllable_graph_);
++}
++
++Context* ScriptTranslator::context() const {
++  return engine_ ? engine_->context() : nullptr;
++}
++
++Schema* ScriptTranslator::schema() const {
++  return engine_ ? engine_->schema() : nullptr;
+diff --git a/src/rime/gear/script_translator.h b/src/rime/gear/script_translator.h
+index 64211df..4f231c2 100644
+--- a/src/rime/gear/script_translator.h
++++ b/src/rime/gear/script_translator.h
+@@ -32,0 +33,3 @@ class ScriptTranslator : public Translator,
++  Context* context() const;
++  Schema* schema() const;
++

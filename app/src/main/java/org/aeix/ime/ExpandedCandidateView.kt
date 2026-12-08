@@ -22,6 +22,7 @@ import android.widget.ImageButton
 import android.widget.LinearLayout
 import android.widget.PopupMenu
 import android.widget.TextView
+import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.google.android.flexbox.FlexDirection
 import com.google.android.flexbox.FlexWrap
@@ -32,11 +33,17 @@ import kotlin.math.roundToInt
 /** A scrolling candidate list shares the key area's height and uses native accessible items. */
 internal class ExpandedCandidateView(context: Context) : LinearLayout(context) {
     var onSelect: (RimeState, Int) -> Unit = { _, _ -> }
+    var onSelectPinyin: (RimeState, RimePinyinChoice) -> Unit = { _, _ -> }
+    var onToggleSingleCharacter: (Boolean) -> Unit = {}
     var onLoadMore: (RimeState, Int, Int) -> Unit = { _, _, _ -> }
     var onKey: (KeyAction, String) -> Unit = { _, _ -> }
     var onDeleteRepeatingStopped: () -> Unit = {}
     private var displayedState: RimeState? = null
-    private val candidates = mutableListOf<RimeCandidate>()
+    private data class IndexedCandidate(val globalIndex: Int, val candidate: RimeCandidate)
+    private val candidates = mutableListOf<IndexedCandidate>()
+    private var visibleCandidates = emptyList<IndexedCandidate>()
+    private var pinyinChoices = emptyList<RimePinyinChoice>()
+    private var singleCharacterOnly = false
     private var hasMore = true
     private var loading = false
     private var advanceAfterLoad = false
@@ -54,6 +61,64 @@ internal class ExpandedCandidateView(context: Context) : LinearLayout(context) {
         isFocusable = false
         isVerticalScrollBarEnabled = true
         setBackgroundColor(0xFFF5F7FA.toInt())
+    }
+    private val pinyinList = RecyclerView(context).apply {
+        contentDescription = "候选拼音选项"
+        layoutManager = LinearLayoutManager(context)
+        itemAnimator = null
+        isFocusable = false
+        isVerticalScrollBarEnabled = false
+    }
+    private val singleCharacter = TextView(context).apply {
+        contentDescription = "仅显示单字"
+        text = "单字"
+        textSize = 14f
+        gravity = Gravity.CENTER
+        isSingleLine = true
+        includeFontPadding = false
+        setPadding(dp(2), dp(4), dp(2), dp(4))
+        setTextColor(0xFF20242A.toInt())
+        background = ripple()
+        setOnClickListener {
+            singleCharacterOnly = !singleCharacterOnly
+            renderVisibleCandidates()
+            list.stopScroll()
+            list.scrollToPosition(0)
+            isSelected = singleCharacterOnly
+            contentDescription = if (singleCharacterOnly) "显示全部候选" else "仅显示单字"
+            text = if (singleCharacterOnly) "候选" else "单字"
+            background = if (singleCharacterOnly) ColorDrawable(0xFFCED8E5.toInt()) else ripple()
+            onToggleSingleCharacter(singleCharacterOnly)
+            requestMoreIfNeeded(force = true)
+        }
+    }
+    private val pinyinAdapter = object : RecyclerView.Adapter<PinyinHolder>() {
+        override fun getItemCount() = pinyinChoices.size
+
+        override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): PinyinHolder {
+            val label = TextView(context).apply {
+                textSize = 16f
+                gravity = Gravity.CENTER
+                includeFontPadding = false
+                isSingleLine = true
+                ellipsize = TextUtils.TruncateAt.END
+                minHeight = dp(36)
+                setPadding(dp(2), dp(3), dp(2), dp(3))
+                background = ripple()
+            }
+            return PinyinHolder(label)
+        }
+
+        override fun onBindViewHolder(holder: PinyinHolder, position: Int) {
+            val choice = pinyinChoices[position]
+            val state = displayedState ?: return
+            holder.label.text = choice.text
+            holder.label.contentDescription = "选择拼音 ${choice.text}"
+            holder.label.setTextColor(if (choice.selected) 0xFF24578C.toInt() else 0xFF20242A.toInt())
+            holder.label.isSelected = choice.selected
+            holder.label.background = if (choice.selected) ColorDrawable(0xFFC5DAF5.toInt()) else ripple()
+            holder.label.setOnClickListener { onSelectPinyin(state, choice) }
+        }
     }
     private val previous = actionButton(R.drawable.ic_candidate_up, "候选列表向上翻屏") { page(-1) }
     private val next = actionButton(R.drawable.ic_candidate_down, "候选列表向下翻屏") { page(1) }
@@ -114,6 +179,12 @@ internal class ExpandedCandidateView(context: Context) : LinearLayout(context) {
         configureButton(this, R.drawable.ic_key_backspace, "候选页退格")
     }
     private val enter = actionButton(R.drawable.ic_key_enter, "候选页回车") { onKey(KeyAction.ENTER, "candidate-page") }
+    private val pinyinRail = LinearLayout(context).apply {
+        orientation = VERTICAL
+        setBackgroundColor(0xFFE5E9EF.toInt())
+        addView(pinyinList, LayoutParams(LayoutParams.MATCH_PARENT, 0, 1f))
+        addView(singleCharacter, LayoutParams(LayoutParams.MATCH_PARENT, dp(48)))
+    }
     private val actionRail = LinearLayout(context).apply {
         orientation = VERTICAL
         setBackgroundColor(0xFFE5E9EF.toInt())
@@ -124,7 +195,7 @@ internal class ExpandedCandidateView(context: Context) : LinearLayout(context) {
         }
     }
     private val candidateAdapter = object : RecyclerView.Adapter<CandidateHolder>() {
-        override fun getItemCount() = candidates.size
+        override fun getItemCount() = visibleCandidates.size
 
         override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): CandidateHolder {
             val label = TextView(context).apply {
@@ -145,8 +216,9 @@ internal class ExpandedCandidateView(context: Context) : LinearLayout(context) {
 
         override fun onBindViewHolder(holder: CandidateHolder, position: Int) {
             val state = displayedState ?: return
-            val candidate = candidates[position]
-            val color = if (position == 0) 0xFF24578C.toInt() else 0xFF20242A.toInt()
+            val indexed = visibleCandidates[position]
+            val candidate = indexed.candidate
+            val color = if (indexed.globalIndex == 0) 0xFF24578C.toInt() else 0xFF20242A.toInt()
             holder.label.setTextColor(color)
             holder.label.maxWidth = list.width.coerceAtLeast(dp(44))
             holder.label.text = SpannableStringBuilder(candidate.text).apply {
@@ -157,8 +229,8 @@ internal class ExpandedCandidateView(context: Context) : LinearLayout(context) {
                     setSpan(ForegroundColorSpan(0xFF748090.toInt()), start, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
                 }
             }
-            holder.label.contentDescription = "展开候选 ${position + 1} ${candidate.text}"
-            holder.label.setOnClickListener { onSelect(state, position) }
+            holder.label.contentDescription = "展开候选 ${indexed.globalIndex + 1} ${candidate.text}"
+            holder.label.setOnClickListener { onSelect(state, indexed.globalIndex) }
             holder.label.setOnLongClickListener { anchor ->
                 candidateMenu?.dismiss()
                 candidateMenu = PopupMenu(context, anchor).apply {
@@ -178,8 +250,10 @@ internal class ExpandedCandidateView(context: Context) : LinearLayout(context) {
         orientation = HORIZONTAL
         contentDescription = "Aeix candidate page"
         isFocusable = false
+        addView(pinyinRail, LayoutParams(0, LayoutParams.MATCH_PARENT))
         addView(list, LayoutParams(0, LayoutParams.MATCH_PARENT, 1f))
         addView(actionRail, LayoutParams(0, LayoutParams.MATCH_PARENT))
+        pinyinList.adapter = pinyinAdapter
         list.adapter = candidateAdapter
         list.addItemDecoration(object : RecyclerView.ItemDecoration() {
             private val paint = Paint().apply { color = 0xFFDDE2EA.toInt(); strokeWidth = dp(1).toFloat() }
@@ -198,6 +272,7 @@ internal class ExpandedCandidateView(context: Context) : LinearLayout(context) {
     }
 
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+        pinyinRail.layoutParams.width = (MeasureSpec.getSize(widthMeasureSpec) * .15f).roundToInt()
         actionRail.layoutParams.width = (MeasureSpec.getSize(widthMeasureSpec) * .15f).roundToInt()
         super.onMeasure(widthMeasureSpec, heightMeasureSpec)
     }
@@ -208,6 +283,16 @@ internal class ExpandedCandidateView(context: Context) : LinearLayout(context) {
         candidateMenu = null
         displayedState = state
         candidates.clear()
+        visibleCandidates = emptyList()
+        pinyinChoices = emptyList()
+        pinyinAdapter.notifyDataSetChanged()
+        pinyinList.scrollToPosition(0)
+        if (state == null) {
+            singleCharacterOnly = false
+            singleCharacter.text = "单字"
+            singleCharacter.contentDescription = "仅显示单字"
+            singleCharacter.background = ripple()
+        }
         loading = false
         advanceAfterLoad = false
         hasMore = state != null
@@ -219,12 +304,21 @@ internal class ExpandedCandidateView(context: Context) : LinearLayout(context) {
         post { requestMoreIfNeeded() }
     }
 
+    fun setPinyinChoices(state: RimeState, choices: List<RimePinyinChoice>) {
+        if (displayedState !== state) return
+        pinyinChoices = choices
+        pinyinAdapter.notifyDataSetChanged()
+        pinyinList.scrollToPosition(0)
+    }
+
     fun append(state: RimeState, offset: Int, batch: RimeCandidateBatch) {
         if (displayedState !== state || candidates.size != offset) return
         loading = false
         hasMore = batch.hasMore
-        candidates.addAll(batch.candidates)
-        candidateAdapter.notifyItemRangeInserted(offset, batch.candidates.size)
+        batch.candidates.forEachIndexed { index, candidate ->
+            candidates += IndexedCandidate(offset + index, candidate)
+        }
+        renderVisibleCandidates(append = true)
         list.post {
             if (advanceAfterLoad) { advanceAfterLoad = false; page(1) }
             updateControls()
@@ -250,10 +344,27 @@ internal class ExpandedCandidateView(context: Context) : LinearLayout(context) {
 
     private fun requestMoreIfNeeded(force: Boolean = false) {
         val state = displayedState ?: return
-        if (loading || !hasMore || !isShown) return
-        if (!force && candidates.isNotEmpty() && flowLayout.findLastVisibleItemPosition() < candidates.size - 12) return
+        if (loading || !hasMore || !isShown || (singleCharacterOnly && candidates.size >= MAX_FILTER_SCAN)) return
+        if (singleCharacterOnly) {
+            if (!force && visibleCandidates.size >= FILTER_INITIAL_VISIBLE &&
+                flowLayout.findLastVisibleItemPosition() < visibleCandidates.size - FILTER_PREFETCH) return
+        } else if (!force && candidates.isNotEmpty() && flowLayout.findLastVisibleItemPosition() < candidates.size - 12) return
         loading = true
         onLoadMore(state, candidates.size, 48)
+    }
+
+    private fun renderVisibleCandidates(append: Boolean = false) {
+        val previousCount = visibleCandidates.size
+        visibleCandidates = if (singleCharacterOnly) candidates.filter { indexed ->
+            indexed.candidate.text.codePointCount(0, indexed.candidate.text.length) == 1
+        } else candidates.toList()
+        if (append) {
+            val inserted = visibleCandidates.size - previousCount
+            if (inserted > 0) candidateAdapter.notifyItemRangeInserted(previousCount, inserted)
+        } else {
+            candidateAdapter.notifyDataSetChanged()
+        }
+        updateControls()
     }
 
     private fun page(direction: Int) {
@@ -268,7 +379,8 @@ internal class ExpandedCandidateView(context: Context) : LinearLayout(context) {
 
     private fun updateControls() {
         previous.isEnabled = list.canScrollVertically(-1)
-        next.isEnabled = list.canScrollVertically(1) || hasMore
+        next.isEnabled = list.canScrollVertically(1) ||
+            (hasMore && (!singleCharacterOnly || candidates.size < MAX_FILTER_SCAN))
         previous.alpha = if (previous.isEnabled) 1f else .35f
         next.alpha = if (next.isEnabled) 1f else .35f
     }
@@ -307,4 +419,11 @@ internal class ExpandedCandidateView(context: Context) : LinearLayout(context) {
 
     private fun dp(value: Int) = (value * resources.displayMetrics.density).roundToInt()
     private class CandidateHolder(val label: TextView) : RecyclerView.ViewHolder(label)
+    private class PinyinHolder(val label: TextView) : RecyclerView.ViewHolder(label)
+
+    private companion object {
+        const val FILTER_INITIAL_VISIBLE = 18
+        const val FILTER_PREFETCH = 8
+        const val MAX_FILTER_SCAN = 6000
+    }
 }

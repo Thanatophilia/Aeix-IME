@@ -36,11 +36,25 @@ class RimeDeviceTest {
             assertTrue("Rime candidate fetch timed out", done.await(10, TimeUnit.SECONDS))
             return response!!.getOrThrow()
         }
+        fun pinyinChoices(): List<RimePinyinChoice> {
+            val done = CountDownLatch(1)
+            var response: Result<List<RimePinyinChoice>>? = null
+            engine!!.pinyinChoices { result -> response = result; done.countDown() }
+            assertTrue("Pinyin choice request timed out", done.await(10, TimeUnit.SECONDS))
+            return response!!.getOrThrow()
+        }
         fun select(index: Int): RimeState {
             val done = CountDownLatch(1)
             var response: Result<RimeState>? = null
             engine!!.selectCandidate(index) { result -> response = result; done.countDown() }
             assertTrue("Rime selection timed out", done.await(10, TimeUnit.SECONDS))
+            return response!!.getOrThrow()
+        }
+        fun selectPinyin(input: String, choice: RimePinyinChoice): RimeState {
+            val done = CountDownLatch(1)
+            var response: Result<RimeState>? = null
+            engine!!.selectPinyinChoice(input, choice) { result -> response = result; done.countDown() }
+            assertTrue("Pinyin selection timed out", done.await(10, TimeUnit.SECONDS))
             return response!!.getOrThrow()
         }
         try {
@@ -73,6 +87,22 @@ class RimeDeviceTest {
             assertEquals("An absolute index beyond the first page must select the matching candidate",
                 first.candidates[10].text, offPageCandidate.commit)
             assertEquals("", offPageCandidate.input)
+
+            for (letter in "xian") state = key(letter.code)
+            val ambiguous = pinyinChoices()
+            val xi = ambiguous.firstOrNull { it.text == "xi" }
+            assertNotNull("The full-pinyin prism must expose the xi + an reading of xian", xi)
+            assertTrue("The full-pinyin reading must remain selectable", ambiguous.any { it.text == "xian" })
+            val selectedReading = selectPinyin("xian", xi!!)
+            assertEquals("Choosing a syllable must not alter or commit the raw code", "xian", selectedReading.input)
+            assertTrue("The chosen reading must leave candidates available", selectedReading.candidates.isNotEmpty())
+            assertTrue("The chosen reading must offer candidates for the xi syllable",
+                candidates(0, 24).candidates.isNotEmpty())
+            assertTrue("The next syllable rail must offer an", pinyinChoices().any { it.text == "an" })
+            val an = pinyinChoices().first { it.text == "an" }
+            val selectedFinal = selectPinyin("xian", an)
+            assertEquals("Second-syllable selection keeps the composition raw", "xian", selectedFinal.input)
+            assertTrue("The xi + an reading must remain decodable", selectedFinal.candidates.isNotEmpty())
         } finally { engine!!.close() }
     }
 

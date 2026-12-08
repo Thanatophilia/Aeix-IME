@@ -279,9 +279,18 @@ class KeyboardDeviceTest {
         assertTrue("The compact candidate strip remains available above the expanded list", device.wait(Until.hasObject(By.desc("Aeix candidates")), 5000))
         assertTrue("Expanded candidates must remain individually accessible",
             device.wait(Until.hasObject(By.desc("展开候选 1 你好")), 5000))
+        assertTrue("Expanded left rail must show a real Rime syllable choice",
+            device.wait(Until.hasObject(By.desc("选择拼音 ni")), 5000))
         assertSameBarBounds(stable, "Expanded candidate page")
         assertFloatingPreedit(stable)
         screenshot(if (landscape) "landscape-candidate-page" else "portrait-candidate-page")
+        device.findObject(By.desc("选择拼音 ni")).click()
+        assertEditor(original + "nihao")
+        assertTrue("Choosing ni must advance the reading rail to hao",
+            device.wait(Until.hasObject(By.desc("选择拼音 hao")), 5000))
+        device.findObject(By.desc("选择拼音 hao")).click()
+        assertEditor(original + "nihao")
+        assertTrue("Choosing a pinyin reading must not commit it", device.wait(Until.hasObject(By.text("你好")), 5000))
         tapCandidate(0)
         assertEditor(original + "你好")
         assertTrue("Selecting a candidate must close the expanded page", device.wait(Until.gone(By.desc("Aeix candidate page")), 5000))
@@ -339,6 +348,21 @@ class KeyboardDeviceTest {
         assertNotNull("Expanded list must preserve the first candidate", device.findObject(By.desc("展开候选 1 $originalCandidate")))
         assertTrue("The synthetic pinyin rail must be absent",
             device.wait(Until.gone(By.descContains("拼音切分")), 1000))
+        val singleCharacterToggle = device.wait(Until.findObject(By.desc("仅显示单字")), 5000)
+        assertNotNull("The left rail must provide a single-character filter", singleCharacterToggle)
+        singleCharacterToggle!!.click()
+        assertTrue("The filter control must expose its active state", device.wait(Until.hasObject(By.desc("显示全部候选")), 5000))
+        val singleCandidates = device.findObjects(By.descStartsWith("展开候选 "))
+        assertTrue("Single-character mode must show at least one candidate", singleCandidates.isNotEmpty())
+        singleCandidates.forEach { candidate ->
+            val text = candidate.contentDescription.toString().removePrefix("展开候选 ").substringAfter(' ')
+            assertEquals("Single-character mode must filter by Unicode code point", 1,
+                text.codePointCount(0, text.length))
+        }
+        val showAllCandidates = device.wait(Until.findObject(By.desc("显示全部候选")), 5000)
+        assertNotNull("The filter control must restore all candidates", showAllCandidates)
+        showAllCandidates!!.click()
+        awaitCandidateViewport("Restoring all candidates must preserve global order") { it.first == 0 && it.count >= 48 }
         tapCandidatePageAction("候选列表向下翻屏")
         val nextViewport = awaitCandidateViewport("Page down must scroll the expanded list") { it.first > initialViewport.first }
         tapCandidatePageAction("候选列表向上翻屏")
@@ -360,6 +384,24 @@ class KeyboardDeviceTest {
         tapCandidate(globalIndex)
         assertEditor(committed + offPageText)
         repeat(offPageText.codePointCount(0, offPageText.length)) { tap(.925f, 2) }
+        assertEditor(committed)
+
+        typePinyin("ni")
+        assertEditor(committed + "ni")
+        device.findObject(By.desc("展开候选页")).click()
+        awaitCandidatePageSettled(true)
+        val filter = device.wait(Until.findObject(By.desc("仅显示单字")), 5000)
+            ?: error("The left rail must expose single-character mode")
+        filter.click()
+        val singleCandidate = device.wait(Until.findObject(By.descStartsWith("展开候选 ")), 5000)
+            ?: error("Single-character filtering must retain selectable candidates")
+        val singleDescription = singleCandidate.contentDescription.toString().removePrefix("展开候选 ")
+        val singleText = singleDescription.substringAfter(' ')
+        assertEquals("Single-character mode must show one Unicode code point", 1,
+            singleText.codePointCount(0, singleText.length))
+        singleCandidate.click()
+        assertEditor(committed + singleText)
+        tap(.925f, 2)
         assertEditor(committed)
 
         typePinyin("nihao")

@@ -13,6 +13,8 @@ internal object NativeRime {
     @JvmStatic external fun select(session: Long, index: Int): Array<String>
     @JvmStatic external fun selectCandidate(session: Long, index: Int): Array<String>
     @JvmStatic external fun candidateBatch(session: Long, offset: Int, limit: Int): Array<String>
+    @JvmStatic external fun pinyinChoices(session: Long): Array<String>
+    @JvmStatic external fun selectPinyinChoice(session: Long, input: String, syllable: Int, start: Int, end: Int): Array<String>
     @JvmStatic external fun clear(session: Long): Array<String>
     @JvmStatic external fun finish(session: Long, convert: Boolean): Array<String>
     @JvmStatic external fun close(session: Long)
@@ -38,6 +40,27 @@ internal data class RimeState(
 }
 
 internal data class RimeCandidate(val text: String, val comment: String = "")
+
+internal data class RimePinyinChoice(
+    val syllable: Int,
+    val text: String,
+    val start: Int,
+    val end: Int,
+    val selected: Boolean
+) {
+    companion object {
+        fun parse(values: Array<String>): List<RimePinyinChoice> = values.mapNotNull { record ->
+            val fields = record.split('\t')
+            if (fields.size != 5) return@mapNotNull null
+            val syllable = fields[0].toIntOrNull() ?: return@mapNotNull null
+            val start = fields[2].toIntOrNull() ?: return@mapNotNull null
+            val end = fields[3].toIntOrNull() ?: return@mapNotNull null
+            if (syllable < 0 || fields[1].isEmpty() || start < 0 || end <= start || fields[4] !in setOf("0", "1"))
+                return@mapNotNull null
+            RimePinyinChoice(syllable, fields[1], start, end, fields[4] == "1")
+        }.distinctBy { Triple(it.syllable, it.start, it.end) }
+    }
+}
 
 internal data class RimeCandidateBatch(val candidates: List<RimeCandidate>, val hasMore: Boolean) {
     companion object {
@@ -80,8 +103,21 @@ internal class RimeEngine(context: Context, onReady: (Result<String>) -> Unit) {
     fun select(index: Int, callback: (Result<RimeState>) -> Unit) = submit(callback) { NativeRime.select(session, index) }
     fun selectCandidate(index: Int, callback: (Result<RimeState>) -> Unit) =
         submit(callback) { NativeRime.selectCandidate(session, index) }
+    fun selectPinyinChoice(input: String, choice: RimePinyinChoice, callback: (Result<RimeState>) -> Unit) =
+        submit(callback) { NativeRime.selectPinyinChoice(session, input, choice.syllable, choice.start, choice.end) }
     fun clear(callback: (Result<RimeState>) -> Unit) = submit(callback) { NativeRime.clear(session) }
     fun finish(convert: Boolean, callback: (Result<RimeState>) -> Unit) = submit(callback) { NativeRime.finish(session, convert) }
+
+    fun pinyinChoices(callback: (Result<List<RimePinyinChoice>>) -> Unit) {
+        worker.execute {
+            if (closed) return@execute
+            val result = runCatching {
+                check(session != 0L) { "Rime is not ready" }
+                RimePinyinChoice.parse(NativeRime.pinyinChoices(session))
+            }
+            main.post { if (!closed) callback(result) }
+        }
+    }
 
     fun candidateBatch(offset: Int, limit: Int, callback: (Result<RimeCandidateBatch>) -> Unit) {
         worker.execute {

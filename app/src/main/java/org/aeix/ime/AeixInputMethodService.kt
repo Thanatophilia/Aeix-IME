@@ -36,6 +36,7 @@ class AeixInputMethodService : InputMethodService() {
     private var chineseMode = false
     private var asciiEditor = false
     private var state: RimeState? = null
+    private var pinyinOptionsRequestedFor: RimeState? = null
     private var inputGeneration = 0
     private var processing = false
     private val main = Handler(Looper.getMainLooper())
@@ -44,6 +45,7 @@ class AeixInputMethodService : InputMethodService() {
         data class Select(val displayed: RimeState, val index: Int) : Command
         data class Page(val displayed: RimeState, val next: Boolean) : Command
         data class SelectExpanded(val displayed: RimeState, val index: Int) : Command
+        data class SelectPinyin(val displayed: RimeState, val choice: RimePinyinChoice) : Command
         data class LoadCandidates(val displayed: RimeState, val offset: Int, val limit: Int) : Command
     }
     private val pending = ArrayDeque<Command>()
@@ -83,6 +85,7 @@ class AeixInputMethodService : InputMethodService() {
         val candidates = ExpandedCandidateView(this).also {
             expandedCandidates = it
             it.onSelect = { displayed, index -> enqueue(Command.SelectExpanded(displayed, index)) }
+            it.onSelectPinyin = { displayed, choice -> enqueue(Command.SelectPinyin(displayed, choice)) }
             it.onLoadMore = { displayed, offset, limit -> enqueue(Command.LoadCandidates(displayed, offset, limit)) }
             it.onKey = ::handleKey
             it.onDeleteRepeatingStopped = {
@@ -315,11 +318,29 @@ class AeixInputMethodService : InputMethodService() {
             status,
             engineError
         )
-        if (candidatePageExpanded) expandedCandidates?.render(displayedState)
+        if (candidatePageExpanded && displayedState != null) {
+            expandedCandidates?.render(displayedState)
+            requestPinyinChoices(displayedState)
+        } else {
+            pinyinOptionsRequestedFor = null
+        }
         inputArea?.showCandidates(candidatePageExpanded, animateCandidatePage) {
             expandedCandidates?.render(null)
         }
         topBar?.render(displayedState, candidatePageExpanded)
+    }
+
+    private fun requestPinyinChoices(displayed: RimeState) {
+        if (!engineReady || pinyinOptionsRequestedFor === displayed) return
+        pinyinOptionsRequestedFor = displayed
+        val generation = inputGeneration
+        engine?.pinyinChoices { result ->
+            if (generation != inputGeneration || !candidatePageExpanded || displayed !== state) return@pinyinChoices
+            result.fold(
+                onSuccess = { expandedCandidates?.setPinyinChoices(displayed, it) },
+                onFailure = { Log.e("Aeix-Rime", "Cannot read pinyin choices", it) }
+            )
+        }
     }
 
     /** Process one command at a time; stale callbacks cannot write into a new editor. */
@@ -375,6 +396,10 @@ class AeixInputMethodService : InputMethodService() {
             is Command.SelectExpanded -> {
                 if (command.displayed !== state) complete()
                 else engine!!.selectCandidate(command.index) { accept(it) }
+            }
+            is Command.SelectPinyin -> {
+                if (command.displayed !== state) complete()
+                else engine!!.selectPinyinChoice(command.displayed.input, command.choice) { accept(it) }
             }
             is Command.LoadCandidates -> {
                 if (command.displayed !== state || !candidatePageExpanded) complete()

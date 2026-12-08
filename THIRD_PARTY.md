@@ -13,4 +13,4 @@ The Android UI and JNI adapter in this repository are Aeix implementations. No T
 
 `ci/prepare-rime.sh` stages these notices into `app/src/main/assets/licenses/` for distribution inside the APK. Engine sources and dependencies are fetched at build time; the resulting APK includes the native engine and the full dictionary. Input does not fetch network data.
 
-The `aeix_pinyin` schema is maintained here, with the upstream pinyin_simp dictionary. It omits reverse-stroke lookup and external preset dependencies so the built-in full-pinyin path is self-contained.
+The `aeix_pinyin` schema is maintained here, with the upstream pinyin_simp dictionary. It omits reverse-stroke lookup and external preset dependencies so the built-in full-pinyin path is self-contained. `ci/prepare-rime.sh` applies the small patch in `native/patches/` to the pinned librime script translator so Aeix can constrain the existing syllable graph for the candidate-page pinyin rail; the patch retains the upstream BSD license and does not add an engine dependency.

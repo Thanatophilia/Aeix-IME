@@ -1,9 +1,11 @@
 #include <jni.h>
 #include <rime_api.h>
+#include <memory>
 #include <algorithm>
 #include <stdexcept>
 #include <string>
 #include <vector>
+#include "pinyin_choices.h"
 
 namespace {
 RimeApi* api() { return rime_get_api(); }
@@ -106,21 +108,69 @@ Java_org_aeix_ime_NativeRime_open(JNIEnv* env, jclass, jstring shared, jstring u
 
 extern "C" JNIEXPORT jobjectArray JNICALL
 Java_org_aeix_ime_NativeRime_key(JNIEnv* env, jclass, jlong session, jint key) {
-    try { return snapshot(env, session, api()->process_key(session, key, 0)); }
+    try {
+        const auto consumed = api()->process_key(session, key, 0);
+        const auto input = api()->get_input(session);
+        if (!input || !*input) aeix::ClearPinyinChoices(static_cast<uintptr_t>(session));
+        return snapshot(env, session, consumed);
+    }
     catch (const std::exception& error) { fail(env, error); return nullptr; }
 }
 
 extern "C" JNIEXPORT jobjectArray JNICALL
 Java_org_aeix_ime_NativeRime_select(JNIEnv* env, jclass, jlong session, jint index) {
     try {
-        return snapshot(env, session, api()->select_candidate_on_current_page(session, index));
+        const auto selected = api()->select_candidate_on_current_page(session, index);
+        const auto input = api()->get_input(session);
+        if (!input || !*input) aeix::ClearPinyinChoices(static_cast<uintptr_t>(session));
+        return snapshot(env, session, selected);
     } catch (const std::exception& error) { fail(env, error); return nullptr; }
 }
 
 extern "C" JNIEXPORT jobjectArray JNICALL
 Java_org_aeix_ime_NativeRime_selectCandidate(JNIEnv* env, jclass, jlong session, jint index) {
-    try { return snapshot(env, session, api()->select_candidate(session, static_cast<size_t>(index))); }
+    try {
+        const auto selected = api()->select_candidate(session, static_cast<size_t>(index));
+        const auto input = api()->get_input(session);
+        if (!input || !*input) aeix::ClearPinyinChoices(static_cast<uintptr_t>(session));
+        return snapshot(env, session, selected);
+    }
     catch (const std::exception& error) { fail(env, error); return nullptr; }
+}
+
+extern "C" JNIEXPORT jobjectArray JNICALL
+Java_org_aeix_ime_NativeRime_pinyinChoices(JNIEnv* env, jclass, jlong session) {
+    try {
+        std::vector<std::string> values;
+        for (const auto& choice : aeix::ReadPinyinChoices(static_cast<uintptr_t>(session))) {
+            values.push_back(std::to_string(choice.syllable) + "\t" + choice.label + "\t" +
+                std::to_string(choice.start) + "\t" + std::to_string(choice.end) + "\t" +
+                (choice.selected ? "1" : "0"));
+        }
+        auto string_type = env->FindClass("java/lang/String");
+        auto result = env->NewObjectArray(static_cast<jsize>(values.size()), string_type, nullptr);
+        env->DeleteLocalRef(string_type);
+        if (!result) return nullptr;
+        for (size_t i = 0; i < values.size(); ++i) {
+            auto value = java_string(env, values[i]);
+            if (env->ExceptionCheck()) return nullptr;
+            env->SetObjectArrayElement(result, static_cast<jsize>(i), value);
+            env->DeleteLocalRef(value);
+        }
+        return result;
+    } catch (const std::exception& error) { fail(env, error); return nullptr; }
+}
+
+extern "C" JNIEXPORT jobjectArray JNICALL
+Java_org_aeix_ime_NativeRime_selectPinyinChoice(JNIEnv* env, jclass, jlong session,
+                                                jstring expectedInput, jint syllable,
+                                                jint start, jint end) {
+    try {
+        const auto input = path_string(env, expectedInput);
+        const bool selected = aeix::SelectPinyinChoice(static_cast<uintptr_t>(session), input,
+            syllable, static_cast<size_t>(start), static_cast<size_t>(end));
+        return snapshot(env, session, selected ? True : False);
+    } catch (const std::exception& error) { fail(env, error); return nullptr; }
 }
 
 extern "C" JNIEXPORT jobjectArray JNICALL
@@ -160,7 +210,11 @@ Java_org_aeix_ime_NativeRime_candidateBatch(JNIEnv* env, jclass, jlong session, 
 
 extern "C" JNIEXPORT jobjectArray JNICALL
 Java_org_aeix_ime_NativeRime_clear(JNIEnv* env, jclass, jlong session) {
-    try { api()->clear_composition(session); return snapshot(env, session, true); }
+    try {
+        aeix::ClearPinyinChoices(static_cast<uintptr_t>(session));
+        api()->clear_composition(session);
+        return snapshot(env, session, true);
+    }
     catch (const std::exception& error) { fail(env, error); return nullptr; }
 }
 
@@ -170,9 +224,11 @@ Java_org_aeix_ime_NativeRime_finish(JNIEnv* env, jclass, jlong session, jboolean
         std::string raw;
         if (convert) {
             api()->commit_composition(session);
+            aeix::ClearPinyinChoices(static_cast<uintptr_t>(session));
         } else {
             if (const char* input = api()->get_input(session)) raw = input;
             raw.erase(std::remove(raw.begin(), raw.end(), '\''), raw.end());
+            aeix::ClearPinyinChoices(static_cast<uintptr_t>(session));
             api()->clear_composition(session);
         }
         return snapshot(env, session, true, raw);
@@ -181,7 +237,10 @@ Java_org_aeix_ime_NativeRime_finish(JNIEnv* env, jclass, jlong session, jboolean
 
 extern "C" JNIEXPORT void JNICALL
 Java_org_aeix_ime_NativeRime_close(JNIEnv* env, jclass, jlong session) {
-    try { api()->destroy_session(session); }
+    try {
+        aeix::ClearPinyinChoices(static_cast<uintptr_t>(session));
+        api()->destroy_session(session);
+    }
     catch (const std::exception& error) { fail(env, error); }
 }
 

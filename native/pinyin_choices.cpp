@@ -1,0 +1,249 @@
+#include "pinyin_choices.h"
+
+#include <algorithm>
+#include <map>
+#include <memory>
+#include <set>
+#include <utility>
+#include <rime_api.h>
+#include <rime/algo/syllabifier.h>
+#include <rime/candidate.h>
+#include <rime/config.h>
+#include <rime/context.h>
+#include <rime/dict/dictionary.h>
+#include <rime/schema.h>
+#include <rime/service.h>
+#include <rime/ticket.h>
+
+namespace aeix {
+namespace {
+struct ReadingLock {
+    std::string input;
+    std::string schema;
+    std::string confirmed_text;
+    size_t confirmed = 0;
+    std::vector<PinyinChoice> chosen;
+};
+
+// All accesses run on Aeix-Rime's single worker, including translator hooks.
+std::map<rime::Context*, ReadingLock> locks;
+
+std::string ConfirmedText(rime::Context* context) {
+    const auto confirmed = context->composition().GetConfirmedPosition();
+    std::string result;
+    for (const auto& segment : context->composition()) {
+        if (segment.end > confirmed || segment.status < rime::Segment::kSelected) break;
+        if (const auto candidate = segment.GetSelectedCandidate()) result += candidate->text();
+    }
+    return result;
+}
+
+ReadingLock* CurrentLock(rime::Context* context, rime::Schema* schema) {
+    auto found = locks.find(context);
+    if (found == locks.end()) return nullptr;
+    auto& lock = found->second;
+    const auto& input = context->input();
+    if (!schema || context->get_option("ascii_mode") || input.empty() ||
+        lock.schema != schema->schema_id() ||
+        lock.confirmed != context->composition().GetConfirmedPosition() ||
+        lock.confirmed_text != ConfirmedText(context)) {
+        locks.erase(found);
+        return nullptr;
+    }
+    size_t shared = 0;
+    while (shared < input.size() && shared < lock.input.size() && input[shared] == lock.input[shared]) ++shared;
+    while (!lock.chosen.empty() && lock.chosen.back().end > shared) lock.chosen.pop_back();
+    if (lock.chosen.empty()) {
+        locks.erase(found);
+        return nullptr;
+    }
+    lock.input = input;
+    return &lock;
+}
+
+rime::Dictionary* OpenDictionary(rime::Schema* schema) {
+    if (!schema || !schema->config()) return nullptr;
+    static auto* dictionaries = new std::map<std::string, std::unique_ptr<rime::Dictionary>>();
+    const auto key = schema->schema_id();
+    const auto cached = dictionaries->find(key);
+    if (cached != dictionaries->end()) return cached->second.get();
+    const auto component = rime::Dictionary::Require("dictionary");
+    if (!component) return nullptr;
+    std::unique_ptr<rime::Dictionary> dictionary(component->Create(rime::Ticket(schema, "translator")));
+    if (!dictionary || (!dictionary->loaded() && !dictionary->Load()) ||
+        !dictionary->primary_table() || !dictionary->prism()) return nullptr;
+    auto* result = dictionary.get();
+    dictionaries->emplace(key, std::move(dictionary));
+    return result;
+}
+
+std::string Delimiters(rime::Schema* schema) {
+    std::string result = " '";
+    schema->config()->GetString("speller/delimiter", &result);
+    return result;
+}
+
+std::vector<PinyinChoice> OptionsAt(rime::Context* context, rime::Schema* schema,
+                                    rime::Dictionary* dictionary, size_t start,
+                                    const ReadingLock* lock) {
+    const auto caret = context->caret_pos();
+    const auto& input = context->input();
+    const auto delimiters = Delimiters(schema);
+    size_t begin = start;
+    while (begin < caret && delimiters.find(input[begin]) != std::string::npos) ++begin;
+    if (begin >= caret) return {};
+    std::vector<rime::Prism::Match> matches;
+    dictionary->prism()->CommonPrefixSearch(input.substr(begin, caret - begin), &matches);
+    std::vector<PinyinChoice> result;
+    std::set<std::pair<size_t, int>> seen;
+    for (const auto& match : matches) {
+        size_t end = begin + match.length;
+        while (end < caret && delimiters.find(input[end]) != std::string::npos) ++end;
+        for (auto spelling = dictionary->prism()->QuerySpelling(match.value);
+             !spelling.exhausted(); spelling.Next()) {
+            const auto properties = spelling.properties();
+            const auto id = spelling.syllable_id();
+            if (properties.type > rime::kFuzzySpelling || properties.is_correction ||
+                !seen.emplace(end, id).second) continue;
+            auto label = dictionary->primary_table()->GetSyllableById(id);
+            if (label.empty()) continue;
+            const bool selected = lock && std::any_of(lock->chosen.begin(), lock->chosen.end(),
+                [&](const auto& choice) { return choice.start == start && choice.end == end && choice.syllable == id; });
+            result.push_back({id, std::move(label), start, end, selected});
+        }
+    }
+    std::stable_sort(result.begin(), result.end(), [](const auto& a, const auto& b) {
+        return a.end != b.end ? a.end > b.end : a.label < b.label;
+    });
+    return result;
+}
+
+std::vector<PinyinChoice> Options(rime::Context* context, rime::Schema* schema,
+                                  rime::Dictionary* dictionary) {
+    if (!context || context->get_option("ascii_mode")) return {};
+    const auto confirmed = context->composition().GetConfirmedPosition();
+    if (confirmed >= context->caret_pos()) return {};
+    auto lock = CurrentLock(context, schema);
+    if (lock) {
+        const auto& last = lock->chosen.back();
+        if (last.end < context->caret_pos()) {
+            auto next = OptionsAt(context, schema, dictionary, last.end, lock);
+            if (!next.empty()) return next;
+        }
+        return OptionsAt(context, schema, dictionary, last.start, lock);
+    }
+    return OptionsAt(context, schema, dictionary, confirmed, nullptr);
+}
+
+void RebuildIndices(rime::SyllableGraph* graph) {
+    graph->indices.clear();
+    for (const auto& start : graph->edges) {
+        for (auto end = start.second.rbegin(); end != start.second.rend(); ++end) {
+            for (const auto& spelling : end->second) {
+                graph->indices[start.first][spelling.first].push_back(&spelling.second);
+            }
+        }
+    }
+}
+
+void AppendGraph(const rime::SyllableGraph& part, size_t offset, rime::SyllableGraph* graph) {
+    for (const auto& vertex : part.vertices) graph->vertices[offset + vertex.first] = vertex.second;
+    for (const auto& start : part.edges) {
+        for (const auto& end : start.second) {
+            for (const auto& spelling : end.second) {
+                auto properties = spelling.second;
+                properties.end_pos += offset;
+                std::set<size_t> ambiguous;
+                for (const auto position : properties.ambiguous_source_positions) ambiguous.insert(offset + position);
+                properties.ambiguous_source_positions = std::move(ambiguous);
+                graph->edges[offset + start.first][offset + end.first][spelling.first] = std::move(properties);
+            }
+        }
+    }
+}
+}
+
+std::vector<PinyinChoice> ReadPinyinChoices(uintptr_t session_id) {
+    const auto session = rime::Service::instance().GetSession(session_id);
+    if (!session || !session->context()) return {};
+    auto* dictionary = OpenDictionary(session->schema());
+    return dictionary ? Options(session->context(), session->schema(), dictionary) : std::vector<PinyinChoice>{};
+}
+
+bool SelectPinyinChoice(uintptr_t session_id, const std::string& expected_input,
+                        int syllable, size_t start, size_t end) {
+    const auto session = rime::Service::instance().GetSession(session_id);
+    if (!session || !session->context() || !session->schema()) return false;
+    auto context = session->context();
+    if (context->input() != expected_input) return false;
+    const auto options = ReadPinyinChoices(session_id);
+    const auto choice = std::find_if(options.begin(), options.end(), [&](const auto& item) {
+        return item.syllable == syllable && item.start == start && item.end == end;
+    });
+    if (choice == options.end()) return false;
+    auto current = CurrentLock(context, session->schema());
+    auto updated = current ? *current : ReadingLock{context->input(), session->schema()->schema_id(),
+        ConfirmedText(context), context->composition().GetConfirmedPosition(), {}};
+    while (!updated.chosen.empty() && updated.chosen.back().start >= start) updated.chosen.pop_back();
+    updated.chosen.push_back(*choice);
+    const auto old = locks.find(context);
+    const bool had_previous = old != locks.end();
+    const auto previous = had_previous ? old->second : ReadingLock{};
+    const auto previous_composition = context->composition();
+    locks[context] = std::move(updated);
+    if (context->RefreshNonConfirmedComposition() && context->HasMenu()) return true;
+    if (had_previous) locks[context] = previous; else locks.erase(context);
+    context->set_composition(rime::Composition(previous_composition));
+    return false;
+}
+
+void ClearPinyinChoices(uintptr_t session_id) {
+    const auto session = rime::Service::instance().GetSession(session_id);
+    if (session && session->context()) locks.erase(session->context());
+}
+
+size_t BuildSyllableGraph(rime::Context* context, rime::Schema* schema,
+                         rime::Syllabifier& builder, const std::string& input,
+                         size_t segment_start, rime::Prism& prism,
+                         rime::SyllableGraph* graph) {
+    auto lock = CurrentLock(context, schema);
+    if (!lock || lock->chosen.back().end <= segment_start) {
+        return builder.BuildSyllableGraph(input, prism, graph);
+    }
+    graph->input_length = input.size();
+    size_t offset = 0;
+    for (const auto& choice : lock->chosen) {
+        if (choice.end <= segment_start) continue;
+        if (choice.start < segment_start || choice.end > segment_start + input.size()) return 0;
+        const auto start = choice.start - segment_start;
+        const auto end = choice.end - segment_start;
+        if (start > offset) {
+            rime::SyllableGraph prefix;
+            if (builder.BuildSyllableGraph(input.substr(offset, start - offset), prism, &prefix) != start - offset) return 0;
+            AppendGraph(prefix, offset, graph);
+        }
+        rime::SyllableGraph selected;
+        const auto length = end - start;
+        builder.BuildSyllableGraph(input.substr(start, length), prism, &selected);
+        auto from = selected.edges.find(0);
+        if (from == selected.edges.end()) return 0;
+        auto edge = from->second.find(length);
+        if (edge == from->second.end()) return 0;
+        auto spelling = edge->second.find(choice.syllable);
+        if (spelling == edge->second.end()) return 0;
+        auto properties = spelling->second;
+        properties.end_pos = end;
+        properties.ambiguous_source_positions.clear();
+        graph->vertices[start] = rime::kNormalSpelling;
+        graph->vertices[end] = rime::kNormalSpelling;
+        graph->edges[start][end][choice.syllable] = properties;
+        offset = end;
+    }
+    rime::SyllableGraph suffix;
+    const auto consumed = builder.BuildSyllableGraph(input.substr(offset), prism, &suffix);
+    AppendGraph(suffix, offset, graph);
+    graph->interpreted_length = offset + consumed;
+    RebuildIndices(graph);
+    return graph->interpreted_length;
+}
+}
