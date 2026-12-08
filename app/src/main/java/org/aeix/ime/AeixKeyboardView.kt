@@ -223,7 +223,12 @@ class AeixKeyboardView(context: Context) : View(context) {
         candidateSegmentations = options
         contentDescription = if (page == null) "Aeix keyboard" else "Aeix candidate page"
         invalidate()
-        sendAccessibilityEvent(AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED)
+        sendAccessibilityEventUnchecked(AccessibilityEvent.obtain(AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED).apply {
+            contentChangeTypes = AccessibilityEvent.CONTENT_CHANGE_TYPE_SUBTREE
+            setSource(this@AeixKeyboardView)
+            packageName = context.packageName
+            className = this@AeixKeyboardView.javaClass.name
+        })
     }
     override fun getAccessibilityNodeProvider(): AccessibilityNodeProvider? =
         candidateAccessibilityProvider.takeIf { candidatePage != null }
