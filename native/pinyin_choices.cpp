@@ -1,6 +1,7 @@
 #include "pinyin_choices.h"
 
 #include <algorithm>
+#include <limits>
 #include <map>
 #include <memory>
 #include <set>
@@ -11,7 +12,10 @@
 #include <rime/config.h>
 #include <rime/context.h>
 #include <rime/dict/dictionary.h>
+#include <rime/gear/translator_commons.h>
+#include <rime/menu.h>
 #include <rime/schema.h>
+#include <rime/segmentation.h>
 #include <rime/service.h>
 #include <rime/ticket.h>
 
@@ -117,6 +121,31 @@ std::string Delimiters(rime::Schema* schema) {
     return result;
 }
 
+std::map<int, size_t> CandidateReadingOrder(rime::Context* context, size_t start,
+                                           const ReadingLock* lock) {
+    std::map<int, size_t> order;
+    for (const auto& segment : context->composition()) {
+        if (!segment.menu || start < segment.start || start >= segment.end) continue;
+        size_t syllable_index = 0;
+        if (lock) {
+            for (const auto& choice : lock->chosen) {
+                if (choice.start >= segment.start && choice.end <= start) ++syllable_index;
+            }
+        }
+        for (size_t index = 0; index < 64; ++index) {
+            const auto candidate = segment.GetCandidateAt(index);
+            if (!candidate) break;
+            const auto genuine = rime::Candidate::GetGenuineCandidate(candidate);
+            const auto phrase = dynamic_cast<const rime::Phrase*>(genuine.get());
+            if (phrase && syllable_index < phrase->code().size()) {
+                order.emplace(phrase->code()[syllable_index], index);
+            }
+        }
+        break;
+    }
+    return order;
+}
+
 std::vector<PinyinChoice> OptionsAt(rime::Context* context, rime::Schema* schema,
                                     rime::Dictionary* dictionary, size_t start,
                                     const ReadingLock* lock) {
@@ -155,7 +184,13 @@ std::vector<PinyinChoice> OptionsAt(rime::Context* context, rime::Schema* schema
         return choice.abbreviated &&
             fully_spelled.find({choice.start, choice.syllable}) != fully_spelled.end();
     }), result.end());
-    std::stable_sort(result.begin(), result.end(), [](const auto& a, const auto& b) {
+    const auto candidate_order = CandidateReadingOrder(context, start, lock);
+    std::stable_sort(result.begin(), result.end(), [&](const auto& a, const auto& b) {
+        const auto rank = [&](const auto& choice) {
+            const auto it = candidate_order.find(choice.syllable);
+            return it == candidate_order.end() ? std::numeric_limits<size_t>::max() : it->second;
+        };
+        if (rank(a) != rank(b)) return rank(a) < rank(b);
         return a.end != b.end ? a.end > b.end : a.label < b.label;
     });
     return result;

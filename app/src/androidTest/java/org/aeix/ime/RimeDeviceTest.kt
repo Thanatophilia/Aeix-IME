@@ -92,6 +92,8 @@ class RimeDeviceTest {
             val initialChoices = pinyinChoices()
             val ni = initialChoices.firstOrNull { it.text == "ni" }
             assertNotNull("An initial consonant must offer the Rime syllables that extend it", ni)
+            assertEquals("The initial rail must put the highest-ranked candidate reading first", "ni",
+                initialChoices.first().text)
             val selectedInitial = selectPinyin("n", ni!!)
             assertEquals("Selecting a syllable from an initial keeps the raw code", "n", selectedInitial.input)
             assertTrue("The selected initial reading must leave candidates available", selectedInitial.candidates.isNotEmpty())
