@@ -1060,8 +1060,14 @@ class KeyboardDeviceTest {
             setLegacyLandscapeHeightPreference()
             device.setOrientationLeft()
             device.waitForIdle()
+            val restoredLandscapeKeyboard = device.wait(Until.findObject(By.desc("Aeix keyboard")), 1000)
+            if (restoredLandscapeKeyboard != null) {
+                device.pressBack()
+                assertTrue("Landscape keyboard must hide before focusing the editor",
+                    device.wait(Until.gone(By.desc("Aeix keyboard")), 5000))
+            }
             val landscapeEditor = device.wait(Until.findObject(By.desc("Aeix test editor")), 5000)
-            assertNotNull("Editor must remain available after rotation", landscapeEditor)
+            assertNotNull("Editor must remain available after hiding the landscape keyboard", landscapeEditor)
             landscapeEditor!!.click()
             device.waitForIdle()
             focusEditor()
