@@ -488,12 +488,13 @@ class KeyboardDeviceTest {
         device.findObject(By.desc("展开候选页")).click()
         awaitCandidatePageSettled(true)
         tapExpandedEnter() // Expanded-page Enter commits raw pinyin.
-        assertEditor(committed + "nihao")
+        val rawPinyin = if (InputModePrefs.getSchema(instrumentation.targetContext) == InputModePrefs.FLYPY_SCHEMA)
+            "ni hao" else "nihao"
+        assertEditor(committed + rawPinyin)
         assertTrue("Expanded-page Enter must restore the keyboard", device.wait(Until.gone(By.desc("Aeix candidate page")), 5000))
         assertToolbar(stable, "Raw pinyin committed")
-        repeat(5) { tap(.925f, 2) }
+        repeat(rawPinyin.length) { tap(.925f, 2) }
         assertEditor(committed)
-
         typePinyin("nihao")
         assertEditor(committed + "nihao")
         assertFloatingPreedit(stable)
