@@ -91,22 +91,24 @@ class KeyboardPreviewActivity : Activity() {
             if (checked) InputModePrefs.setSchema(this, InputModePrefs.FLYPY_SCHEMA)
         }
         modeRow.addView(modeGroup, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-        if (landscape) {
-            buttons.addView(modeRow, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 2f))
-        } else root.addView(modeRow)
-        root.addView(Switch(this).apply {
-            text = "显示小鹤双拼键位映射"
+        val flypyHintsSwitch = Switch(this).apply {
+            text = if (landscape) "双拼映射" else "显示小鹤双拼键位映射"
             contentDescription = "小鹤双拼键位映射提示"
             isChecked = InputModePrefs.getFlypyHintsEnabled(this@KeyboardPreviewActivity)
             setOnCheckedChangeListener { _, checked ->
                 InputModePrefs.setFlypyHintsEnabled(this@KeyboardPreviewActivity, checked)
             }
-        })
-        root.addView(TextView(this).apply {
-            text = "开启后，小鹤双拼键帽显示映射；关闭后显示数字与符号。全拼始终显示数字与符号。"
-            textSize = 12f
-            setTextColor(Color.DKGRAY)
-        })
+        }
+        if (landscape) modeRow.addView(flypyHintsSwitch)
+        root.addView(modeRow)
+        if (!landscape) {
+            root.addView(flypyHintsSwitch)
+            root.addView(TextView(this).apply {
+                text = "开启后，小鹤双拼键帽显示映射；关闭后显示数字与符号。全拼始终显示数字与符号。"
+                textSize = 12f
+                setTextColor(Color.DKGRAY)
+            })
+        }
         fun heightControl(
             title: String,
             description: String,
