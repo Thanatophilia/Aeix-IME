@@ -32,7 +32,7 @@ internal class KeyboardTopBar(context: Context) : FrameLayout(context) {
     private var expanded = false
     private var arrowInitialized = false
     private var arrowExpanded = false
-    private val expand = toolButton(R.drawable.ic_candidate_toggle_arrow, "展开候选页") {
+    private val expand = toolButton(R.drawable.ic_toolbar_hide, "展开候选页") {
         if (expanded) onCollapseCandidates() else onExpandCandidates()
     }
     private val candidateRow = LinearLayout(context).apply {
