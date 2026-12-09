@@ -802,6 +802,9 @@ class KeyboardDeviceTest {
         val before = editorText()
         assertHeight(landscape)
         var bounds: Rect? = null
+        var localX = 0f
+        var localY = 0f
+        var canvasKeyboard: AeixKeyboardView? = null
         instrumentation.runOnMainSync {
             val view = WindowInspector.getGlobalWindowViews().firstNotNullOfOrNull { root ->
                 findView(root) { it is AeixKeyboardView && it.isShown }
@@ -809,17 +812,27 @@ class KeyboardDeviceTest {
             val location = IntArray(2)
             view.getLocationOnScreen(location)
             bounds = Rect(location[0], location[1], location[0] + view.width, location[1] + view.height)
+            localX = view.width * .05f
+            localY = view.height * .125f
+            canvasKeyboard = view
         }
         val keyboardBounds = requireNotNull(bounds)
-        val x = (keyboardBounds.left + keyboardBounds.width() * .05f).toInt()
-        val y = (keyboardBounds.top + keyboardBounds.height() * .125f).toInt()
         val down = android.os.SystemClock.uptimeMillis()
-        injectTouch(MotionEvent.ACTION_DOWN, x, y, down)
+        fun dispatch(action: Int) = instrumentation.runOnMainSync {
+            val event = MotionEvent.obtain(down, android.os.SystemClock.uptimeMillis(), action, localX, localY, 0)
+            event.source = InputDevice.SOURCE_TOUCHSCREEN
+            try {
+                assertTrue("Synthetic key preview touch must reach the Canvas", canvasKeyboard!!.dispatchTouchEvent(event))
+            } finally {
+                event.recycle()
+            }
+        }
+        dispatch(MotionEvent.ACTION_DOWN)
         screenshot(name)
-        injectTouch(MotionEvent.ACTION_CANCEL, x, y, down)
+        dispatch(MotionEvent.ACTION_CANCEL)
         assertEditor(before)
         val directory = File(instrumentation.targetContext.getExternalFilesDir(null), "aeix-tests").apply { mkdirs() }
-        File(directory, "key-preview-geometry.txt").appendText("$name bounds=$keyboardBounds touch=($x,$y)\n")
+        File(directory, "key-preview-geometry.txt").appendText("$name bounds=$keyboardBounds localTouch=($localX,$localY)\n")
     }
     private fun editorText(): String {
         var text = ""
