@@ -12,8 +12,8 @@ android {
         applicationId = "org.aeix.ime"
         minSdk = 23
         targetSdk = 35
-        versionCode = 21
-        versionName = "0.3.7"
+        versionCode = 22
+        versionName = "0.4.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         ndk { abiFilters += listOf("arm64-v8a", "x86_64") }
         externalNativeBuild {

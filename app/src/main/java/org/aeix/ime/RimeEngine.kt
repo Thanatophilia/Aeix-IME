@@ -8,7 +8,8 @@ import java.util.concurrent.Executors
 
 internal object NativeRime {
     init { System.loadLibrary("aeix_rime") }
-    @JvmStatic external fun open(shared: String, user: String): Long
+    @JvmStatic external fun open(shared: String, user: String, schema: String): Long
+    @JvmStatic external fun selectSchema(session: Long, schema: String): Array<String>
     @JvmStatic external fun key(session: Long, key: Int): Array<String>
     @JvmStatic external fun select(session: Long, index: Int): Array<String>
     @JvmStatic external fun selectCandidate(session: Long, index: Int): Array<String>
@@ -72,7 +73,11 @@ internal data class RimeCandidateBatch(val candidates: List<RimeCandidate>, val 
 }
 
 /** All librime calls and initial dictionary deployment run on one worker. */
-internal class RimeEngine(context: Context, onReady: (Result<String>) -> Unit) {
+internal class RimeEngine(
+    context: Context,
+    private val schema: String = InputModePrefs.getSchema(context),
+    onReady: (Result<String>) -> Unit
+) {
     private val app = context.applicationContext
     private val main = Handler(Looper.getMainLooper())
     private var session = 0L // worker only
@@ -90,9 +95,18 @@ internal class RimeEngine(context: Context, onReady: (Result<String>) -> Unit) {
                             File(shared, name).outputStream().use { output -> input.copyTo(output) }
                         }
                     }
-                    marker.writeText("aeix-pinyin-1")
+                    marker.writeText("aeix-rime-assets-2")
+                } else if (marker.readText() != "aeix-rime-assets-2") {
+                    // Existing installs already have the large dictionary. Refresh only the
+                    // schema index and the new Xiaohe schema when upgrading this asset set.
+                    for (name in listOf("default.yaml", "aeix_flypy.schema.yaml")) {
+                        app.assets.open("rime/$name").use { input ->
+                            File(shared, name).outputStream().use { output -> input.copyTo(output) }
+                        }
+                    }
+                    marker.writeText("aeix-rime-assets-2")
                 }
-                session = NativeRime.open(shared.absolutePath, user.absolutePath)
+                session = NativeRime.open(shared.absolutePath, user.absolutePath, schema)
                 NativeRime.version()
             }
             main.post { if (!closed) onReady(result) }
@@ -100,6 +114,8 @@ internal class RimeEngine(context: Context, onReady: (Result<String>) -> Unit) {
     }
 
     fun key(key: Int, callback: (Result<RimeState>) -> Unit) = submit(callback) { NativeRime.key(session, key) }
+    fun selectSchema(schema: String, callback: (Result<RimeState>) -> Unit) =
+        submit(callback) { NativeRime.selectSchema(session, schema) }
     fun select(index: Int, callback: (Result<RimeState>) -> Unit) = submit(callback) { NativeRime.select(session, index) }
     fun selectCandidate(index: Int, callback: (Result<RimeState>) -> Unit) =
         submit(callback) { NativeRime.selectCandidate(session, index) }

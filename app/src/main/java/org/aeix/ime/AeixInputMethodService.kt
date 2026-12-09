@@ -24,6 +24,8 @@ class AeixInputMethodService : InputMethodService() {
     private var keyboard: AeixKeyboardView? = null
     private var spacingPreferences: SharedPreferences? = null
     private var spacingListener: SharedPreferences.OnSharedPreferenceChangeListener? = null
+    private var inputModePreferences: SharedPreferences? = null
+    private var inputModeListener: SharedPreferences.OnSharedPreferenceChangeListener? = null
     private var topBar: KeyboardTopBar? = null
     private var expandedCandidates: ExpandedCandidateView? = null
     private var inputArea: InputAreaView? = null
@@ -53,17 +55,47 @@ class AeixInputMethodService : InputMethodService() {
     override fun onCreate() {
         super.onCreate()
         startEngine()
+        inputModePreferences = getSharedPreferences(InputModePrefs.FILE, MODE_PRIVATE)
+        inputModeListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+            if (key == InputModePrefs.SCHEMA_KEY) applyInputMode()
+        }.also { inputModePreferences?.registerOnSharedPreferenceChangeListener(it) }
     }
 
     private fun startEngine() {
         engineReady = false
         engineError = false
         engine?.close()
-        engine = RimeEngine(this) { result ->
+        engine = RimeEngine(this, InputModePrefs.getSchema(this)) { result ->
             engineReady = result.isSuccess
             engineError = result.isFailure
             result.exceptionOrNull()?.let { Log.e("Aeix-Rime", "Offline engine initialization failed", it) }
             if (engineError) pending.clear()
+            renderComposition()
+            drain()
+        }
+    }
+
+    private fun applyInputMode() {
+        val activeEngine = engine ?: return
+        pending.clear()
+        resetComposition()
+        engineReady = false
+        engineError = false
+        activeEngine.selectSchema(InputModePrefs.getSchema(this)) { result ->
+            if (engine !== activeEngine) return@selectSchema
+            result.fold(
+                onSuccess = { updated ->
+                    state = updated
+                    engineReady = true
+                    engineError = false
+                },
+                onFailure = { error ->
+                    Log.e("Aeix-Rime", "Cannot switch pinyin schema", error)
+                    state = null
+                    engineReady = false
+                    engineError = true
+                }
+            )
             renderComposition()
             drain()
         }
@@ -259,6 +291,9 @@ class AeixInputMethodService : InputMethodService() {
         spacingPreferences?.let { prefs -> spacingListener?.let(prefs::unregisterOnSharedPreferenceChangeListener) }
         spacingPreferences = null
         spacingListener = null
+        inputModePreferences?.let { prefs -> inputModeListener?.let(prefs::unregisterOnSharedPreferenceChangeListener) }
+        inputModePreferences = null
+        inputModeListener = null
         inputGeneration++
         pending.clear()
         preeditPopup?.close()
@@ -471,7 +506,8 @@ class AeixInputMethodService : InputMethodService() {
         connection.beginBatchEdit()
         try {
             if (updated.commit.isNotEmpty()) connection.commitText(updated.commit, 1)
-            if (updated.input.isNotEmpty()) connection.setComposingText(updated.input.replace("'", ""), 1)
+            val composingText = updated.preedit.ifEmpty { updated.input }.replace("'", "")
+            if (composingText.isNotEmpty()) connection.setComposingText(composingText, 1)
             else {
                 if (wasComposing && updated.commit.isEmpty()) connection.setComposingText("", 1)
                 connection.finishComposingText()

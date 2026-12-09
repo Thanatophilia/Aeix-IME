@@ -8,6 +8,7 @@ import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
 import android.view.Gravity
+import android.view.View
 import android.view.ViewGroup
 import android.view.WindowInsets
 import android.view.WindowManager
@@ -16,6 +17,8 @@ import android.view.inputmethod.InputMethodManager
 import android.widget.Button
 import android.widget.EditText
 import android.widget.LinearLayout
+import android.widget.RadioButton
+import android.widget.RadioGroup
 import android.widget.TextView
 import android.widget.SeekBar
 
@@ -42,7 +45,7 @@ class KeyboardPreviewActivity : Activity() {
             }
         }
         root.addView(TextView(this).apply {
-            text = if (landscape) "Aeix IME · 0.3.7" else "Aeix IME · 0.3.7\n离线全拼、中英文与符号输入测试"
+            text = if (landscape) "Aeix IME · 0.4.0" else "Aeix IME · 0.4.0\n离线全拼、小鹤双拼、中英文与符号输入测试"
             textSize = 18f
             setTextColor(Color.DKGRAY)
         })
@@ -56,6 +59,40 @@ class KeyboardPreviewActivity : Activity() {
             setOnClickListener { (getSystemService(INPUT_METHOD_SERVICE) as InputMethodManager).showInputMethodPicker() }
         }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         root.addView(buttons)
+        val modeRow = LinearLayout(this).apply {
+            gravity = Gravity.CENTER_VERTICAL
+            addView(TextView(this@KeyboardPreviewActivity).apply {
+                text = "中文输入方式："
+                textSize = 14f
+                setTextColor(Color.DKGRAY)
+            })
+        }
+        val modeGroup = RadioGroup(this).apply { orientation = LinearLayout.HORIZONTAL }
+        val fullPinyin = RadioButton(this).apply {
+            id = View.generateViewId()
+            text = "全拼"
+            contentDescription = "全拼输入模式"
+            textSize = 14f
+        }
+        val flypy = RadioButton(this).apply {
+            id = View.generateViewId()
+            text = "小鹤双拼"
+            contentDescription = "小鹤双拼输入模式"
+            textSize = 14f
+        }
+        modeGroup.addView(fullPinyin)
+        modeGroup.addView(flypy)
+        modeGroup.check(if (InputModePrefs.getSchema(this) == InputModePrefs.FLYPY_SCHEMA) flypy.id else fullPinyin.id)
+        modeGroup.setOnCheckedChangeListener { _, checkedId ->
+            when (checkedId) {
+                fullPinyin.id -> InputModePrefs.setSchema(this, InputModePrefs.FULL_PINYIN_SCHEMA)
+                flypy.id -> InputModePrefs.setSchema(this, InputModePrefs.FLYPY_SCHEMA)
+            }
+        }
+        modeRow.addView(modeGroup, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        if (landscape) {
+            buttons.addView(modeRow, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 2f))
+        } else root.addView(modeRow)
         fun heightControl(
             title: String,
             description: String,
@@ -141,7 +178,7 @@ class KeyboardPreviewActivity : Activity() {
         val editor = EditText(this).apply {
             id = android.R.id.edit
             contentDescription = "Aeix test editor"
-            hint = "在此测试拼音、中英文和符号"
+            hint = "在此测试全拼、小鹤双拼、中英文和符号"
             gravity = Gravity.TOP or Gravity.START
             textSize = 20f
             inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE

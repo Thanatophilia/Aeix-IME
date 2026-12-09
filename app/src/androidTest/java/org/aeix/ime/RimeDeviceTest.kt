@@ -18,7 +18,7 @@ class RimeDeviceTest {
         var ready: Result<String>? = null
         val initialized = CountDownLatch(1)
         instrumentation.runOnMainSync {
-            engine = RimeEngine(instrumentation.targetContext) { result -> ready = result; initialized.countDown() }
+            engine = RimeEngine(instrumentation.targetContext, InputModePrefs.FULL_PINYIN_SCHEMA) { result -> ready = result; initialized.countDown() }
         }
         assertTrue("Offline dictionary deployment timed out", initialized.await(90, TimeUnit.SECONDS))
         assertEquals("1.18.0", ready!!.getOrThrow())
@@ -188,7 +188,7 @@ class RimeDeviceTest {
         val initialized = CountDownLatch(1)
         var ready: Result<String>? = null
         instrumentation.runOnMainSync {
-            engine = RimeEngine(instrumentation.targetContext) { result -> ready = result; initialized.countDown() }
+            engine = RimeEngine(instrumentation.targetContext, InputModePrefs.FULL_PINYIN_SCHEMA) { result -> ready = result; initialized.countDown() }
         }
         assertTrue("Offline dictionary deployment timed out", initialized.await(90, TimeUnit.SECONDS))
         ready!!.getOrThrow()
@@ -219,6 +219,64 @@ class RimeDeviceTest {
             val selected = awaitState { engine!!.selectCandidate(12, it) }
             assertEquals("Absolute selection must commit a candidate outside the first page", offPage.text, selected.commit)
             assertEquals("", selected.input)
+        } finally { engine!!.close() }
+    }
+
+    @Test fun xiaoheDoublePinyinUsesTheBundledDictionaryOfflineAndCanSwitchModes() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        var engine: RimeEngine? = null
+        val initialized = CountDownLatch(1)
+        var ready: Result<String>? = null
+        instrumentation.runOnMainSync {
+            engine = RimeEngine(instrumentation.targetContext, InputModePrefs.FLYPY_SCHEMA) {
+                ready = it
+                initialized.countDown()
+            }
+        }
+        assertTrue("Offline dictionary deployment timed out", initialized.await(90, TimeUnit.SECONDS))
+        assertEquals("1.18.0", ready!!.getOrThrow())
+
+        fun awaitState(action: ((Result<RimeState>) -> Unit) -> Unit): RimeState {
+            val done = CountDownLatch(1)
+            var result: Result<RimeState>? = null
+            action { result = it; done.countDown() }
+            assertTrue("Rime operation timed out", done.await(10, TimeUnit.SECONDS))
+            return result!!.getOrThrow()
+        }
+
+        fun key(code: Int) = awaitState { engine!!.key(code, it) }
+        fun choices(): List<RimePinyinChoice> {
+            val done = CountDownLatch(1)
+            var result: Result<List<RimePinyinChoice>>? = null
+            engine!!.pinyinChoices { result = it; done.countDown() }
+            assertTrue("Double-pinyin reading request timed out", done.await(10, TimeUnit.SECONDS))
+            return result!!.getOrThrow()
+        }
+
+        try {
+            var state: RimeState? = null
+            for (letter in "nihc") state = key(letter.code)
+            assertEquals("Double-pinyin composition must retain its typed Xiaohe code", "nihc", state!!.input)
+            assertEquals("The preedit must show decoded full pinyin", "nihao",
+                state!!.preedit.replace("'", ""))
+            assertTrue("Xiaohe nihc must convert to 你好 with the existing offline dictionary",
+                state!!.candidates.contains("你好"))
+            val ni = choices().firstOrNull { it.text == "ni" }
+            assertNotNull("Candidate syllable extraction must work with the Xiaohe prism", ni)
+            val selectedNi = awaitState { engine!!.selectPinyinChoice("nihc", ni!!, it) }
+            assertEquals("Selecting a reading must preserve the double-pinyin code", "nihc", selectedNi.input)
+            assertTrue("The reading lock must leave 你好 available", selectedNi.candidates.contains("你好"))
+            assertTrue("The next Xiaohe code must expose the hao reading", choices().any { it.text == "hao" })
+            assertEquals("Backspace first undoes the reading lock", "nihc", key(RimeEngine.BACKSPACE).input)
+            val rawPinyin = awaitState { engine!!.finish(false, it) }
+            assertEquals("Raw pinyin commits must use the displayed full spelling, not Xiaohe codes", "nihao", rawPinyin.commit)
+            assertEquals("Committing raw pinyin clears the double-pinyin code", "", rawPinyin.input)
+
+            val switched = awaitState { engine!!.selectSchema(InputModePrefs.FULL_PINYIN_SCHEMA, it) }
+            assertEquals("Switching to full pinyin clears the old composition", "", switched.input)
+            for (letter in "nihao") state = key(letter.code)
+            assertEquals("Full pinyin must remain available after switching back", "nihao", state!!.input)
+            assertTrue("Full pinyin still converts with the bundled dictionary", state!!.candidates.contains("你好"))
         } finally { engine!!.close() }
     }
 }

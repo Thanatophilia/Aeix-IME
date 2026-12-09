@@ -676,11 +676,38 @@ class KeyboardDeviceTest {
         keyboard()
         assertToolbar(stable, "Keyboard reopened")
         device.findObject(By.desc("输入法设置")).click()
-        assertTrue("Toolbar settings must open the height settings", device.wait(Until.hasObject(By.desc("竖屏输入区高度百分比")), 5000))
+        assertTrue("Toolbar settings must expose input-mode choices", device.wait(Until.hasObject(By.desc("小鹤双拼输入模式")), 5000))
         assertEditor(text)
+        device.findObject(By.desc("小鹤双拼输入模式")).click()
+        assertEquals(InputModePrefs.FLYPY_SCHEMA, InputModePrefs.getSchema(instrumentation.targetContext))
         focusEditor()
         keyboard()
         assertToolbar(stable, "Returned from settings")
+        setEditorText("")
+        val chinese = instrumentation.targetContext.getSharedPreferences("input-language", android.content.Context.MODE_PRIVATE)
+            .getBoolean("chinese", false)
+        if (!chinese) tap(.28f, 3)
+        typePinyin("nihc")
+        awaitPreeditBounds("nihao")
+        assertEditor("nihao")
+        val hello = device.wait(Until.findObject(By.desc("候选 1 你好")), 5000)
+        assertNotNull("Xiaohe double pinyin must show 你好 as a candidate", hello)
+        hello!!.click()
+        assertEditor("你好")
+
+        device.findObject(By.desc("输入法设置")).click()
+        assertTrue("Settings must retain the full-pinyin mode", device.wait(Until.hasObject(By.desc("全拼输入模式")), 5000))
+        device.findObject(By.desc("全拼输入模式")).click()
+        assertEquals(InputModePrefs.FULL_PINYIN_SCHEMA, InputModePrefs.getSchema(instrumentation.targetContext))
+        focusEditor()
+        keyboard()
+        assertToolbar(assertHeight(false), "Returned to full pinyin")
+        setEditorText("")
+        typePinyin("nihao")
+        assertTrue("Switching back must restore full-pinyin conversion",
+            device.wait(Until.hasObject(By.desc("候选 1 你好")), 5000))
+        device.findObject(By.desc("候选 1 你好")).click()
+        assertEditor("你好")
     }
     private fun doubleTap(x: Int, y: Int) {
         // Preserve the physical tap interval regardless of emulator dispatch load.
@@ -864,6 +891,7 @@ class KeyboardDeviceTest {
 
     @Test fun realImePortraitAndLandscape() {
         try {
+            InputModePrefs.setSchema(instrumentation.targetContext, InputModePrefs.FULL_PINYIN_SCHEMA)
             device.setOrientationNatural()
             setSpacing(0)
             device.executeShellCommand("ime enable org.aeix.ime/.AeixInputMethodService")

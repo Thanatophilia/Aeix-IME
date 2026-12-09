@@ -75,7 +75,7 @@ void fail(JNIEnv* env, const std::exception& error) {
 }  // namespace
 
 extern "C" JNIEXPORT jlong JNICALL
-Java_org_aeix_ime_NativeRime_open(JNIEnv* env, jclass, jstring shared, jstring user) {
+Java_org_aeix_ime_NativeRime_open(JNIEnv* env, jclass, jstring shared, jstring user, jstring schema) {
     try {
         if (!initialized) {
             shared_path = path_string(env, shared);
@@ -85,7 +85,7 @@ Java_org_aeix_ime_NativeRime_open(JNIEnv* env, jclass, jstring shared, jstring u
             traits.user_data_dir = user_path.c_str();
             traits.distribution_name = "Aeix IME";
             traits.distribution_code_name = "aeix";
-            traits.distribution_version = "0.2.0";
+            traits.distribution_version = "0.4.0";
             traits.app_name = "rime.aeix";
             traits.log_dir = "";
             traits.min_log_level = 2;
@@ -97,13 +97,28 @@ Java_org_aeix_ime_NativeRime_open(JNIEnv* env, jclass, jstring shared, jstring u
         }
         auto session = api()->create_session();
         if (!session) throw std::runtime_error("Cannot create Rime session");
-        if (!api()->select_schema(session, "aeix_pinyin")) {
+        const auto schema_id = path_string(env, schema);
+        if (!api()->select_schema(session, schema_id.c_str())) {
             api()->destroy_session(session);
-            throw std::runtime_error("Cannot load bundled full-pinyin schema");
+            throw std::runtime_error("Cannot load selected pinyin schema: " + schema_id);
         }
         api()->set_option(session, "ascii_mode", False);
         return static_cast<jlong>(session);
     } catch (const std::exception& error) { fail(env, error); return 0; }
+}
+
+extern "C" JNIEXPORT jobjectArray JNICALL
+Java_org_aeix_ime_NativeRime_selectSchema(JNIEnv* env, jclass, jlong session, jstring schema) {
+    try {
+        const auto schema_id = path_string(env, schema);
+        aeix::ClearPinyinChoices(static_cast<uintptr_t>(session));
+        api()->clear_composition(session);
+        if (!api()->select_schema(session, schema_id.c_str())) {
+            throw std::runtime_error("Cannot load selected pinyin schema: " + schema_id);
+        }
+        api()->set_option(session, "ascii_mode", False);
+        return snapshot(env, session, True);
+    } catch (const std::exception& error) { fail(env, error); return nullptr; }
 }
 
 extern "C" JNIEXPORT jobjectArray JNICALL
@@ -229,7 +244,14 @@ Java_org_aeix_ime_NativeRime_finish(JNIEnv* env, jclass, jlong session, jboolean
             api()->commit_composition(session);
             aeix::ClearPinyinChoices(static_cast<uintptr_t>(session));
         } else {
-            if (const char* input = api()->get_input(session)) raw = input;
+            RIME_STRUCT(RimeContext, context);
+            if (api()->get_context(session, &context)) {
+                if (context.composition.preedit) raw = context.composition.preedit;
+                api()->free_context(&context);
+            }
+            if (raw.empty()) {
+                if (const char* input = api()->get_input(session)) raw = input;
+            }
             raw.erase(std::remove(raw.begin(), raw.end(), '\''), raw.end());
             aeix::ClearPinyinChoices(static_cast<uintptr_t>(session));
             api()->clear_composition(session);
