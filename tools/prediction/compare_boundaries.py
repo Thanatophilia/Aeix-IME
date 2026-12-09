@@ -72,8 +72,7 @@ def main():
     with (args.out / 'ranked-pairs.tsv').open(encoding='utf-8') as audit:
         expected = collections.defaultdict(list)
         for line in audit:
-            context, word, score = line.rstrip('
-').split('	')
+            context, word, score = line.rstrip().split(chr(9))
             expected[context].append((word, int(score)))
     assert ranked['all_splits'] == dict(expected)
     head = sorted(words, key=lambda word: (-words[word], word))[:1000]
@@ -93,8 +92,7 @@ def main():
         c: {p: [w for w, _ in ranked[p].get(c, [])[:10]] for p in POLICIES}
         for c in contexts}
     summary['counts'] = counts
-    (args.out / 'boundary-comparison.json').write_text(json.dumps(summary, ensure_ascii=False, indent=2) + '
-')
+    (args.out / "boundary-comparison.json").write_text(json.dumps(summary, ensure_ascii=False, indent=2) + chr(10))
     lines = ['# Boundary-policy diagnostic', '',
              'Post-hoc comparison prompted by the first run; this is not held-out prediction accuracy.', '',
              '- all_splits: keep every vocabulary-valid split.',
@@ -120,10 +118,8 @@ def main():
         lines.append('| ' + key + ' | ' + ' | '.join(rows) + ' |')
     lines += ['', '## Limits', '',
               'Frequency products favor common words and may discard valid rare word boundaries. Unique-only filtering also removes genuine alternate continuations. Neither policy can identify a uniquely valid vocabulary split that is nevertheless a fragment of a single lexical word. Model wording and segmentation quality still need review. See boundary-comparison.json for a deterministic 100-context audit. No alternate policy is installed in the APK.', '']
-    (args.out / 'BOUNDARY-COMPARISON.md').write_text('
-'.join(lines), encoding='utf-8')
+    (args.out / "BOUNDARY-COMPARISON.md").write_text(chr(10).join(lines), encoding="utf-8")
     print(json.dumps({p: {k: v for k, v in summary[p].items() if k not in ('examples',)} for p in POLICIES}, ensure_ascii=False, indent=2))
 
 if __name__ == '__main__':
     main()
-
