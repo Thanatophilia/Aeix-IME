@@ -244,14 +244,20 @@ Java_org_aeix_ime_NativeRime_finish(JNIEnv* env, jclass, jlong session, jboolean
             api()->commit_composition(session);
             aeix::ClearPinyinChoices(static_cast<uintptr_t>(session));
         } else {
-            RIME_STRUCT(RimeContext, context);
-            if (api()->get_context(session, &context)) {
-                if (context.composition.preedit) raw = context.composition.preedit;
-                api()->free_context(&context);
+            RIME_STRUCT(RimeStatus, status);
+            const bool has_status = api()->get_status(session, &status);
+            const bool double_pinyin = has_status && status.schema_id &&
+                std::string(status.schema_id) == "aeix_flypy";
+            if (double_pinyin) {
+                RIME_STRUCT(RimeContext, context);
+                if (api()->get_context(session, &context)) {
+                    if (context.composition.preedit) raw = context.composition.preedit;
+                    api()->free_context(&context);
+                }
+            } else if (const char* input = api()->get_input(session)) {
+                raw = input;
             }
-            if (raw.empty()) {
-                if (const char* input = api()->get_input(session)) raw = input;
-            }
+            if (has_status) api()->free_status(&status);
             raw.erase(std::remove(raw.begin(), raw.end(), '\''), raw.end());
             aeix::ClearPinyinChoices(static_cast<uintptr_t>(session));
             api()->clear_composition(session);
