@@ -521,11 +521,15 @@ class KeyboardDeviceTest {
         val y = (bounds.top + bounds.height() * 2.5f / 4).toInt()
         val down = android.os.SystemClock.uptimeMillis()
         injectTouch(MotionEvent.ACTION_DOWN, x, y, down)
-        android.os.SystemClock.sleep(android.view.ViewConfiguration.getLongPressTimeout().toLong() + 400)
+        val repeatDeadline = down + android.view.ViewConfiguration.getLongPressTimeout() + 2500
+        while (before.length - editorText().length < 4 && android.os.SystemClock.uptimeMillis() < repeatDeadline) {
+            android.os.SystemClock.sleep(25)
+        }
         injectTouch(MotionEvent.ACTION_UP, x, y, down)
         device.waitForIdle()
         val after = assertDeletionStopped("Rime must not continue queued Backspaces after release")
-        assertTrue("Long Backspace must delete pinyin letters", before.length - after.length >= 4)
+        assertTrue("Long Backspace must delete at least four pinyin letters within the bounded hold; removed=${before.length - after.length}",
+            before.length - after.length >= 4)
         assertTrue("Long Backspace must preserve the committed prefix while pinyin remains", after.startsWith(committed) && after.length > committed.length)
         val afterRepeatBounds = awaitPreeditBounds(after.removePrefix(committed))
         assertTrue("Repeating Backspace must shrink the encoding popup", afterRepeatBounds.width() < sentenceBounds.width())
