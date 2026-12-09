@@ -29,13 +29,14 @@ internal data class RimeState(
     val preedit: String,
     val page: Int,
     val lastPage: Boolean,
-    val candidates: List<String>
+    val candidates: List<String>,
+    val displayInput: String
 ) {
     companion object {
         fun parse(values: Array<String>): RimeState {
             check(values.size >= 6) { "Invalid Rime state" }
             return RimeState(values[0] == "1", values[1], values[2], values[3],
-                values[4].toInt(), values[5] == "1", values.drop(6))
+                values[4].toInt(), values[5] == "1", values.drop(6), values[2])
         }
     }
 }
@@ -81,6 +82,7 @@ internal class RimeEngine(
     private val app = context.applicationContext
     private val main = Handler(Looper.getMainLooper())
     private var session = 0L // worker only
+    private var currentSchema = schema // worker only
     @Volatile private var closed = false
 
     init {
@@ -115,7 +117,9 @@ internal class RimeEngine(
 
     fun key(key: Int, callback: (Result<RimeState>) -> Unit) = submit(callback) { NativeRime.key(session, key) }
     fun selectSchema(schema: String, callback: (Result<RimeState>) -> Unit) =
-        submit(callback) { NativeRime.selectSchema(session, schema) }
+        submit(callback) {
+            NativeRime.selectSchema(session, schema).also { currentSchema = schema }
+        }
     fun select(index: Int, callback: (Result<RimeState>) -> Unit) = submit(callback) { NativeRime.select(session, index) }
     fun selectCandidate(index: Int, callback: (Result<RimeState>) -> Unit) =
         submit(callback) { NativeRime.selectCandidate(session, index) }
@@ -129,7 +133,8 @@ internal class RimeEngine(
             if (closed) return@execute
             val result = runCatching {
                 check(session != 0L) { "Rime is not ready" }
-                RimePinyinChoice.parse(NativeRime.pinyinChoices(session))
+                val choices = RimePinyinChoice.parse(NativeRime.pinyinChoices(session))
+                choices
             }
             main.post { if (!closed) callback(result) }
         }
@@ -149,7 +154,14 @@ internal class RimeEngine(
     private fun submit(callback: (Result<RimeState>) -> Unit, operation: () -> Array<String>) {
         worker.execute {
             if (closed) return@execute
-            val result = runCatching { check(session != 0L) { "Rime is not ready" }; RimeState.parse(operation()) }
+            val result = runCatching {
+                check(session != 0L) { "Rime is not ready" }
+                val state = RimeState.parse(operation())
+                if (currentSchema == InputModePrefs.FLYPY_SCHEMA) {
+                    state.copy(commit = state.commit.replace(" ", ""),
+                        displayInput = state.preedit.replace(" ", "").replace("'", ""))
+                } else state.copy(displayInput = state.input.replace("'", ""))
+            }
             main.post { if (!closed) callback(result) }
         }
     }

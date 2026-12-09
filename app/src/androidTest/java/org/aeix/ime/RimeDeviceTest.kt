@@ -258,7 +258,9 @@ class RimeDeviceTest {
             for (letter in "nihc") state = key(letter.code)
             assertEquals("Double-pinyin composition must retain its typed Xiaohe code", "nihc", state!!.input)
             assertEquals("The preedit must show decoded full pinyin", "nihao",
-                state!!.preedit.replace("'", ""))
+                state!!.preedit.replace(" ", "").replace("'", ""))
+            assertEquals("The editor's display spelling must omit Rime syllable delimiters", "nihao",
+                state!!.displayInput)
             assertTrue("Xiaohe nihc must convert to 你好 with the existing offline dictionary",
                 state!!.candidates.contains("你好"))
             val ni = choices().firstOrNull { it.text == "ni" }
@@ -277,6 +279,12 @@ class RimeDeviceTest {
             for (letter in "nihao") state = key(letter.code)
             assertEquals("Full pinyin must remain available after switching back", "nihao", state!!.input)
             assertTrue("Full pinyin still converts with the bundled dictionary", state!!.candidates.contains("你好"))
+
+            awaitState { engine!!.selectSchema(InputModePrefs.FLYPY_SCHEMA, it) }
+            for (letter in "vsgo") state = key(letter.code)
+            assertEquals("Xiaohe initials and finals must map to zhongguo", "zhongguo",
+                state!!.preedit.replace(" ", "").replace("'", ""))
+            assertTrue("Xiaohe vsgo must offer 中国", state!!.candidates.contains("中国"))
         } finally { engine!!.close() }
     }
 }

@@ -506,7 +506,7 @@ class AeixInputMethodService : InputMethodService() {
         connection.beginBatchEdit()
         try {
             if (updated.commit.isNotEmpty()) connection.commitText(updated.commit, 1)
-            val composingText = updated.preedit.ifEmpty { updated.input }.replace("'", "")
+            val composingText = updated.displayInput
             if (composingText.isNotEmpty()) connection.setComposingText(composingText, 1)
             else {
                 if (wasComposing && updated.commit.isEmpty()) connection.setComposingText("", 1)
