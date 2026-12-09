@@ -87,16 +87,12 @@ class KeyboardPreviewActivity : Activity() {
             control.addView(slider)
             return control
         }
-        val heightControls = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        heightControls.addView(heightControl(
+        val portraitHeightControl = heightControl(
             "竖屏高度", "竖屏输入区高度百分比", KeyboardHeightPrefs.getPortrait(this)
-        ) { KeyboardHeightPrefs.setPortrait(this, it) },
-            LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-        heightControls.addView(heightControl(
+        ) { KeyboardHeightPrefs.setPortrait(this, it) }
+        val landscapeHeightControl = heightControl(
             "横屏高度", "横屏输入区高度百分比", KeyboardHeightPrefs.getLandscape(this)
-        ) { KeyboardHeightPrefs.setLandscape(this, it) },
-            LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-        root.addView(heightControls)
+        ) { KeyboardHeightPrefs.setLandscape(this, it) }
         val spacingControl = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         val spacingLabel = TextView(this).apply {
             textSize = 14f
@@ -119,12 +115,29 @@ class KeyboardPreviewActivity : Activity() {
         spacingLabel.text = "底部留白：${spacingSlider.progress}dp"
         spacingControl.addView(spacingLabel)
         spacingControl.addView(spacingSlider)
-        root.addView(spacingControl)
-        root.addView(TextView(this).apply {
-            text = "竖屏与横屏分别设置；高度不含系统导航区和底部留白"
-            textSize = 12f
-            setTextColor(Color.DKGRAY)
-        })
+        if (landscape) {
+            val controls = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+            controls.addView(portraitHeightControl,
+                LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+            controls.addView(landscapeHeightControl,
+                LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+            controls.addView(spacingControl,
+                LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+            root.addView(controls)
+        } else {
+            val heightControls = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+            heightControls.addView(portraitHeightControl,
+                LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+            heightControls.addView(landscapeHeightControl,
+                LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+            root.addView(heightControls)
+            root.addView(spacingControl)
+            root.addView(TextView(this).apply {
+                text = "竖屏与横屏分别设置；高度不含系统导航区和底部留白"
+                textSize = 12f
+                setTextColor(Color.DKGRAY)
+            })
+        }
         val editor = EditText(this).apply {
             id = android.R.id.edit
             contentDescription = "Aeix test editor"
