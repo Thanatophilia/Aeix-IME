@@ -14,7 +14,7 @@ Build an Android input method with an independent, customizable keyboard fronten
 - Keep the idle toolbar and active candidate row in the same permanent top-bar slot. The preedit remains a separate floating popup above that area.
 - Validate behavior on real Android IME windows, in portrait and landscape, with gesture and three-button navigation.
 
-## Current baseline: v0.3.5
+## Current baseline: v0.3.6
 
 The previous tagged release is v0.2.3. The current implementation redesigns the expanded candidate page as a scrollable browser over Rime's full candidate sequence.
 
@@ -43,6 +43,10 @@ The expanded page's left rail reads real syllable choices from the bundled Rime 
 ## Completed in v0.3.5: initial pinyin choices and touch targets
 
 The left rail includes Rime abbreviation spellings, so initial-only input can offer full syllable choices when the bundled prism provides them. Selecting an initial choice and then typing the remaining letters extends that same reading. Each pinyin row fills the rail and has a 48 dp touch target. Keyboard height defaults to 34% in portrait and 49% in landscape; existing 34% landscape defaults migrate once to 49% while other saved values remain intact.
+
+## Completed in v0.3.6: backspace cancels syllable locks first
+
+Each backspace press first removes the most recent manually chosen syllable boundary while keeping the typed pinyin intact. Further presses undo earlier boundaries; normal letter deletion begins only after all manual boundaries have been removed.
 
 ## Next: offline double pinyin
 

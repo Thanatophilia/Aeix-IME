@@ -275,6 +275,26 @@ bool SelectPinyinChoice(uintptr_t session_id, const std::string& expected_input,
     return false;
 }
 
+bool UndoLastPinyinChoice(uintptr_t session_id) {
+    const auto session = rime::Service::instance().GetSession(session_id);
+    if (!session || !session->context() || !session->schema()) return false;
+    auto* context = session->context();
+    auto* current = CurrentLock(context, session->schema());
+    if (!current || current->chosen.empty()) return false;
+
+    const auto previous = *current;
+    const auto previous_composition = context->composition();
+    auto updated = previous;
+    updated.chosen.pop_back();
+    if (updated.chosen.empty()) locks.erase(context);
+    else locks[context] = std::move(updated);
+
+    if (context->RefreshNonConfirmedComposition()) return true;
+    locks[context] = previous;
+    context->set_composition(rime::Composition(previous_composition));
+    return false;
+}
+
 void ClearPinyinChoices(uintptr_t session_id) {
     const auto session = rime::Service::instance().GetSession(session_id);
     if (session && session->context()) locks.erase(session->context());

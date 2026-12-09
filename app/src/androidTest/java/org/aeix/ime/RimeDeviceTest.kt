@@ -97,10 +97,29 @@ class RimeDeviceTest {
             val selectedInitial = selectPinyin("n", ni!!)
             assertEquals("Selecting a syllable from an initial keeps the raw code", "n", selectedInitial.input)
             assertTrue("The selected initial reading must leave candidates available", selectedInitial.candidates.isNotEmpty())
+            assertTrue("The ni reading must be selected before undo", pinyinChoices().any { it.text == "ni" && it.selected })
+            val undoInitial = key(RimeEngine.BACKSPACE)
+            assertEquals("Backspace first undoes an initial reading choice", "n", undoInitial.input)
+            assertTrue("Undoing a reading must remain a consumed Backspace", undoInitial.consumed)
+            assertEquals("Undoing the reading restores all initial options and clears selection",
+                initialChoices, pinyinChoices())
+            assertEquals("The next Backspace deletes the initial", "",
+                key(RimeEngine.BACKSPACE).input)
+
+            key('n'.code)
+            val lockedNi = pinyinChoices().first { it.text == "ni" }
+            selectPinyin("n", lockedNi)
             val completedInitial = key('i'.code)
             assertEquals("Typing the rest of the chosen syllable must complete its locked span", "ni", completedInitial.input)
             assertTrue("The continued ni reading must remain decodable", completedInitial.candidates.contains("你"))
-            assertEquals("Backspace must return to the initial without a stale reading lock", "n",
+            assertEquals("Backspace first undoes the continued reading", "ni",
+                key(RimeEngine.BACKSPACE).input)
+            val continuedChoices = pinyinChoices()
+            assertTrue("Undoing the continued reading restores the full syllable option",
+                continuedChoices.any { it.text == "ni" })
+            assertFalse("Undoing the continued reading must remove the selection",
+                continuedChoices.any { it.selected })
+            assertEquals("The next Backspace removes the last typed letter", "n",
                 key(RimeEngine.BACKSPACE).input)
             assertEquals("Deleting the initial must clear the reading", "",
                 key(RimeEngine.BACKSPACE).input)
@@ -120,6 +139,19 @@ class RimeDeviceTest {
             val selectedFinal = selectPinyin("xian", an)
             assertEquals("Second-syllable selection keeps the composition raw", "xian", selectedFinal.input)
             assertTrue("The xi + an reading must remain decodable", selectedFinal.candidates.isNotEmpty())
+            assertTrue("The an reading must be selected before undo", pinyinChoices().any { it.text == "an" && it.selected })
+            assertEquals("Backspace undoes the most recent syllable choice", "xian",
+                key(RimeEngine.BACKSPACE).input)
+            assertTrue("Undoing the final syllable restores that pinyin choice without selection",
+                pinyinChoices().any { it.text == "an" && !it.selected })
+            assertEquals("The next Backspace undoes the preceding syllable choice", "xian",
+                key(RimeEngine.BACKSPACE).input)
+            val unsegmented = pinyinChoices()
+            assertTrue("Undoing all choices restores the xi reading", unsegmented.any { it.text == "xi" })
+            assertTrue("Undoing all choices restores the full xian reading", unsegmented.any { it.text == "xian" })
+            assertFalse("Undoing all choices clears every selected pinyin", unsegmented.any { it.selected })
+            assertEquals("Only the following Backspace deletes the raw pinyin", "xia",
+                key(RimeEngine.BACKSPACE).input)
         } finally { engine!!.close() }
     }
 

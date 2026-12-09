@@ -109,6 +109,9 @@ Java_org_aeix_ime_NativeRime_open(JNIEnv* env, jclass, jstring shared, jstring u
 extern "C" JNIEXPORT jobjectArray JNICALL
 Java_org_aeix_ime_NativeRime_key(JNIEnv* env, jclass, jlong session, jint key) {
     try {
+        if (key == 0xff08 && aeix::UndoLastPinyinChoice(static_cast<uintptr_t>(session))) {
+            return snapshot(env, session, True);
+        }
         const auto consumed = api()->process_key(session, key, 0);
         const auto input = api()->get_input(session);
         if (!input || !*input) aeix::ClearPinyinChoices(static_cast<uintptr_t>(session));

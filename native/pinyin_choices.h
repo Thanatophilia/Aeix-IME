@@ -27,6 +27,7 @@ struct PinyinChoice {
 std::vector<PinyinChoice> ReadPinyinChoices(uintptr_t session);
 bool SelectPinyinChoice(uintptr_t session, const std::string& expected_input,
                         int syllable, size_t start, size_t end);
+bool UndoLastPinyinChoice(uintptr_t session);
 void ClearPinyinChoices(uintptr_t session);
 
 // Called by the pinned script translator so selection restricts decoding,
