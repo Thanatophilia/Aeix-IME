@@ -115,3 +115,7 @@ Before treating builds as stable end-user releases:
 - Keep the offline guarantee and Android device checks in the release validation.
 
 The signing setup and project license remain open decisions. The v0.2.3 GitHub asset is a debug APK for testing.
+
+## Prediction-data evaluation outcome
+
+The [pinned-data experiment](docs/prediction-evaluation/README.md) has completed successfully in cloud CI. The baseline index covers 107,356 contexts and 1,016,673 inferred relations, with a 17.46 MiB SQLite file (7.15 MiB gzip). Size and indexed lookup are feasible, but vocabulary-only reconstruction of the model's missing word boundaries produces fragments; unique-split and dominant-frequency filters do not resolve the quality problem. No production prediction dataset has been selected and v0.4.6 remains the Android baseline. Next, evaluate traceable data with explicit previous-word / next-word boundaries, then integrate the candidate-bar state after data review.

@@ -16,3 +16,5 @@ The manually dispatched Offline prediction data experiment GitHub workflow runs 
 The model stores concatenated text rather than explicit word boundaries. Inferred splits can be ambiguous; the report counts them. Essay validates words and breaks rank ties, without injecting word-prefix completions. This experiment has no held-out accuracy corpus and makes no Android latency claim. Review sample quality before shipping data or implementing the candidate-bar UI.
 
 Generated outputs and downloaded data belong outside the repository. The artifact carries LGPL-3.0 model/vocabulary notices and BSD source-reference notices. APK distribution is a separate implementation step; the project final license remains undecided.
+
+The completed [evaluation report](../../docs/prediction-evaluation/README.md) records the measurements and three boundary-policy comparisons. The current inferred-boundary data did not meet the quality bar for APK integration. The next data step is to evaluate sources that preserve the previous-word / next-word boundary.
