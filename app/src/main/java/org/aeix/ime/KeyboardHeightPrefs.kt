@@ -13,34 +13,50 @@ internal object KeyboardHeightPrefs {
     const val DEFAULT_PORTRAIT_PERCENT = 34
     const val DEFAULT_LANDSCAPE_PERCENT = 49
 
-    private fun key(context: Context) = if (
-        context.resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
-    ) "height_percent_landscape" else "height_percent_portrait"
-
-    private fun defaultPercent(context: Context) = if (
-        context.resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
-    ) DEFAULT_LANDSCAPE_PERCENT else DEFAULT_PORTRAIT_PERCENT
+    private const val PORTRAIT_KEY = "height_percent_portrait"
+    private const val LANDSCAPE_KEY = "height_percent_landscape"
 
     private fun migrateLandscapeDefault(context: Context) {
         val prefs = context.getSharedPreferences("keyboard-layout", Context.MODE_PRIVATE)
-        if (context.resources.configuration.orientation != Configuration.ORIENTATION_LANDSCAPE ||
-            prefs.getBoolean("landscape_default_49_migrated", false)) return
+        if (prefs.getBoolean("landscape_default_49_migrated", false)) return
         val edit = prefs.edit().putBoolean("landscape_default_49_migrated", true)
-        if (prefs.getInt("height_percent_landscape", DEFAULT_LANDSCAPE_PERCENT) == DEFAULT_PORTRAIT_PERCENT) {
-            edit.putInt("height_percent_landscape", DEFAULT_LANDSCAPE_PERCENT)
+        if (prefs.getInt(LANDSCAPE_KEY, DEFAULT_LANDSCAPE_PERCENT) == DEFAULT_PORTRAIT_PERCENT) {
+            edit.putInt(LANDSCAPE_KEY, DEFAULT_LANDSCAPE_PERCENT)
         }
         edit.apply()
     }
 
-    fun get(context: Context): Int {
+    fun getPortrait(context: Context): Int = context.getSharedPreferences("keyboard-layout", Context.MODE_PRIVATE)
+        .getInt(PORTRAIT_KEY, DEFAULT_PORTRAIT_PERCENT).coerceIn(MIN_PERCENT, MAX_PERCENT)
+
+    fun getLandscape(context: Context): Int {
         migrateLandscapeDefault(context)
         return context.getSharedPreferences("keyboard-layout", Context.MODE_PRIVATE)
-            .getInt(key(context), defaultPercent(context)).coerceIn(MIN_PERCENT, MAX_PERCENT)
+            .getInt(LANDSCAPE_KEY, DEFAULT_LANDSCAPE_PERCENT).coerceIn(MIN_PERCENT, MAX_PERCENT)
+    }
+
+    fun get(context: Context): Int = if (
+        context.resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
+    ) getLandscape(context) else getPortrait(context)
+
+    fun setPortrait(context: Context, percent: Int) {
+        context.getSharedPreferences("keyboard-layout", Context.MODE_PRIVATE).edit()
+            .putInt(PORTRAIT_KEY, percent.coerceIn(MIN_PERCENT, MAX_PERCENT)).apply()
+    }
+
+    fun setLandscape(context: Context, percent: Int) {
+        context.getSharedPreferences("keyboard-layout", Context.MODE_PRIVATE).edit()
+            .putInt(LANDSCAPE_KEY, percent.coerceIn(MIN_PERCENT, MAX_PERCENT))
+            .putBoolean("landscape_default_49_migrated", true)
+            .apply()
     }
 
     fun set(context: Context, percent: Int) {
-        context.getSharedPreferences("keyboard-layout", Context.MODE_PRIVATE).edit()
-            .putInt(key(context), percent.coerceIn(MIN_PERCENT, MAX_PERCENT)).apply()
+        if (context.resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE) {
+            setLandscape(context, percent)
+        } else {
+            setPortrait(context, percent)
+        }
     }
 
     // Window/display bounds remain stable while the IME resizes the editor.

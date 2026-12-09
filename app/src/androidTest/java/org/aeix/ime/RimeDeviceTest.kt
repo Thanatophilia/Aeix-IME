@@ -152,6 +152,33 @@ class RimeDeviceTest {
             assertFalse("Undoing all choices clears every selected pinyin", unsegmented.any { it.selected })
             assertEquals("Only the following Backspace deletes the raw pinyin", "xia",
                 key(RimeEngine.BACKSPACE).input)
+
+            var cleared = key(RimeEngine.BACKSPACE)
+            cleared = key(RimeEngine.BACKSPACE)
+            cleared = key(RimeEngine.BACKSPACE)
+            assertEquals("The test composition must clear before hui", "", cleared.input)
+            for (letter in "hui") state = key(letter.code)
+            val huiChoices = pinyinChoices()
+            assertTrue("hui must retain its actual full-pinyin reading", huiChoices.any { it.text == "hui" })
+            assertTrue("The pinyin rail must be limited to readings represented by the active candidate page",
+                huiChoices.size <= state!!.candidates.size)
+            val selectedIndex = huiChoices.lastIndex
+            val selectedHui = selectPinyin("hui", huiChoices[selectedIndex])
+            assertEquals("Choosing a hui reading must preserve raw pinyin", "hui", selectedHui.input)
+            val lockedHuiChoices = pinyinChoices()
+            assertEquals("Selecting a reading must not reorder the rail",
+                huiChoices.map { it.copy(selected = false) },
+                lockedHuiChoices.map { it.copy(selected = false) })
+            assertTrue("The selected reading must stay in its original rail position",
+                lockedHuiChoices[selectedIndex].selected)
+            assertEquals("Backspace first undoes the hui reading", "hui",
+                key(RimeEngine.BACKSPACE).input)
+            assertEquals("Undo restores the same fixed pinyin order",
+                huiChoices.map { it.copy(selected = false) }, pinyinChoices())
+            cleared = key(RimeEngine.BACKSPACE)
+            cleared = key(RimeEngine.BACKSPACE)
+            cleared = key(RimeEngine.BACKSPACE)
+            assertEquals("The hui test composition must clear", "", cleared.input)
         } finally { engine!!.close() }
     }
 

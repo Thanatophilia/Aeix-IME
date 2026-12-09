@@ -27,6 +27,7 @@ struct ReadingLock {
     std::string confirmed_text;
     size_t confirmed = 0;
     std::vector<PinyinChoice> chosen;
+    std::map<size_t, std::vector<PinyinChoice>> rail_choices;
 };
 
 std::string Delimiters(rime::Schema* schema);
@@ -56,6 +57,8 @@ ReadingLock* CurrentLock(rime::Context* context, rime::Schema* schema) {
         locks.erase(found);
         return nullptr;
     }
+    const bool input_changed = lock.input != input;
+    if (input_changed) lock.rail_choices.clear();
     size_t shared = 0;
     while (shared < input.size() && shared < lock.input.size() && input[shared] == lock.input[shared]) ++shared;
     std::vector<bool> extended(lock.chosen.size(), false);
@@ -121,8 +124,8 @@ std::string Delimiters(rime::Schema* schema) {
     return result;
 }
 
-std::map<int, size_t> CandidateReadingOrder(rime::Context* context, size_t start,
-                                           const ReadingLock* lock) {
+std::map<int, size_t> CandidateReadingOrder(rime::Context* context, rime::Schema* schema,
+                                           size_t start, const ReadingLock* lock) {
     std::map<int, size_t> order;
     for (const auto& segment : context->composition()) {
         if (!segment.menu || start < segment.start || start >= segment.end) continue;
@@ -132,7 +135,8 @@ std::map<int, size_t> CandidateReadingOrder(rime::Context* context, size_t start
                 if (choice.start >= segment.start && choice.end <= start) ++syllable_index;
             }
         }
-        for (size_t index = 0; index < 64; ++index) {
+        const auto page_size = schema ? static_cast<size_t>(schema->page_size()) : 9;
+        for (size_t index = 0; index < page_size; ++index) {
             const auto candidate = segment.GetCandidateAt(index);
             if (!candidate) break;
             const auto genuine = rime::Candidate::GetGenuineCandidate(candidate);
@@ -155,6 +159,8 @@ std::vector<PinyinChoice> OptionsAt(rime::Context* context, rime::Schema* schema
     size_t begin = start;
     while (begin < caret && delimiters.find(input[begin]) != std::string::npos) ++begin;
     if (begin >= caret) return {};
+    const auto candidate_order = CandidateReadingOrder(context, schema, start, lock);
+    if (candidate_order.empty()) return {};
     std::vector<rime::Prism::Match> matches;
     dictionary->prism()->CommonPrefixSearch(input.substr(begin, caret - begin), &matches);
     std::vector<PinyinChoice> result;
@@ -166,7 +172,8 @@ std::vector<PinyinChoice> OptionsAt(rime::Context* context, rime::Schema* schema
              !spelling.exhausted(); spelling.Next()) {
             const auto properties = spelling.properties();
             const auto id = spelling.syllable_id();
-            if (properties.type > rime::kAbbreviation || properties.is_correction ||
+            if ((properties.type > rime::kAbbreviation && !properties.is_correction) ||
+                candidate_order.find(id) == candidate_order.end() ||
                 !seen.emplace(end, id).second) continue;
             auto label = dictionary->primary_table()->GetSyllableById(id);
             if (label.empty()) continue;
@@ -184,7 +191,6 @@ std::vector<PinyinChoice> OptionsAt(rime::Context* context, rime::Schema* schema
         return choice.abbreviated &&
             fully_spelled.find({choice.start, choice.syllable}) != fully_spelled.end();
     }), result.end());
-    const auto candidate_order = CandidateReadingOrder(context, start, lock);
     std::stable_sort(result.begin(), result.end(), [&](const auto& a, const auto& b) {
         const auto rank = [&](const auto& choice) {
             const auto it = candidate_order.find(choice.syllable);
@@ -193,6 +199,10 @@ std::vector<PinyinChoice> OptionsAt(rime::Context* context, rime::Schema* schema
         if (rank(a) != rank(b)) return rank(a) < rank(b);
         return a.end != b.end ? a.end > b.end : a.label < b.label;
     });
+    std::set<int> unique_readings;
+    result.erase(std::remove_if(result.begin(), result.end(), [&](const auto& choice) {
+        return !unique_readings.emplace(choice.syllable).second;
+    }), result.end());
     return result;
 }
 
@@ -203,11 +213,28 @@ std::vector<PinyinChoice> Options(rime::Context* context, rime::Schema* schema,
     if (confirmed >= context->caret_pos()) return {};
     auto lock = CurrentLock(context, schema);
     if (lock) {
+        const auto cached_options = [&](size_t start, std::vector<PinyinChoice>* result) {
+            const auto cached = lock->rail_choices.find(start);
+            if (cached == lock->rail_choices.end()) return false;
+            *result = cached->second;
+            for (auto& choice : *result) {
+                choice.selected = std::any_of(lock->chosen.begin(), lock->chosen.end(),
+                    [&](const auto& selected) {
+                        return selected.start == choice.start && selected.end == choice.end &&
+                               selected.syllable == choice.syllable;
+                    });
+            }
+            return true;
+        };
         const auto& last = lock->chosen.back();
         if (last.end < context->caret_pos()) {
+            std::vector<PinyinChoice> cached;
+            if (cached_options(last.end, &cached)) return cached;
             auto next = OptionsAt(context, schema, dictionary, last.end, lock);
             if (!next.empty()) return next;
         }
+        std::vector<PinyinChoice> cached;
+        if (cached_options(last.start, &cached)) return cached;
         return OptionsAt(context, schema, dictionary, last.start, lock);
     }
     return OptionsAt(context, schema, dictionary, confirmed, nullptr);
@@ -263,7 +290,12 @@ bool SelectPinyinChoice(uintptr_t session_id, const std::string& expected_input,
     auto updated = current ? *current : ReadingLock{context->input(), session->schema()->schema_id(),
         ConfirmedText(context), context->composition().GetConfirmedPosition(), {}};
     while (!updated.chosen.empty() && updated.chosen.back().start >= start) updated.chosen.pop_back();
-    updated.chosen.push_back(*choice);
+    const auto selected_choice = *choice;
+    auto rail_order = options;
+    for (auto& item : rail_order) item.selected = false;
+    updated.rail_choices.erase(updated.rail_choices.lower_bound(start), updated.rail_choices.end());
+    updated.rail_choices[start] = std::move(rail_order);
+    updated.chosen.push_back(selected_choice);
     const auto old = locks.find(context);
     const bool had_previous = old != locks.end();
     const auto previous = had_previous ? old->second : ReadingLock{};

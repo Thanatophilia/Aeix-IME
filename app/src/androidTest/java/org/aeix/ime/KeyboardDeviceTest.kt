@@ -672,7 +672,7 @@ class KeyboardDeviceTest {
         keyboard()
         assertToolbar(stable, "Keyboard reopened")
         device.findObject(By.desc("输入法设置")).click()
-        assertTrue("Toolbar settings must open the existing settings screen", device.wait(Until.hasObject(By.desc("输入区高度百分比")), 5000))
+        assertTrue("Toolbar settings must open the height settings", device.wait(Until.hasObject(By.desc("竖屏输入区高度百分比")), 5000))
         assertEditor(text)
         focusEditor()
         keyboard()
@@ -836,14 +836,17 @@ class KeyboardDeviceTest {
         error("unreachable")
     }
 
-    private fun adjustHeightSlider(percent: Int) {
+    private fun adjustHeightSlider(landscape: Boolean, percent: Int) {
         instrumentation.runOnMainSync {
+            val description = if (landscape) "横屏输入区高度百分比" else "竖屏输入区高度百分比"
             val slider = WindowInspector.getGlobalWindowViews().firstNotNullOfOrNull { root ->
-                findView(root) { it.contentDescription == "输入区高度百分比" }
-            } ?: error("Height percentage slider is missing")
+                findView(root) { it.contentDescription == description }
+            } ?: error("$description slider is missing")
             assertTrue(slider.performAccessibilityAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_SET_PROGRESS.id,
                 Bundle().apply { putFloat(AccessibilityNodeInfo.ACTION_ARGUMENT_PROGRESS_VALUE, (percent - 20).toFloat()) }))
-            assertEquals("Slider must save the new percentage", percent, KeyboardHeightPrefs.get(instrumentation.targetContext))
+            val stored = if (landscape) KeyboardHeightPrefs.getLandscape(instrumentation.targetContext)
+                else KeyboardHeightPrefs.getPortrait(instrumentation.targetContext)
+            assertEquals("The $description slider must save its own percentage", percent, stored)
         }
     }
 
@@ -871,8 +874,13 @@ class KeyboardDeviceTest {
             assertHeight(false)
             screenshot("portrait-height-34-percent")
             assertToolbar(assertHeight(false), "Initial English keyboard")
+            assertNotNull("A separate landscape height slider must be visible in portrait",
+                device.wait(Until.findObject(By.desc("横屏输入区高度百分比")), 5000))
+            adjustHeightSlider(landscape = true, percent = 42)
+            assertEquals(34, KeyboardHeightPrefs.getPortrait(instrumentation.targetContext))
+            assertHeight(false, 34)
             for (percent in listOf(20, 35, 50, 34)) {
-                adjustHeightSlider(percent)
+                adjustHeightSlider(landscape = false, percent = percent)
                 assertHeight(false, percent)
                 assertBottomSpacing(0)
             }
@@ -953,6 +961,7 @@ class KeyboardDeviceTest {
             keyboard()
             assertEquals("A legacy landscape default must migrate to 49%", 49,
                 KeyboardHeightPrefs.get(instrumentation.targetContext))
+            assertEquals(49, KeyboardHeightPrefs.getLandscape(instrumentation.targetContext))
             assertBottomSpacing(0, landscape = true)
             device.waitForIdle()
             assertHeight(true)
@@ -963,7 +972,7 @@ class KeyboardDeviceTest {
             verifyBackspaceRepeat(landscape = true)
             verifyPreeditWidthLimit(landscape = true)
             verifyFullPinyin(landscape = true)
-            adjustHeightSlider(40)
+            adjustHeightSlider(landscape = true, percent = 40)
             assertHeight(true, 40)
             device.setOrientationNatural()
             device.waitForIdle()

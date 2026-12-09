@@ -14,7 +14,7 @@ Build an Android input method with an independent, customizable keyboard fronten
 - Keep the idle toolbar and active candidate row in the same permanent top-bar slot. The preedit remains a separate floating popup above that area.
 - Validate behavior on real Android IME windows, in portrait and landscape, with gesture and three-button navigation.
 
-## Current baseline: v0.3.6
+## Current baseline: v0.3.7
 
 The previous tagged release is v0.2.3. The current implementation redesigns the expanded candidate page as a scrollable browser over Rime's full candidate sequence.
 
@@ -23,7 +23,7 @@ The previous tagged release is v0.2.3. The current implementation redesigns the 
 - Tap the language key to switch English/Chinese; long-press it to open Android's input-method picker.
 - Offline full pinyin through bundled librime and a simplified-Chinese dictionary, with a shared candidate/toolbar slot, candidate paging, and a floating pinyin preedit.
 - The preedit popup grows with typed letters, shrinks when deleted, and is capped at the available keyboard width. It does not contribute to keyboard height or resize the app.
-- Keyboard height defaults to 34% in portrait and 49% in landscape and is adjustable from 20% to 50%. Portrait and landscape heights are stored separately. System navigation insets and adjustable bottom spacing are handled outside the keyboard-height budget.
+- Keyboard height defaults to 34% in portrait and 49% in landscape and is adjustable from 20% to 50% with separate, simultaneously visible launcher sliders. Portrait and landscape heights are stored separately. System navigation insets and adjustable bottom spacing are handled outside the keyboard-height budget.
 - Android 35 emulator checks cover offline operation, portrait/landscape, gesture/three-button navigation, keyboard geometry, and preedit resizing.
 
 ## Completed in v0.3.2: candidate browser redesign
@@ -48,6 +48,10 @@ The left rail includes Rime abbreviation spellings, so initial-only input can of
 
 Each backspace press first removes the most recent manually chosen syllable boundary while keeping the typed pinyin intact. Further presses undo earlier boundaries; normal letter deletion begins only after all manual boundaries have been removed.
 
+## Completed in v0.3.7: candidate-derived pinyin rail and separate height controls
+
+The pinyin rail is built from the syllable codes represented in Rime's active candidate page, deduplicated in candidate order. Real correction readings remain eligible when Rime supplies a matching candidate. Selecting a reading filters candidates and highlights the corresponding rail row without moving its position; the order is held stable until the raw input changes. The launcher displays separate portrait and landscape height sliders at the same time, both adjustable from 20% to 50%, with defaults of 34% and 49% respectively.
+
 ## Next: offline double pinyin
 
 Add double-pinyin input while preserving full pinyin. Both modes must work with the bundled engine and dictionary without network access.
@@ -58,6 +62,10 @@ Add double-pinyin input while preserving full pinyin. Both modes must work with 
 - Add device checks for scheme mapping, candidate conversion, editing, mode switching, and offline operation.
 
 The initial double-pinyin scheme or schemes have not yet been chosen.
+
+## Then: offline next-word prediction
+
+After a candidate commits a word, show likely next words in the permanent candidate-bar slot. For example, after `wo` is committed as “我”, the bar offers the next-word predictions. This is a post-commit prediction state, separate from pinyin composition and spelling correction; the pinyin rail is hidden while no pinyin is being composed. Keep prediction available offline. The local prediction data/model and whether user history is learned remain open decisions.
 
 ## Then: customizable key size and layout
 
