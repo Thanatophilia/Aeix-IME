@@ -199,7 +199,8 @@ class KeyboardDeviceTest {
         val bounds = button!!.visibleBounds
         assertTrue("Candidate page action $description must receive its tap", device.click(bounds.centerX(), bounds.centerY()))
     }
-    private data class CandidateViewport(val first: Int, val last: Int, val count: Int, val bounds: Rect)
+    private data class CandidateViewport(val first: Int, val last: Int, val count: Int, val bounds: Rect,
+        val firstTop: Int)
 
     private fun awaitCandidatePageSettled(expanded: Boolean) {
         val deadline = android.os.SystemClock.uptimeMillis() + 5000
@@ -279,8 +280,11 @@ class KeyboardDeviceTest {
             if (positions.isEmpty()) return@runOnMainSync
             val location = IntArray(2)
             list.getLocationOnScreen(location)
-            result = CandidateViewport(positions.minOrNull()!!, positions.maxOrNull()!!, list.adapter!!.itemCount,
-                Rect(location[0], location[1], location[0] + list.width, location[1] + list.height))
+            val first = positions.minOrNull()!!
+            val firstView = list.layoutManager!!.findViewByPosition(first) ?: return@runOnMainSync
+            result = CandidateViewport(first, positions.maxOrNull()!!, list.adapter!!.itemCount,
+                Rect(location[0], location[1], location[0] + list.width, location[1] + list.height),
+                list.layoutManager!!.getDecoratedTop(firstView))
         }
         return result
     }
@@ -486,12 +490,30 @@ class KeyboardDeviceTest {
         val offPageCandidate = device.wait(Until.findObject(By.descStartsWith("展开候选 ${globalIndex + 1} ")), 5000)
             ?: error("An off-page Rime candidate must be visible")
         val offPageText = offPageCandidate.contentDescription.orEmpty().removePrefix("展开候选 ${globalIndex + 1} ")
+        assertCandidateCopyState(stable, scrolledViewport, committed + "ni", "Before candidate menu")
         offPageCandidate.longClick()
+        assertNotNull("Long press must open the candidate action menu",
+            device.wait(Until.findObject(By.text("复制候选词")), 5000))
+        assertCandidateCopyState(stable, scrolledViewport, committed + "ni", "Candidate menu open")
+        screenshot(if (landscape) "landscape-candidate-copy-menu" else "portrait-candidate-copy-menu")
+        device.pressBack()
+        assertTrue("Back must dismiss only the candidate menu",
+            device.wait(Until.gone(By.text("复制候选词")), 5000))
+        assertCandidateCopyState(stable, scrolledViewport, committed + "ni", "Candidate menu cancelled")
+        device.findObject(By.descStartsWith("展开候选 ${globalIndex + 1} ")).longClick()
         val copyAction = device.wait(Until.findObject(By.text("复制候选词")), 5000)
         assertNotNull("Long press must open the candidate action menu", copyAction)
         copyAction!!.click()
-        assertEditor(committed + "ni")
-        assertSameBarBounds(stable, "Expanded candidate list paging")
+        assertTrue("Copy must dismiss the candidate menu",
+            device.wait(Until.gone(By.text("复制候选词")), 5000))
+        instrumentation.runOnMainSync {
+            val clipboard = instrumentation.targetContext.getSystemService(android.content.Context.CLIPBOARD_SERVICE)
+                as android.content.ClipboardManager
+            assertEquals("Copy must put the selected candidate on the clipboard", offPageText,
+                clipboard.primaryClip?.getItemAt(0)?.text?.toString())
+        }
+        assertCandidateCopyState(stable, scrolledViewport, committed + "ni", "Candidate copied")
+        screenshot(if (landscape) "landscape-candidate-copied" else "portrait-candidate-copied")
         tapCandidate(globalIndex)
         assertEditor(committed + offPageText)
         repeat(offPageText.codePointCount(0, offPageText.length)) { tap(.925f, 2) }
@@ -590,6 +612,29 @@ class KeyboardDeviceTest {
         assertEquals("$stage must not increase app IME insets", expected.imeInset, actual.imeInset)
         val dir = File(instrumentation.targetContext.getExternalFilesDir(null), "aeix-tests").apply { mkdirs() }
         File(dir, "top-bar-geometry.txt").appendText("stage=$stage $actual\n")
+    }
+
+    private fun assertCandidateCopyState(expected: Geometry, viewport: CandidateViewport, text: String, stage: String) {
+        assertEditor(text)
+        assertSameBarBounds(expected, stage)
+        awaitCandidatePageSettled(true)
+        val actual = awaitCandidateViewport("$stage must retain the scrolled candidates") {
+            it.first == viewport.first && it.firstTop == viewport.firstTop
+        }
+        instrumentation.runOnMainSync {
+            val editor = testEditor()
+            val focused = editor.hasFocus()
+            val windowFocused = editor.hasWindowFocus()
+            val composingStart = android.view.inputmethod.BaseInputConnection.getComposingSpanStart(editor.text)
+            val composingEnd = android.view.inputmethod.BaseInputConnection.getComposingSpanEnd(editor.text)
+            val dir = File(instrumentation.targetContext.getExternalFilesDir(null), "aeix-tests").apply { mkdirs() }
+            File(dir, "candidate-copy-state.txt").appendText(
+                "stage=$stage landscape=${expected.screen.width() > expected.screen.height()} " +
+                    "editorFocused=$focused windowFocused=$windowFocused composing=($composingStart,$composingEnd) viewport=$actual\n")
+            assertTrue("$stage must keep the actual editor visible", editor.width > 0 && editor.height > 0)
+            assertTrue("$stage must keep focus on the editor", focused)
+            assertTrue("$stage must keep the composing pinyin active", composingStart >= 0 && composingEnd > composingStart)
+        }
     }
     // Non-touchable popup windows do not enter the accessibility window tree.
     // Inspect the actual attached views for both appearance and dismissal.

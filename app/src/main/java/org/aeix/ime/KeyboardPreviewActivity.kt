@@ -22,6 +22,7 @@ import android.widget.RadioGroup
 import android.widget.Switch
 import android.widget.TextView
 import android.widget.SeekBar
+import android.widget.ScrollView
 
 /** Setup and a real editor: the keyboard here is provided by the IME service. */
 class KeyboardPreviewActivity : Activity() {
@@ -36,6 +37,21 @@ class KeyboardPreviewActivity : Activity() {
             setBackgroundColor(Color.WHITE)
             setPadding(padding, padding, padding, padding)
         }
+        // Leave the real editor visible when settings exceed the space above the IME.
+        val settings = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        val settingsViewport = object : ScrollView(this) {
+            override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+                val available = View.MeasureSpec.getSize(heightMeasureSpec)
+                val editorSpace = minOf((96 * density).toInt(), available / 2)
+                val limit = (available - editorSpace).coerceAtLeast(0)
+                super.onMeasure(widthMeasureSpec, View.MeasureSpec.makeMeasureSpec(limit, View.MeasureSpec.AT_MOST))
+            }
+        }.apply {
+            isFocusable = false
+            addView(settings)
+        }
+        root.addView(settingsViewport, LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         if (Build.VERSION.SDK_INT >= 30) {
             window.setDecorFitsSystemWindows(false)
             root.setOnApplyWindowInsetsListener { view, insets ->
@@ -45,7 +61,7 @@ class KeyboardPreviewActivity : Activity() {
                 insets
             }
         }
-        root.addView(TextView(this).apply {
+        settings.addView(TextView(this).apply {
             text = if (landscape) "Aeix IME · 0.4.5" else "Aeix IME · 0.4.5\n离线全拼、小鹤双拼、中英文与符号输入测试"
             textSize = 18f
             setTextColor(Color.DKGRAY)
@@ -59,7 +75,7 @@ class KeyboardPreviewActivity : Activity() {
             text = "选择输入法"
             setOnClickListener { (getSystemService(INPUT_METHOD_SERVICE) as InputMethodManager).showInputMethodPicker() }
         }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-        root.addView(buttons)
+        settings.addView(buttons)
         val modeRow = LinearLayout(this).apply {
             gravity = Gravity.CENTER_VERTICAL
             addView(TextView(this@KeyboardPreviewActivity).apply {
@@ -100,10 +116,10 @@ class KeyboardPreviewActivity : Activity() {
             }
         }
         if (landscape) modeRow.addView(flypyHintsSwitch)
-        root.addView(modeRow)
+        settings.addView(modeRow)
         if (!landscape) {
-            root.addView(flypyHintsSwitch)
-            root.addView(TextView(this).apply {
+            settings.addView(flypyHintsSwitch)
+            settings.addView(TextView(this).apply {
                 text = "开启后，小鹤双拼键帽显示映射；关闭后显示数字与符号。全拼始终显示数字与符号。"
                 textSize = 12f
                 setTextColor(Color.DKGRAY)
@@ -176,16 +192,16 @@ class KeyboardPreviewActivity : Activity() {
                 LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
             controls.addView(spacingControl,
                 LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-            root.addView(controls)
+            settings.addView(controls)
         } else {
             val heightControls = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
             heightControls.addView(portraitHeightControl,
                 LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
             heightControls.addView(landscapeHeightControl,
                 LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-            root.addView(heightControls)
-            root.addView(spacingControl)
-            root.addView(TextView(this).apply {
+            settings.addView(heightControls)
+            settings.addView(spacingControl)
+            settings.addView(TextView(this).apply {
                 text = "竖屏与横屏分别设置；高度不含系统导航区和底部留白"
                 textSize = 12f
                 setTextColor(Color.DKGRAY)
