@@ -798,6 +798,17 @@ class KeyboardDeviceTest {
             event.recycle()
         }
     }
+    private fun captureKeyPreviewEvidence(name: String) {
+        val before = editorText()
+        val bounds = keyboard()
+        val x = (bounds.left + bounds.width() * .05f).toInt()
+        val y = (bounds.top + bounds.height() * .125f).toInt()
+        val down = android.os.SystemClock.uptimeMillis()
+        injectTouch(MotionEvent.ACTION_DOWN, x, y, down)
+        screenshot(name)
+        injectTouch(MotionEvent.ACTION_CANCEL, x, y, down)
+        assertEditor(before)
+    }
     private fun editorText(): String {
         var text = ""
         instrumentation.runOnMainSync { text = testEditor().text.toString() }
@@ -971,6 +982,7 @@ class KeyboardDeviceTest {
             assertNotNull("Test editor did not open", editor)
             focusEditor()
             keyboard()
+            captureKeyPreviewEvidence("portrait-key-preview")
             device.waitForIdle()
             android.os.SystemClock.sleep(300)
             assertHeight(false)
@@ -1072,6 +1084,7 @@ class KeyboardDeviceTest {
             device.waitForIdle()
             focusEditor()
             keyboard()
+            captureKeyPreviewEvidence("landscape-key-preview")
             assertEquals("A legacy landscape default must migrate to 49%", 49,
                 KeyboardHeightPrefs.get(instrumentation.targetContext))
             assertEquals(49, KeyboardHeightPrefs.getLandscape(instrumentation.targetContext))

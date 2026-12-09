@@ -85,7 +85,7 @@ Java_org_aeix_ime_NativeRime_open(JNIEnv* env, jclass, jstring shared, jstring u
             traits.user_data_dir = user_path.c_str();
             traits.distribution_name = "Aeix IME";
             traits.distribution_code_name = "aeix";
-            traits.distribution_version = "0.4.3";
+            traits.distribution_version = "0.4.4";
             traits.app_name = "rime.aeix";
             traits.log_dir = "";
             traits.min_log_level = 2;

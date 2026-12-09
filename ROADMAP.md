@@ -14,7 +14,7 @@ Build an Android input method with an independent, customizable keyboard fronten
 - Keep the idle toolbar and active candidate row in the same permanent top-bar slot. The preedit remains a separate floating popup above that area.
 - Validate behavior on real Android IME windows, in portrait and landscape, with gesture and three-button navigation.
 
-## Current baseline: v0.4.3
+## Current baseline: v0.4.4
 
 The previous tagged release is v0.2.3. The current implementation redesigns the expanded candidate page as a scrollable browser over Rime's full candidate sequence.
 
@@ -71,6 +71,10 @@ The candidate-page control now shares the rounded chevron drawable used by the t
 ## Completed in v0.4.3: Xiaohe key-mapping hints
 
 Letter keys show small digit and symbol hints, including 1–0 on Q–P. A persistent launcher switch, on by default, replaces those hints with Xiaohe double-pinyin key mappings while that schema is active. Turning the switch off restores the digit and symbol hints; full-pinyin mode always shows them. Device checks verify the live keyboard updates, saved preference, and full-pinyin behavior.
+
+## Completed in v0.4.4: pressed-key previews
+
+Text keys show a temporary enlarged character bubble while a finger is down. The preview follows the current letter case, clears immediately on release, slide-off, cancellation, or keyboard dismissal, and is drawn in the keyboard Canvas so it does not add a window or change keyboard geometry.
 
 ## Next: offline next-word prediction
 

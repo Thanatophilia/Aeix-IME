@@ -3,6 +3,7 @@ package org.aeix.ime
 import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Paint
+import android.graphics.Path
 import android.graphics.RectF
 import android.graphics.drawable.Drawable
 import android.view.MotionEvent
@@ -25,6 +26,7 @@ class AeixKeyboardView(context: Context) : View(context) {
     private var cells = emptyList<KeyCell>()
     private data class Touch(val cell: KeyCell, var consumed: Boolean = false)
     private val touches = mutableMapOf<Int, Touch>()
+    private var previewPointerId: Int? = null
     private var repeatingDeletePointerId: Int? = null
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -37,7 +39,24 @@ class AeixKeyboardView(context: Context) : View(context) {
         textAlign = Paint.Align.RIGHT
         typeface = android.graphics.Typeface.create("sans-serif", android.graphics.Typeface.NORMAL)
     }
+    private val previewFillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = 0xFFFDFEFF.toInt()
+        style = Paint.Style.FILL
+    }
+    private val previewOutlinePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = 0xFFB7C2D0.toInt()
+        style = Paint.Style.STROKE
+        strokeWidth = dp(1f)
+    }
+    private val previewTextPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = 0xFF20242A.toInt()
+        textAlign = Paint.Align.CENTER
+        typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL)
+        textSize = dp(27f)
+    }
+    private val previewPath = Path()
     private val rect = RectF()
+    private val previewRect = RectF()
     // Load once; draw vector paths at the key size without rasterising assets.
     private val shiftLowercaseIcon = requireNotNull(context.getDrawable(R.drawable.ic_key_shift))
     private val shiftUppercaseIcon = requireNotNull(context.getDrawable(R.drawable.ic_key_shift_filled))
@@ -164,6 +183,38 @@ class AeixKeyboardView(context: Context) : View(context) {
                 }
             }
         }
+        drawKeyPreview(canvas)
+    }
+    private fun drawKeyPreview(canvas: Canvas) {
+        val touch = previewPointerId?.let(touches::get) ?: return
+        val cell = touch.cell
+        if (touch.consumed || cell.key.action != KeyAction.TEXT) return
+
+        val label = if (caps && !symbols) cell.key.label.uppercase() else cell.key.label
+        val bubbleHeight = dp(44f)
+        val tailHeight = dp(9f)
+        val edge = dp(3f)
+        val width = (previewTextPaint.measureText(label) + dp(22f))
+            .coerceIn(dp(44f), minOf(dp(64f), this.width.toFloat() - edge * 2))
+        val centerX = (cell.left + cell.right) / 2f
+        val bubbleCenterX = centerX.coerceIn(edge + width / 2f, this.width - edge - width / 2f)
+        val top = maxOf(0f, cell.top - bubbleHeight - tailHeight)
+        previewRect.set(bubbleCenterX - width / 2f, top, bubbleCenterX + width / 2f, top + bubbleHeight)
+
+        val tailTipY = maxOf(previewRect.bottom + tailHeight, cell.top + dp(4f)).coerceAtMost(height - edge)
+        val tailHalfWidth = dp(7f)
+        previewPath.reset()
+        previewPath.moveTo(bubbleCenterX - tailHalfWidth, previewRect.bottom - dp(2f))
+        previewPath.lineTo(bubbleCenterX, tailTipY)
+        previewPath.lineTo(bubbleCenterX + tailHalfWidth, previewRect.bottom - dp(2f))
+        previewPath.close()
+        canvas.drawPath(previewPath, previewFillPaint)
+        canvas.drawPath(previewPath, previewOutlinePaint)
+        canvas.drawRoundRect(previewRect, dp(8f), dp(8f), previewFillPaint)
+        canvas.drawRoundRect(previewRect, dp(8f), dp(8f), previewOutlinePaint)
+
+        val baseline = previewRect.centerY() - (previewTextPaint.ascent() + previewTextPaint.descent()) / 2f
+        canvas.drawText(label, previewRect.centerX(), baseline, previewTextPaint)
     }
     private fun drawIcon(canvas: Canvas, icon: Drawable, bounds: RectF, locked: Boolean) {
         val size = minOf(dp(24f), bounds.width() * .7f, bounds.height() * .65f)
@@ -191,6 +242,7 @@ class AeixKeyboardView(context: Context) : View(context) {
                 cells.firstOrNull { it.contains(event.getX(index), event.getY(index)) }?.let {
                     val touch = Touch(it)
                     touches[id] = touch
+                    if (it.key.action == KeyAction.TEXT) previewPointerId = id
                     when (it.key.action) {
                         KeyAction.LANGUAGE -> postDelayed(longPress, ViewConfiguration.getLongPressTimeout().toLong())
                         KeyAction.DELETE -> {
@@ -210,6 +262,7 @@ class AeixKeyboardView(context: Context) : View(context) {
                     touches[event.getPointerId(i)]?.let { touch ->
                         if (!touch.cell.contains(event.getX(i), event.getY(i))) {
                             touch.consumed = true
+                            if (previewPointerId == event.getPointerId(i)) previewPointerId = null
                             when (touch.cell.key.action) {
                                 KeyAction.LANGUAGE -> removeCallbacks(longPress)
                                 KeyAction.DELETE -> if (repeatingDeletePointerId == event.getPointerId(i)) {
@@ -222,6 +275,7 @@ class AeixKeyboardView(context: Context) : View(context) {
                 }
             }
             MotionEvent.ACTION_UP, MotionEvent.ACTION_POINTER_UP -> {
+                if (previewPointerId == id) previewPointerId = null
                 touches.remove(id)?.let { touch ->
                     if (touch.cell.key.action == KeyAction.LANGUAGE) removeCallbacks(longPress)
                     if (touch.cell.key.action == KeyAction.DELETE && repeatingDeletePointerId == id) {
@@ -247,6 +301,7 @@ class AeixKeyboardView(context: Context) : View(context) {
         removeCallbacks(longPress)
         stopRepeatingDelete()
         touches.clear()
+        previewPointerId = null
     }
     override fun onCancelPendingInputEvents() {
         super.onCancelPendingInputEvents()
