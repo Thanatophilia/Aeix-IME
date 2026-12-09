@@ -6,6 +6,7 @@ import android.graphics.drawable.ColorDrawable
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
+import android.view.animation.AccelerateDecelerateInterpolator
 import android.widget.FrameLayout
 import android.widget.HorizontalScrollView
 import android.widget.ImageButton
@@ -29,7 +30,9 @@ internal class KeyboardTopBar(context: Context) : FrameLayout(context) {
     private val previous = pageButton("‹", "上一页候选")
     private val next = pageButton("›", "下一页候选")
     private var expanded = false
-    private val expand = toolButton(R.drawable.ic_toolbar_expand_candidates, "展开候选页") {
+    private var arrowInitialized = false
+    private var arrowExpanded = false
+    private val expand = toolButton(R.drawable.ic_candidate_toggle_arrow, "展开候选页") {
         if (expanded) onCollapseCandidates() else onExpandCandidates()
     }
     private val candidateRow = LinearLayout(context).apply {
@@ -83,7 +86,19 @@ internal class KeyboardTopBar(context: Context) : FrameLayout(context) {
         next.setOnClickListener { if (state != null) onPage(state, true) }
         expand.visibility = if (expanded || (composing && state!!.input.isNotEmpty() && state.candidates.isNotEmpty())) VISIBLE else GONE
         expand.contentDescription = if (expanded) "收起候选页" else "展开候选页"
-        expand.setImageResource(if (expanded) R.drawable.ic_candidate_collapse else R.drawable.ic_toolbar_expand_candidates)
+        if (!arrowInitialized) {
+            arrowInitialized = true
+            arrowExpanded = expanded
+            expand.rotation = if (expanded) -180f else 0f
+        } else if (arrowExpanded != expanded) {
+            arrowExpanded = expanded
+            expand.animate().cancel()
+            expand.animate()
+                .rotation(if (expanded) -180f else 0f)
+                .setDuration(240L)
+                .setInterpolator(AccelerateDecelerateInterpolator())
+                .start()
+        }
     }
 
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {

@@ -45,7 +45,7 @@ class KeyboardPreviewActivity : Activity() {
             }
         }
         root.addView(TextView(this).apply {
-            text = if (landscape) "Aeix IME · 0.4.0" else "Aeix IME · 0.4.0\n离线全拼、小鹤双拼、中英文与符号输入测试"
+            text = if (landscape) "Aeix IME · 0.4.1" else "Aeix IME · 0.4.1\n离线全拼、小鹤双拼、中英文与符号输入测试"
             textSize = 18f
             setTextColor(Color.DKGRAY)
         })

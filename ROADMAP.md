@@ -14,7 +14,7 @@ Build an Android input method with an independent, customizable keyboard fronten
 - Keep the idle toolbar and active candidate row in the same permanent top-bar slot. The preedit remains a separate floating popup above that area.
 - Validate behavior on real Android IME windows, in portrait and landscape, with gesture and three-button navigation.
 
-## Current baseline: v0.4.0
+## Current baseline: v0.4.1
 
 The previous tagged release is v0.2.3. The current implementation redesigns the expanded candidate page as a scrollable browser over Rime's full candidate sequence.
 
@@ -59,6 +59,10 @@ The pinyin rail is built from the syllable codes represented in Rime's active ca
 - Xiaohe key sequences use the existing bundled pinyin_simp dictionary. The floating preedit and raw-pinyin commit show decoded full spelling, and the candidate-derived pinyin rail, paging, Backspace, punctuation, and language switching share the existing frontend paths.
 - The adapted spelling and preedit mappings come from Rime's GPL-3.0 double-pinyin schema; its upstream license is included in the APK. The Aeix project license remains open for an owner decision.
 - Offline emulator checks cover `nihc` → `你好`, syllable choices, schema changes, and switching back to full pinyin.
+
+## Completed in v0.4.1: candidate expand arrow motion
+
+The candidate-page control uses the owner-supplied down arrow. Opening rotates it counterclockwise to the up state, and closing rotates it clockwise back to down, using the same 240 ms timing as the candidate drawer.
 
 ## Next: offline next-word prediction
 

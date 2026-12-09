@@ -10,7 +10,7 @@
 
 - 顶部键盘为 HTML/CSS 交互示意，不是真实截图，也不接入 Rime。候选词固定；部分示意按键禁用。
 - A 键帽为官网临时标识，不宣称是 Android 应用正式图标。
-- 按 main 核对：主分支 v0.4.0、minSdk 23、librime 1.18.0；公开 Release 为 v0.2.3 的 debug APK。
+- 按 main 核对：主分支 v0.4.1、minSdk 23、librime 1.18.0；公开 Release 为 v0.2.3 的 debug APK。
 - 页面不承诺稳定版或全机型验证；当前支持全拼与小鹤双拼，主题尚未提供。
 - 不附加第三方素材，不改变项目许可证。
 

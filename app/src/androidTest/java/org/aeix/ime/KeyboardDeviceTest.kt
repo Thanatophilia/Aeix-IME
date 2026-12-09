@@ -202,6 +202,8 @@ class KeyboardDeviceTest {
         val label = if (expanding) "展开候选页" else "收起候选页"
         var startY = 0f
         var drawerHeight = 0f
+        var startArrowRotation = 0f
+        var endArrowRotation = 0f
         val translations = mutableListOf<Float>()
         instrumentation.runOnMainSync {
             val area = WindowInspector.getGlobalWindowViews().firstNotNullOfOrNull { root ->
@@ -210,6 +212,7 @@ class KeyboardDeviceTest {
             area.onCandidateDrawerTranslation = { translations.add(it) }
             val control = findView(area.headerArea) { it.contentDescription == label && it.isClickable }
                 ?: error("Candidate drawer control $label is missing")
+            startArrowRotation = control.rotation
             assertTrue("Candidate drawer control $label must handle the action", control.performClick())
             val page = findView(area.keyboardArea) { it is ExpandedCandidateView } as? ExpandedCandidateView
                 ?: error("Expanded candidate page is missing")
@@ -224,6 +227,10 @@ class KeyboardDeviceTest {
             val area = WindowInspector.getGlobalWindowViews().firstNotNullOfOrNull { root ->
                 findView(root) { it is InputAreaView && it.isShown }
             } as? InputAreaView ?: error("IME input area is missing after drawer transition")
+            val finalLabel = if (expanding) "收起候选页" else "展开候选页"
+            val control = findView(area.headerArea) { it.contentDescription == finalLabel && it.isClickable }
+                ?: error("Candidate drawer control $finalLabel is missing after transition")
+            endArrowRotation = control.rotation
             area.onCandidateDrawerTranslation = null
         }
         assertTrue("Drawer must emit animated positions", translations.size > 2)
@@ -232,6 +239,10 @@ class KeyboardDeviceTest {
             translations.zipWithNext().any { (before, after) -> if (expanding) after > before else after < before })
         val expectedEnd = if (expanding) 0f else -drawerHeight
         assertEquals("Drawer must reach its requested edge", expectedEnd, translations.last(), 1f)
+        val expectedArrowStart = if (expanding) 0f else -180f
+        val expectedArrowEnd = if (expanding) -180f else 0f
+        assertEquals("Candidate arrow must start from the current direction", expectedArrowStart, startArrowRotation, 1f)
+        assertEquals("Candidate arrow must finish in the requested direction", expectedArrowEnd, endArrowRotation, 1f)
         val dir = File(instrumentation.targetContext.getExternalFilesDir(null), "aeix-tests").apply { mkdirs() }
         File(dir, "candidate-drawer-animation.txt").appendText("expanding=$expanding height=$drawerHeight positions=$translations\n")
     }

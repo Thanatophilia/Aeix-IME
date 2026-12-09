@@ -1,0 +1,10 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="1024"
+    android:viewportHeight="1024">
+    <!-- Converted from svg/down-arrow-svgrepo-com.svg. Rotation supplies the up state. -->
+    <path
+        android:fillColor="#FF404958"
+        android:pathData="M900.309333,337.024a36.266667,36.266667 0,0 0,-51.285333,0L512,674.048 174.976,337.024a36.266667,36.266667 0,0 0,-51.285333,51.285333l362.666666,362.666667a36.266667,36.266667 0,0 0,51.285334,0l362.666666,-362.666667a36.266667,36.266667 0,0 0,0,-51.285333z" />
+</vector>
