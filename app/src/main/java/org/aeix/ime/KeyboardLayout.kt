@@ -2,14 +2,38 @@ package org.aeix.ime
 
 /** Layout units are relative to the whole keyboard, independent of display density. */
 internal enum class KeyAction { TEXT, SHIFT, DELETE, SYMBOLS, COMMA, LANGUAGE, SPACE, PERIOD, ENTER }
-internal data class KeySpec(val label: String, val action: KeyAction, val weight: Float = 1f)
+internal data class KeySpec(
+    val label: String,
+    val action: KeyAction,
+    val weight: Float = 1f,
+    val symbolHint: String? = null,
+    val flypyHint: String? = null
+)
 internal data class KeyRow(val keys: List<KeySpec>, val leading: Float = 0f, val trailing: Float = 0f)
 internal data class KeyCell(val key: KeySpec, val left: Float, val top: Float, val right: Float, val bottom: Float) {
     fun contains(x: Float, y: Float) = x >= left && x < right && y >= top && y < bottom
 }
 
 internal object KeyboardLayout {
-    private fun textRow(labels: List<String>) = labels.map { KeySpec(it, KeyAction.TEXT) }
+    private val symbolHints = mapOf(
+        "q" to "1", "w" to "2", "e" to "3", "r" to "4", "t" to "5",
+        "y" to "6", "u" to "7", "i" to "8", "o" to "9", "p" to "0",
+        "a" to "@", "s" to "#", "d" to "\$", "f" to "%", "g" to "&",
+        "h" to "-", "j" to "+", "k" to "(", "l" to ")",
+        "z" to "?", "x" to "!", "c" to ",", "v" to ";", "b" to ":",
+        "n" to "\"", "m" to "'"
+    )
+    private val flypyHints = mapOf(
+        "q" to "iu", "w" to "ei", "e" to "e", "r" to "uan", "t" to "ue",
+        "y" to "un", "u" to "sh", "i" to "ch", "o" to "uo", "p" to "ie",
+        "a" to "a", "s" to "ong", "d" to "ai", "f" to "en", "g" to "eng",
+        "h" to "ang", "j" to "an", "k" to "ing", "l" to "iang",
+        "z" to "ou", "x" to "ia", "c" to "ao", "v" to "zh", "b" to "in",
+        "n" to "iao", "m" to "ian"
+    )
+    private fun textRow(labels: List<String>) = labels.map { label ->
+        KeySpec(label, KeyAction.TEXT, symbolHint = symbolHints[label], flypyHint = flypyHints[label])
+    }
     private val letters = listOf(
         KeyRow(textRow("qwertyuiop".map(Char::toString))),
         KeyRow(textRow("asdfghjkl".map(Char::toString)), leading = .5f, trailing = .5f),

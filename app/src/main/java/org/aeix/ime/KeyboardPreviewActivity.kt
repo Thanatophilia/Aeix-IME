@@ -19,6 +19,7 @@ import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.RadioButton
 import android.widget.RadioGroup
+import android.widget.Switch
 import android.widget.TextView
 import android.widget.SeekBar
 
@@ -45,7 +46,7 @@ class KeyboardPreviewActivity : Activity() {
             }
         }
         root.addView(TextView(this).apply {
-            text = if (landscape) "Aeix IME · 0.4.2" else "Aeix IME · 0.4.2\n离线全拼、小鹤双拼、中英文与符号输入测试"
+            text = if (landscape) "Aeix IME · 0.4.3" else "Aeix IME · 0.4.3\n离线全拼、小鹤双拼、中英文与符号输入测试"
             textSize = 18f
             setTextColor(Color.DKGRAY)
         })
@@ -93,6 +94,19 @@ class KeyboardPreviewActivity : Activity() {
         if (landscape) {
             buttons.addView(modeRow, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 2f))
         } else root.addView(modeRow)
+        root.addView(Switch(this).apply {
+            text = "显示小鹤双拼键位映射"
+            contentDescription = "小鹤双拼键位映射提示"
+            isChecked = InputModePrefs.getFlypyHintsEnabled(this@KeyboardPreviewActivity)
+            setOnCheckedChangeListener { _, checked ->
+                InputModePrefs.setFlypyHintsEnabled(this@KeyboardPreviewActivity, checked)
+            }
+        })
+        root.addView(TextView(this).apply {
+            text = "开启后，小鹤双拼键帽显示映射；关闭后显示数字与符号。全拼始终显示数字与符号。"
+            textSize = 12f
+            setTextColor(Color.DKGRAY)
+        })
         fun heightControl(
             title: String,
             description: String,

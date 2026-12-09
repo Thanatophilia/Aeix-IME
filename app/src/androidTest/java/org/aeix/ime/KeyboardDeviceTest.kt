@@ -129,6 +129,26 @@ class KeyboardDeviceTest {
         assertNotNull("Actual IME did not appear", view)
         return view!!.visibleBounds
     }
+    private fun keyboardSecondaryHint(letter: String): String? {
+        var hint: String? = null
+        instrumentation.runOnMainSync {
+            val view = WindowInspector.getGlobalWindowViews().firstNotNullOfOrNull { root ->
+                findView(root) { it is AeixKeyboardView && it.isShown }
+            } as? AeixKeyboardView ?: return@runOnMainSync
+            hint = view.secondaryHintForLetter(letter)
+        }
+        return hint
+    }
+    private fun awaitKeyboardSecondaryHint(letter: String, expected: String) {
+        val deadline = android.os.SystemClock.uptimeMillis() + 5000
+        var actual: String? = null
+        while (android.os.SystemClock.uptimeMillis() < deadline) {
+            actual = keyboardSecondaryHint(letter)
+            if (actual == expected) return
+            android.os.SystemClock.sleep(50)
+        }
+        assertEquals("Secondary hint for $letter", expected, actual)
+    }
     // Deliberately independent of the production geometry: real screen taps.
     private fun tap(x: Float, row: Int) {
         val rect = keyboard()
@@ -689,12 +709,27 @@ class KeyboardDeviceTest {
         assertToolbar(stable, "Keyboard reopened")
         device.findObject(By.desc("输入法设置")).click()
         assertTrue("Toolbar settings must expose input-mode choices", device.wait(Until.hasObject(By.desc("小鹤双拼输入模式")), 5000))
+        val hints = device.wait(Until.findObject(By.desc("小鹤双拼键位映射提示")), 5000)
+        assertNotNull("Settings must expose the Xiaohe mapping-hint switch", hints)
+        assertTrue("Mapping hints should be enabled for first-time Xiaohe users", hints!!.isChecked)
         assertEditor(text)
         device.findObject(By.desc("小鹤双拼输入模式")).click()
         waitForInputSchema(InputModePrefs.FLYPY_SCHEMA)
         focusEditor()
         keyboard()
+        awaitKeyboardSecondaryHint("q", "iu")
+        screenshot("flypy-key-mapping-hints-enabled")
         assertToolbar(stable, "Returned from settings")
+        device.findObject(By.desc("输入法设置")).click()
+        val enabledHints = device.wait(Until.findObject(By.desc("小鹤双拼键位映射提示")), 5000)
+        assertNotNull(enabledHints)
+        assertTrue(enabledHints!!.isChecked)
+        enabledHints.click()
+        assertFalse("Turning hints off must persist", InputModePrefs.getFlypyHintsEnabled(instrumentation.targetContext))
+        focusEditor()
+        keyboard()
+        awaitKeyboardSecondaryHint("q", "1")
+        screenshot("flypy-symbol-hints-after-toggle-off")
         setEditorText("")
         val chinese = instrumentation.targetContext.getSharedPreferences("input-language", android.content.Context.MODE_PRIVATE)
             .getBoolean("chinese", false)
@@ -709,10 +744,16 @@ class KeyboardDeviceTest {
 
         device.findObject(By.desc("输入法设置")).click()
         assertTrue("Settings must retain the full-pinyin mode", device.wait(Until.hasObject(By.desc("全拼输入模式")), 5000))
+        val disabledHints = device.wait(Until.findObject(By.desc("小鹤双拼键位映射提示")), 5000)
+        assertNotNull("The mapping-hint preference must remain available", disabledHints)
+        assertFalse("The mapping-hint preference must persist when settings reopen", disabledHints!!.isChecked)
+        disabledHints.click()
+        assertTrue(InputModePrefs.getFlypyHintsEnabled(instrumentation.targetContext))
         device.findObject(By.desc("全拼输入模式")).click()
         waitForInputSchema(InputModePrefs.FULL_PINYIN_SCHEMA)
         focusEditor()
         keyboard()
+        awaitKeyboardSecondaryHint("q", "1")
         assertToolbar(assertHeight(false), "Returned to full pinyin")
         setEditorText("")
         typePinyin("nihao")
@@ -913,6 +954,7 @@ class KeyboardDeviceTest {
     @Test fun realImePortraitAndLandscape() {
         try {
             InputModePrefs.setSchema(instrumentation.targetContext, InputModePrefs.FULL_PINYIN_SCHEMA)
+            InputModePrefs.setFlypyHintsEnabled(instrumentation.targetContext, true)
             device.setOrientationNatural()
             setSpacing(0)
             device.executeShellCommand("ime enable org.aeix.ime/.AeixInputMethodService")
@@ -927,6 +969,7 @@ class KeyboardDeviceTest {
             assertHeight(false)
             screenshot("portrait-height-34-percent")
             assertToolbar(assertHeight(false), "Initial English keyboard")
+            awaitKeyboardSecondaryHint("q", "1")
             assertNotNull("A separate landscape height slider must be visible in portrait",
                 device.wait(Until.findObject(By.desc("横屏输入区高度百分比")), 5000))
             adjustHeightSlider(landscape = true, percent = 42)

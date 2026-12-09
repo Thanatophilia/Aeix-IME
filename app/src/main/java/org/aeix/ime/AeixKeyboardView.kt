@@ -17,6 +17,8 @@ class AeixKeyboardView(context: Context) : View(context) {
     private var capsLocked = false
     private var symbols = false
     private var chineseMode = false
+    private var flypyMode = false
+    private var showFlypyHints = true
     private var inputEnabled = true
     private var shiftTapAt = 0L
     private var enterLabel = "↵"
@@ -28,6 +30,11 @@ class AeixKeyboardView(context: Context) : View(context) {
     private val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = 0xFF20242A.toInt()
         textAlign = Paint.Align.CENTER
+        typeface = android.graphics.Typeface.create("sans-serif", android.graphics.Typeface.NORMAL)
+    }
+    private val hintPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = 0xFF66707E.toInt()
+        textAlign = Paint.Align.RIGHT
         typeface = android.graphics.Typeface.create("sans-serif", android.graphics.Typeface.NORMAL)
     }
     private val rect = RectF()
@@ -89,6 +96,16 @@ class AeixKeyboardView(context: Context) : View(context) {
         chineseMode = chinese
         invalidate()
     }
+    internal fun setKeyHintMode(schema: String, flypyHintsEnabled: Boolean) {
+        flypyMode = schema == InputModePrefs.FLYPY_SCHEMA
+        showFlypyHints = flypyHintsEnabled
+        invalidate()
+    }
+    internal fun secondaryHintForLetter(letter: String): String? {
+        if (symbols) return null
+        val key = cells.firstOrNull { it.key.action == KeyAction.TEXT && it.key.label == letter }?.key ?: return null
+        return if (flypyMode && showFlypyHints) key.flypyHint else key.symbolHint
+    }
     internal fun setInputEnabled(enabled: Boolean) {
         if (inputEnabled == enabled) return
         inputEnabled = enabled
@@ -132,8 +149,19 @@ class AeixKeyboardView(context: Context) : View(context) {
                 val maxTextWidth = (rect.width() - dp(6f)).coerceAtLeast(1f)
                 val textWidth = textPaint.measureText(label)
                 if (textWidth > maxTextWidth) textPaint.textSize *= maxTextWidth / textWidth
-                val baseline = rect.centerY() - (textPaint.ascent() + textPaint.descent()) / 2
+                val hint = if (key.action == KeyAction.TEXT && !symbols) {
+                    if (flypyMode && showFlypyHints) key.flypyHint else key.symbolHint
+                } else null
+                val centerY = rect.centerY() + if (hint != null) dp(3f) else 0f
+                val baseline = centerY - (textPaint.ascent() + textPaint.descent()) / 2
                 canvas.drawText(label, rect.centerX(), baseline, textPaint)
+                if (hint != null) {
+                    hintPaint.textSize = minOf(dp(9f), rect.height() * .2f)
+                    val maxHintWidth = (rect.width() - dp(7f)).coerceAtLeast(1f)
+                    val hintWidth = hintPaint.measureText(hint)
+                    if (hintWidth > maxHintWidth) hintPaint.textSize *= maxHintWidth / hintWidth
+                    canvas.drawText(hint, rect.right - dp(3.5f), rect.top + dp(11f), hintPaint)
+                }
             }
         }
     }

@@ -42,6 +42,25 @@ class KeyboardLayoutTest {
         assertEquals(a.left, 400f - l.right, .01f)
     }
 
+    @Test fun letterKeysHaveSymbolHintsAndXiaoheMappings() {
+        val letters = KeyboardLayout.cells(400f, 256f, false)
+            .filter { it.key.action == KeyAction.TEXT }
+            .associateBy { it.key.label }
+        assertEquals(('a'..'z').map(Char::toString).toSet(), letters.keys)
+        assertEquals("1", letters.getValue("q").key.symbolHint)
+        assertEquals("0", letters.getValue("p").key.symbolHint)
+        assertEquals("@", letters.getValue("a").key.symbolHint)
+        assertEquals("?", letters.getValue("z").key.symbolHint)
+        assertEquals("iu", letters.getValue("q").key.flypyHint)
+        assertEquals("uan", letters.getValue("r").key.flypyHint)
+        assertEquals("ong", letters.getValue("s").key.flypyHint)
+        assertEquals("iang", letters.getValue("l").key.flypyHint)
+        assertEquals("ian", letters.getValue("m").key.flypyHint)
+        assertTrue("Every letter needs both kinds of hint", letters.values.all {
+            it.key.symbolHint != null && it.key.flypyHint != null
+        })
+    }
+
     @Test fun bottomRowOuterKeysAlignWithShiftAndDelete() {
         for (width in listOf(320f, 412f, 900f)) {
             val keys = KeyboardLayout.cells(width, 256f, false)

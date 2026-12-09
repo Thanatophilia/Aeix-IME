@@ -57,8 +57,18 @@ class AeixInputMethodService : InputMethodService() {
         startEngine()
         inputModePreferences = getSharedPreferences(InputModePrefs.FILE, MODE_PRIVATE)
         inputModeListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
-            if (key == InputModePrefs.SCHEMA_KEY) applyInputMode()
+            when (key) {
+                InputModePrefs.SCHEMA_KEY -> {
+                    updateKeyboardKeyHints()
+                    applyInputMode()
+                }
+                InputModePrefs.FLYPY_HINTS_KEY -> updateKeyboardKeyHints()
+            }
         }.also { inputModePreferences?.registerOnSharedPreferenceChangeListener(it) }
+    }
+
+    private fun updateKeyboardKeyHints() {
+        keyboard?.setKeyHintMode(InputModePrefs.getSchema(this), InputModePrefs.getFlypyHintsEnabled(this))
     }
 
     private fun startEngine() {
@@ -109,6 +119,7 @@ class AeixInputMethodService : InputMethodService() {
         candidatePageExpanded = false
         val view = AeixKeyboardView(this).also {
             keyboard = it
+            it.setKeyHintMode(InputModePrefs.getSchema(this), InputModePrefs.getFlypyHintsEnabled(this))
             it.onKey = ::handleKey
             it.onDeleteRepeatingStopped = {
                 pending.removeAll { command -> command is Command.Key && command.action == KeyAction.DELETE && command.text == "repeat" }
