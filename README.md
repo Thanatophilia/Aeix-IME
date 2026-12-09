@@ -22,7 +22,7 @@ Shift supports one uppercase letter and double-tap caps lock. The Shift arrow is
 
 Letter keys show small secondary digit and symbol hints, including 1–0 on Q–P. The settings page has a persistent Xiaohe mapping-hint switch, enabled by default for beginners. In Xiaohe mode it replaces those hints with the key mappings; turning it off restores the digit/symbol hints. Full-pinyin mode always keeps the digit/symbol hints regardless of the switch.
 
-Text keys show an enlarged character preview while pressed. It follows the current letter case and disappears on release, slide-off, or touch cancellation without adding a window or changing keyboard geometry.
+Text keys show an enlarged character preview above the pressed key. It follows the current letter case and disappears on release, slide-off, or touch cancellation. The input-area Canvas draws previews over the header when needed, without adding a window or changing keyboard geometry.
 
 The bottom-row widths share the third letter row's 10-unit grid: symbol/Enter each span 1.5 units; comma, language and period each span one; space spans four. Comma aligns with Z, language with X, space with C through N, and period with M. Shift, Enter and language icons are vector conversions of the owner-supplied SVGs preserved under `artwork/keyboard`. The candidate expand control shares the toolbar's Hide Keyboard chevron and rotates counterclockwise to up while opening, then clockwise back to down while closing. Editor actions such as Search/Send still display their action labels.
 

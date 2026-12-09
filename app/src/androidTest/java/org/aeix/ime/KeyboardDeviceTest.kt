@@ -800,7 +800,7 @@ class KeyboardDeviceTest {
     }
     private fun captureKeyPreviewEvidence(name: String, landscape: Boolean) {
         val before = editorText()
-        assertHeight(landscape)
+        val stable = assertHeight(landscape)
         var bounds: Rect? = null
         var localX = 0f
         var localY = 0f
@@ -818,8 +818,8 @@ class KeyboardDeviceTest {
         }
         val keyboardBounds = requireNotNull(bounds)
         val down = android.os.SystemClock.uptimeMillis()
-        fun dispatch(action: Int) = instrumentation.runOnMainSync {
-            val event = MotionEvent.obtain(down, android.os.SystemClock.uptimeMillis(), action, localX, localY, 0)
+        fun dispatch(action: Int, x: Float = localX, y: Float = localY) = instrumentation.runOnMainSync {
+            val event = MotionEvent.obtain(down, android.os.SystemClock.uptimeMillis(), action, x, y, 0)
             event.source = InputDevice.SOURCE_TOUCHSCREEN
             try {
                 assertTrue("Synthetic key preview touch must reach the Canvas", canvasKeyboard!!.dispatchTouchEvent(event))
@@ -827,10 +827,49 @@ class KeyboardDeviceTest {
                 event.recycle()
             }
         }
+        fun assertPreview(label: String?) = instrumentation.runOnMainSync {
+            assertEquals("The preview must follow the active text key", label, canvasKeyboard!!.keyPreviewLabel)
+        }
         dispatch(MotionEvent.ACTION_DOWN)
+        assertPreview("q")
+        assertEditor(before) // A preview must not commit before release.
         screenshot(name)
+        assertPreview("q")
         dispatch(MotionEvent.ACTION_CANCEL)
+        assertPreview(null)
         assertEditor(before)
+
+        dispatch(MotionEvent.ACTION_DOWN)
+        dispatch(MotionEvent.ACTION_MOVE, keyboardBounds.width() * .15f)
+        assertPreview(null)
+        dispatch(MotionEvent.ACTION_UP, keyboardBounds.width() * .15f)
+        assertEditor(before) // Sliding away cancels the original key.
+
+        fun tapShift() {
+            val x = keyboardBounds.width() * .075f
+            val y = keyboardBounds.height() * .625f
+            dispatch(MotionEvent.ACTION_DOWN, x, y)
+            assertPreview(null) // Function keys use pressed shading only.
+            dispatch(MotionEvent.ACTION_UP, x, y)
+        }
+        tapShift()
+        dispatch(MotionEvent.ACTION_DOWN)
+        assertPreview("Q")
+        screenshot("$name-uppercase")
+        dispatch(MotionEvent.ACTION_CANCEL)
+        assertPreview(null)
+        android.os.SystemClock.sleep(android.view.ViewConfiguration.getDoubleTapTimeout().toLong() + 50)
+        tapShift()
+
+        val rightX = keyboardBounds.width() * .95f
+        dispatch(MotionEvent.ACTION_DOWN, rightX)
+        assertPreview("p")
+        screenshot("$name-right-edge")
+        dispatch(MotionEvent.ACTION_UP, rightX)
+        assertPreview(null)
+        assertEditor(before + "p")
+        setEditorText(before)
+        assertSameBarBounds(stable, "Pressed-key preview")
         val directory = File(instrumentation.targetContext.getExternalFilesDir(null), "aeix-tests").apply { mkdirs() }
         File(directory, "key-preview-geometry.txt").appendText("$name bounds=$keyboardBounds localTouch=($localX,$localY)\n")
     }

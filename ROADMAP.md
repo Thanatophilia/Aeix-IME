@@ -74,7 +74,7 @@ Letter keys show small digit and symbol hints, including 1–0 on Q–P. A persi
 
 ## Completed in v0.4.4: pressed-key previews
 
-Text keys show a temporary enlarged character bubble while a finger is down. The preview follows the current letter case, clears immediately on release, slide-off, cancellation, or keyboard dismissal, and is drawn in the keyboard Canvas so it does not add a window or change keyboard geometry.
+Text keys show a temporary enlarged character bubble above the pressed key while a finger is down. The preview follows the current letter case and clears immediately on release, slide-off, cancellation, or keyboard dismissal. The input-area Canvas draws it over the header when needed so the first row remains visible above the finger, without adding a window or changing keyboard geometry.
 
 ## Next: offline next-word prediction
 

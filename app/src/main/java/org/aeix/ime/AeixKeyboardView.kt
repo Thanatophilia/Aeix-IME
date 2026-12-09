@@ -14,6 +14,7 @@ import android.view.ViewConfiguration
 class AeixKeyboardView(context: Context) : View(context) {
     internal var onKey: (KeyAction, String) -> Unit = { _, _ -> }
     internal var onDeleteRepeatingStopped: () -> Unit = {}
+    internal var onKeyPreviewChanged: () -> Unit = {}
     private var caps = false
     private var capsLocked = false
     private var symbols = false
@@ -183,25 +184,33 @@ class AeixKeyboardView(context: Context) : View(context) {
                 }
             }
         }
-        drawKeyPreview(canvas)
     }
-    private fun drawKeyPreview(canvas: Canvas) {
+    internal val keyPreviewLabel: String?
+        get() {
+            val touch = previewPointerId?.let(touches::get) ?: return null
+            if (touch.consumed || touch.cell.key.action != KeyAction.TEXT) return null
+            return if (caps && !symbols) touch.cell.key.label.uppercase() else touch.cell.key.label
+        }
+
+    /** Drawn by InputAreaView after its children, so the first row can use the header above it. */
+    internal fun drawKeyPreview(canvas: Canvas, topLimit: Float) {
         val touch = previewPointerId?.let(touches::get) ?: return
         val cell = touch.cell
-        if (touch.consumed || cell.key.action != KeyAction.TEXT) return
-
-        val label = if (caps && !symbols) cell.key.label.uppercase() else cell.key.label
-        val bubbleHeight = dp(44f)
+        val label = keyPreviewLabel ?: return
+        val bubbleHeight = minOf(dp(44f), height - topLimit - dp(9f))
+        if (bubbleHeight <= 0f) return
         val tailHeight = dp(9f)
         val edge = dp(3f)
+        val maxWidth = minOf(dp(64f), this.width.toFloat() - edge * 2)
+        if (maxWidth <= 0f) return
         val width = (previewTextPaint.measureText(label) + dp(22f))
-            .coerceIn(dp(44f), minOf(dp(64f), this.width.toFloat() - edge * 2))
+            .coerceIn(minOf(dp(44f), maxWidth), maxWidth)
         val centerX = (cell.left + cell.right) / 2f
         val bubbleCenterX = centerX.coerceIn(edge + width / 2f, this.width - edge - width / 2f)
-        val top = maxOf(0f, cell.top - bubbleHeight - tailHeight)
+        val tailTipY = cell.top + minOf(dp(12f), (cell.bottom - cell.top) * .25f)
+        val top = maxOf(topLimit + edge, tailTipY - bubbleHeight - tailHeight)
         previewRect.set(bubbleCenterX - width / 2f, top, bubbleCenterX + width / 2f, top + bubbleHeight)
 
-        val tailTipY = maxOf(previewRect.bottom + tailHeight, cell.top + dp(4f)).coerceAtMost(height - edge)
         val tailHalfWidth = dp(7f)
         previewPath.reset()
         previewPath.moveTo(bubbleCenterX - tailHalfWidth, previewRect.bottom - dp(2f))
@@ -290,6 +299,7 @@ class AeixKeyboardView(context: Context) : View(context) {
             MotionEvent.ACTION_CANCEL -> cancelTouches()
         }
         invalidate()
+        onKeyPreviewChanged()
         return true
     }
     private fun stopRepeatingDelete() {
@@ -302,6 +312,7 @@ class AeixKeyboardView(context: Context) : View(context) {
         stopRepeatingDelete()
         touches.clear()
         previewPointerId = null
+        onKeyPreviewChanged()
     }
     override fun onCancelPendingInputEvents() {
         super.onCancelPendingInputEvents()

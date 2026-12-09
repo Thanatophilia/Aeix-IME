@@ -4,6 +4,7 @@ import android.animation.Animator
 import android.animation.AnimatorListenerAdapter
 import android.animation.ValueAnimator
 import android.content.Context
+import android.graphics.Canvas
 import android.view.View
 import android.view.animation.AccelerateDecelerateInterpolator
 import android.widget.FrameLayout
@@ -104,8 +105,20 @@ internal class InputAreaView(context: Context, private val keyboard: AeixKeyboar
     init {
         orientation = VERTICAL
         contentDescription = "Aeix input area"
+        keyboard.onKeyPreviewChanged = { invalidate() }
         addView(headerArea, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
         addView(keyboardArea, LayoutParams(LayoutParams.MATCH_PARENT, 0, 1f))
+    }
+
+    override fun dispatchDraw(canvas: Canvas) {
+        super.dispatchDraw(canvas)
+        if (keyboard.visibility != View.VISIBLE) return
+        val keyboardLeft = keyboardArea.left + keyboard.left
+        val keyboardTop = keyboardArea.top + keyboard.top
+        val saved = canvas.save()
+        canvas.translate(keyboardLeft.toFloat(), keyboardTop.toFloat())
+        keyboard.drawKeyPreview(canvas, -keyboardTop.toFloat())
+        canvas.restoreToCount(saved)
     }
 
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
