@@ -66,13 +66,10 @@ internal class CandidateActionMenu(context: Context) : FrameLayout(context) {
     }
 
     fun show(anchor: View, text: String, onCopy: () -> Unit) {
-        val anchorLocation = IntArray(2)
-        val menuLocation = IntArray(2)
-        anchor.getLocationOnScreen(anchorLocation)
-        getLocationOnScreen(menuLocation)
-        anchorBounds.set(anchorLocation[0] - menuLocation[0], anchorLocation[1] - menuLocation[1],
-            anchorLocation[0] - menuLocation[0] + anchor.width,
-            anchorLocation[1] - menuLocation[1] + anchor.height)
+        // The menu starts GONE, so use its laid-out parent for the first anchor too.
+        anchor.getDrawingRect(anchorBounds)
+        (parent as ViewGroup).offsetDescendantRectToMyCoords(anchor, anchorBounds)
+        anchorBounds.offset(-left, -top)
         title.text = text
         copyAction = onCopy
         visibility = View.VISIBLE
