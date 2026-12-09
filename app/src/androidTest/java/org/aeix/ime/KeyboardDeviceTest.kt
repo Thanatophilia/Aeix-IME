@@ -892,9 +892,14 @@ class KeyboardDeviceTest {
         android.os.SystemClock.sleep(300)
     }
     private fun assertEditor(expected: String, timeout: Long = 5000) {
-        val matches = device.wait(Until.hasObject(By.desc("Aeix test editor").text(expected)), timeout)
-        val actual = runCatching { editorText() }.getOrDefault("<editor missing>")
-        assertTrue("Expected editor text: $expected; actual: $actual", matches)
+        val deadline = android.os.SystemClock.uptimeMillis() + timeout
+        var actual = "<editor missing>"
+        while (android.os.SystemClock.uptimeMillis() < deadline) {
+            actual = runCatching { editorText() }.getOrDefault("<editor missing>")
+            if (actual == expected) return
+            android.os.SystemClock.sleep(50)
+        }
+        assertEquals("Editor contents", expected, actual)
     }
     private fun screenshot(name: String) {
         device.waitForIdle()
