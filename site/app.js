@@ -74,3 +74,8 @@ function replay() {
   timer = setTimeout(tick, 250);
 }
 document.querySelector('#replay').addEventListener('click', replay);
+const schemeButtons = document.querySelectorAll('[data-scheme]');
+schemeButtons.forEach(button => button.addEventListener('click', () => {
+  schemeButtons.forEach(item => item.setAttribute('aria-pressed', String(item === button)));
+  document.querySelector('#scheme-code').textContent = button.dataset.scheme === 'xiaohe' ? 'nihc' : 'nihao';
+}));
