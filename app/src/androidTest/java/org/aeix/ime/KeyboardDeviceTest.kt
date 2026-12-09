@@ -680,7 +680,7 @@ class KeyboardDeviceTest {
         assertTrue("Toolbar settings must expose input-mode choices", device.wait(Until.hasObject(By.desc("小鹤双拼输入模式")), 5000))
         assertEditor(text)
         device.findObject(By.desc("小鹤双拼输入模式")).click()
-        assertEquals(InputModePrefs.FLYPY_SCHEMA, InputModePrefs.getSchema(instrumentation.targetContext))
+        waitForInputSchema(InputModePrefs.FLYPY_SCHEMA)
         focusEditor()
         keyboard()
         assertToolbar(stable, "Returned from settings")
@@ -699,7 +699,7 @@ class KeyboardDeviceTest {
         device.findObject(By.desc("输入法设置")).click()
         assertTrue("Settings must retain the full-pinyin mode", device.wait(Until.hasObject(By.desc("全拼输入模式")), 5000))
         device.findObject(By.desc("全拼输入模式")).click()
-        assertEquals(InputModePrefs.FULL_PINYIN_SCHEMA, InputModePrefs.getSchema(instrumentation.targetContext))
+        waitForInputSchema(InputModePrefs.FULL_PINYIN_SCHEMA)
         focusEditor()
         keyboard()
         assertToolbar(assertHeight(false), "Returned to full pinyin")
@@ -709,6 +709,15 @@ class KeyboardDeviceTest {
             device.wait(Until.hasObject(By.desc("候选 1 你好")), 5000))
         device.findObject(By.desc("候选 1 你好")).click()
         assertEditor("你好")
+    }
+    private fun waitForInputSchema(schema: String) {
+        val deadline = android.os.SystemClock.uptimeMillis() + 5000
+        while (android.os.SystemClock.uptimeMillis() < deadline &&
+            InputModePrefs.getSchema(instrumentation.targetContext) != schema) {
+            android.os.SystemClock.sleep(50)
+        }
+        assertEquals("Input mode setting should persist and update", schema,
+            InputModePrefs.getSchema(instrumentation.targetContext))
     }
     private fun doubleTap(x: Int, y: Int) {
         // Preserve the physical tap interval regardless of emulator dispatch load.

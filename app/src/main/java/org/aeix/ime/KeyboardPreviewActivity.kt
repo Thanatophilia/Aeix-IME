@@ -83,11 +83,11 @@ class KeyboardPreviewActivity : Activity() {
         modeGroup.addView(fullPinyin)
         modeGroup.addView(flypy)
         modeGroup.check(if (InputModePrefs.getSchema(this) == InputModePrefs.FLYPY_SCHEMA) flypy.id else fullPinyin.id)
-        modeGroup.setOnCheckedChangeListener { _, checkedId ->
-            when (checkedId) {
-                fullPinyin.id -> InputModePrefs.setSchema(this, InputModePrefs.FULL_PINYIN_SCHEMA)
-                flypy.id -> InputModePrefs.setSchema(this, InputModePrefs.FLYPY_SCHEMA)
-            }
+        fullPinyin.setOnCheckedChangeListener { _, checked ->
+            if (checked) InputModePrefs.setSchema(this, InputModePrefs.FULL_PINYIN_SCHEMA)
+        }
+        flypy.setOnCheckedChangeListener { _, checked ->
+            if (checked) InputModePrefs.setSchema(this, InputModePrefs.FLYPY_SCHEMA)
         }
         modeRow.addView(modeGroup, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         if (landscape) {
