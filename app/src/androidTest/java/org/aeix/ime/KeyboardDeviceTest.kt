@@ -798,16 +798,28 @@ class KeyboardDeviceTest {
             event.recycle()
         }
     }
-    private fun captureKeyPreviewEvidence(name: String) {
+    private fun captureKeyPreviewEvidence(name: String, landscape: Boolean) {
         val before = editorText()
-        val bounds = keyboard()
-        val x = (bounds.left + bounds.width() * .05f).toInt()
-        val y = (bounds.top + bounds.height() * .125f).toInt()
+        assertHeight(landscape)
+        var bounds: Rect? = null
+        instrumentation.runOnMainSync {
+            val view = WindowInspector.getGlobalWindowViews().firstNotNullOfOrNull { root ->
+                findView(root) { it is AeixKeyboardView && it.isShown }
+            } as? AeixKeyboardView ?: error("The Canvas keyboard is missing")
+            val location = IntArray(2)
+            view.getLocationOnScreen(location)
+            bounds = Rect(location[0], location[1], location[0] + view.width, location[1] + view.height)
+        }
+        val keyboardBounds = requireNotNull(bounds)
+        val x = (keyboardBounds.left + keyboardBounds.width() * .05f).toInt()
+        val y = (keyboardBounds.top + keyboardBounds.height() * .125f).toInt()
         val down = android.os.SystemClock.uptimeMillis()
         injectTouch(MotionEvent.ACTION_DOWN, x, y, down)
         screenshot(name)
         injectTouch(MotionEvent.ACTION_CANCEL, x, y, down)
         assertEditor(before)
+        val directory = File(instrumentation.targetContext.getExternalFilesDir(null), "aeix-tests").apply { mkdirs() }
+        File(directory, "key-preview-geometry.txt").appendText("$name bounds=$keyboardBounds touch=($x,$y)\n")
     }
     private fun editorText(): String {
         var text = ""
@@ -982,7 +994,7 @@ class KeyboardDeviceTest {
             assertNotNull("Test editor did not open", editor)
             focusEditor()
             keyboard()
-            captureKeyPreviewEvidence("portrait-key-preview")
+            captureKeyPreviewEvidence("portrait-key-preview", landscape = false)
             device.waitForIdle()
             android.os.SystemClock.sleep(300)
             assertHeight(false)
@@ -1084,7 +1096,7 @@ class KeyboardDeviceTest {
             device.waitForIdle()
             focusEditor()
             keyboard()
-            captureKeyPreviewEvidence("landscape-key-preview")
+            captureKeyPreviewEvidence("landscape-key-preview", landscape = true)
             assertEquals("A legacy landscape default must migrate to 49%", 49,
                 KeyboardHeightPrefs.get(instrumentation.targetContext))
             assertEquals(49, KeyboardHeightPrefs.getLandscape(instrumentation.targetContext))
