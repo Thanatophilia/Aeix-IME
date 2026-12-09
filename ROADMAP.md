@@ -14,7 +14,7 @@ Build an Android input method with an independent, customizable keyboard fronten
 - Keep the idle toolbar and active candidate row in the same permanent top-bar slot. The preedit remains a separate floating popup above that area.
 - Validate behavior on real Android IME windows, in portrait and landscape, with gesture and three-button navigation.
 
-## Current baseline: v0.4.5
+## Current baseline: v0.4.6
 
 The previous tagged release is v0.2.3. The current implementation redesigns the expanded candidate page as a scrollable browser over Rime's full candidate sequence.
 
@@ -79,6 +79,10 @@ Text keys show a temporary enlarged character bubble above the pressed key while
 ## Completed in v0.4.5: preview pointer alignment
 
 At the screen edges, the preview bubble shifts inward while its pointer stays centered over the pressed key.
+
+## Completed in v0.4.6: candidate action focus and editor visibility
+
+Candidate actions live in an overlay inside the IME key area. Copy, Back, and outside-tap dismissal retain editor focus, composing pinyin, candidate scroll position, and app/IME geometry. Settings scroll to keep the launcher's real editor visible when the landscape keyboard is open. Device checks cover the clipboard text and continuing candidate selection after copying in both orientations and navigation modes.
 
 ## Next: offline next-word prediction
 

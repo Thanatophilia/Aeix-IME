@@ -31,6 +31,7 @@ class AeixInputMethodService : InputMethodService() {
     private var inputArea: InputAreaView? = null
     private var preeditPopup: PreeditPopup? = null
     private var inputViewActive = false
+    private var candidateMenuBackTracking = false
     private var candidatePageExpanded = false
     private var engine: RimeEngine? = null
     private var engineReady = false
@@ -245,6 +246,7 @@ class AeixInputMethodService : InputMethodService() {
     }
 
     override fun onFinishInputView(finishingInput: Boolean) {
+        candidateMenuBackTracking = false
         inputViewActive = false
         candidatePageExpanded = false
         preeditPopup?.setActive(false)
@@ -252,6 +254,24 @@ class AeixInputMethodService : InputMethodService() {
         expandedCandidates?.cancelPendingInputEvents()
         resetComposition()
         super.onFinishInputView(finishingInput)
+    }
+
+    override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {
+        if (keyCode == KeyEvent.KEYCODE_BACK && inputArea?.isCandidateMenuShown == true) {
+            candidateMenuBackTracking = true
+            event.startTracking()
+            return true
+        }
+        return super.onKeyDown(keyCode, event)
+    }
+
+    override fun onKeyUp(keyCode: Int, event: KeyEvent): Boolean {
+        if (keyCode == KeyEvent.KEYCODE_BACK && candidateMenuBackTracking) {
+            candidateMenuBackTracking = false
+            if (!event.isCanceled) inputArea?.dismissCandidateMenu()
+            return true
+        }
+        return super.onKeyUp(keyCode, event)
     }
 
     override fun onWindowHidden() {

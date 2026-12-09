@@ -17,6 +17,9 @@ internal class InputAreaView(context: Context, private val keyboard: AeixKeyboar
     private var candidateTransition: ValueAnimator? = null
     private var candidateTransitionGeneration = 0
     private var candidatePageExpanded = false
+    private val candidateActions = CandidateActionMenu(context)
+    internal val isCandidateMenuShown get() = candidateActions.visibility == View.VISIBLE
+    internal fun dismissCandidateMenu() = candidateActions.dismiss()
 
     internal var onCandidateDrawerTranslation: ((Float) -> Unit)? = null
     internal val isCandidatePageExpanded get() = candidatePageExpanded
@@ -29,6 +32,7 @@ internal class InputAreaView(context: Context, private val keyboard: AeixKeyboar
     internal val keyboardArea = FrameLayout(context).apply {
         addView(keyboard, FrameLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
         addView(candidates, FrameLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
+        addView(candidateActions, FrameLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
         candidates.visibility = View.GONE
     }
 
@@ -106,6 +110,12 @@ internal class InputAreaView(context: Context, private val keyboard: AeixKeyboar
         orientation = VERTICAL
         contentDescription = "Aeix input area"
         keyboard.onKeyPreviewChanged = { invalidate() }
+        candidates.onShowCandidateActions = { anchor, text, onCopy -> candidateActions.show(anchor, text, onCopy) }
+        candidates.onDismissCandidateActions = { candidateActions.dismiss() }
+        candidateActions.onVisibilityChanged = { shown ->
+            candidates.importantForAccessibility = if (shown) View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
+                else View.IMPORTANT_FOR_ACCESSIBILITY_AUTO
+        }
         addView(headerArea, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
         addView(keyboardArea, LayoutParams(LayoutParams.MATCH_PARENT, 0, 1f))
     }
@@ -135,6 +145,7 @@ internal class InputAreaView(context: Context, private val keyboard: AeixKeyboar
         candidateTransition?.cancel()
         candidateTransition = null
         candidatePageExpanded = false
+        candidateActions.dismiss()
         candidates.translationY = 0f
         candidates.visibility = View.GONE
         keyboard.visibility = View.VISIBLE

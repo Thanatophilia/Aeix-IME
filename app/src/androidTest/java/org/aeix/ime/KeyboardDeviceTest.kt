@@ -501,6 +501,12 @@ class KeyboardDeviceTest {
             device.wait(Until.gone(By.text("复制候选词")), 5000))
         assertCandidateCopyState(stable, scrolledViewport, committed + "ni", "Candidate menu cancelled")
         device.findObject(By.descStartsWith("展开候选 ${globalIndex + 1} ")).longClick()
+        assertNotNull(device.wait(Until.findObject(By.text("复制候选词")), 5000))
+        device.click(stable.keyboard.left + 2, stable.keyboard.bottom - 2)
+        assertTrue("Touching the backdrop must dismiss only the candidate menu",
+            device.wait(Until.gone(By.text("复制候选词")), 5000))
+        assertCandidateCopyState(stable, scrolledViewport, committed + "ni", "Candidate menu outside tap")
+        device.findObject(By.descStartsWith("展开候选 ${globalIndex + 1} ")).longClick()
         val copyAction = device.wait(Until.findObject(By.text("复制候选词")), 5000)
         assertNotNull("Long press must open the candidate action menu", copyAction)
         copyAction!!.click()
@@ -1045,6 +1051,7 @@ class KeyboardDeviceTest {
             last = current
             if (matching >= 3) {
                 assertTrue("Editor should remain visible", current!!.area.top > current.screen.height() / 3)
+                assertTrue("The test editor must have a visible height", current.editor.height() > 0)
                 assertTrue("Keyboard should use available width", current.keyboard.width() > current.screen.width() * .85f)
                 val dir = File(instrumentation.targetContext.getExternalFilesDir(null), "aeix-tests").apply { mkdirs() }
                 File(dir, "height-geometry.txt").appendText("percent=$percent landscape=$landscape $current\n")

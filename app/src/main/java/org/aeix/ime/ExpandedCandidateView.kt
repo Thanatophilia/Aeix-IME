@@ -20,7 +20,6 @@ import android.view.ViewConfiguration
 import android.view.ViewGroup
 import android.widget.ImageButton
 import android.widget.LinearLayout
-import android.widget.PopupMenu
 import android.widget.TextView
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
@@ -38,6 +37,8 @@ internal class ExpandedCandidateView(context: Context) : LinearLayout(context) {
     var onLoadMore: (RimeState, Int, Int) -> Unit = { _, _, _ -> }
     var onKey: (KeyAction, String) -> Unit = { _, _ -> }
     var onDeleteRepeatingStopped: () -> Unit = {}
+    var onShowCandidateActions: (View, String, () -> Unit) -> Unit = { _, _, _ -> }
+    var onDismissCandidateActions: () -> Unit = {}
     private var displayedState: RimeState? = null
     private data class IndexedCandidate(val globalIndex: Int, val candidate: RimeCandidate)
     private val candidates = mutableListOf<IndexedCandidate>()
@@ -47,7 +48,6 @@ internal class ExpandedCandidateView(context: Context) : LinearLayout(context) {
     private var hasMore = true
     private var loading = false
     private var advanceAfterLoad = false
-    private var candidateMenu: PopupMenu? = null
     private var inputEnabled = true
     private val rowHeight = dp(40)
     private val flowLayout = FlexboxLayoutManager(context).apply {
@@ -233,14 +233,11 @@ internal class ExpandedCandidateView(context: Context) : LinearLayout(context) {
             holder.label.contentDescription = "展开候选 ${indexed.globalIndex + 1} ${candidate.text}"
             holder.label.setOnClickListener { onSelect(state, indexed.globalIndex) }
             holder.label.setOnLongClickListener { anchor ->
-                candidateMenu?.dismiss()
-                candidateMenu = PopupMenu(context, anchor).apply {
-                    menu.add("复制候选词").setOnMenuItemClickListener {
+                onShowCandidateActions(anchor, candidate.text) {
+                    if (displayedState === state) {
                         (context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager)
                             .setPrimaryClip(ClipData.newPlainText("", candidate.text))
-                        true
                     }
-                    show()
                 }
                 true
             }
@@ -280,8 +277,7 @@ internal class ExpandedCandidateView(context: Context) : LinearLayout(context) {
 
     fun render(state: RimeState?) {
         if (displayedState === state) return
-        candidateMenu?.dismiss()
-        candidateMenu = null
+        onDismissCandidateActions()
         displayedState = state
         candidates.clear()
         visibleCandidates = emptyList()
@@ -407,7 +403,7 @@ internal class ExpandedCandidateView(context: Context) : LinearLayout(context) {
         super.onCancelPendingInputEvents()
         backspace.stopRepeat()
         list.stopScroll()
-        candidateMenu?.dismiss()
+        onDismissCandidateActions()
     }
 
     override fun onDetachedFromWindow() { cancelPendingInputEvents(); super.onDetachedFromWindow() }
