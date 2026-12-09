@@ -2,7 +2,7 @@
 """Pinned build-time experiment; never packaged in the Android APK."""
 import argparse, collections, gzip, hashlib, heapq, json, platform, random
 from pathlib import Path
-import sqlite3, statistics, struct, subprocess, time, urllib.request
+import sqlite3, statistics, subprocess, time, urllib.request
 
 HERE = Path(__file__).resolve().parent
 MIN_WEIGHT, MAX_WORD_LENGTH, MAX_CANDIDATES = 20, 4, 24
@@ -202,4 +202,3 @@ def main():
     print(json.dumps({'counts':counts,'database':info['database'],'benchmark':b},ensure_ascii=False,indent=2),flush=True)
 
 if __name__=='__main__': main()
-

@@ -86,7 +86,9 @@ Candidate actions live in an overlay inside the IME key area. Copy, Back, and ou
 
 ## Next: offline next-word prediction
 
-After a candidate commits a word, show likely next words in the permanent candidate-bar slot. For example, after `wo` is committed as “我”, the bar offers the next-word predictions. This is a post-commit prediction state, separate from pinyin composition and spelling correction; the pinyin rail is hidden while no pinyin is being composed. Keep prediction available offline. The local prediction data/model and whether user history is learned remain open decisions.
+After a candidate commits a word, show likely next words in the permanent candidate-bar slot. For example, after wo is committed as 我, the bar offers next-word predictions. This post-commit state is separate from pinyin composition and spelling correction; the pinyin rail stays hidden when there is no composition. Tapping a prediction commits it and continues the chain; typing letters resumes ordinary pinyin. Full pinyin and Xiaohe share the same prediction data. Add a persistent toggle and keep all runtime queries offline. The first version uses fixed public data without learning personal history.
+
+The owner approved evaluating pinned simplified Essay vocabulary and the Octagram simplified word-bigram model. The reproducible tools/prediction experiment measures coverage, output size, query latency and sample quality before APK integration. Source text loses explicit word boundaries, so inferred splits must be reviewed before shipping. The existing APK is unchanged during data research.
 
 ## Then: customizable key size and layout
 

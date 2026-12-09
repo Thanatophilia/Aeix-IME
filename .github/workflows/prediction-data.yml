@@ -25,6 +25,8 @@ jobs:
           cmp /tmp/prediction-first/next-word.sqlite3 /tmp/prediction-second/next-word.sqlite3
           cmp /tmp/prediction-first/next-word.sqlite3.gz /tmp/prediction-second/next-word.sqlite3.gz
           cmp /tmp/prediction-first/ranked-pairs.tsv /tmp/prediction-second/ranked-pairs.tsv
+      - name: Compare inferred boundary policies
+        run: python tools/prediction/compare_boundaries.py --cache /tmp/prediction-sources --out /tmp/prediction-first
       - name: Publish report to run summary
         run: cat /tmp/prediction-first/REPORT.md >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4

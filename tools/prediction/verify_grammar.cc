@@ -1,3 +1,5 @@
+// Encoding reference copyright (c) 2014, RIME Developers.
+// BSD-3-Clause terms: notices/octagram-BSD.txt.
 // Independent checks using upstream Darts-clone and Octagram's encoding algorithm.
 // The dependencies are build-time only and never packaged in the APK.
 #include <darts.h>
