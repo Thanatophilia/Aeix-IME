@@ -212,10 +212,11 @@ class AeixKeyboardView(context: Context) : View(context) {
         previewRect.set(bubbleCenterX - width / 2f, top, bubbleCenterX + width / 2f, top + bubbleHeight)
 
         val tailHalfWidth = dp(7f)
+        // Only the bubble body moves away from an edge; its tail stays over the key.
         previewPath.reset()
-        previewPath.moveTo(bubbleCenterX - tailHalfWidth, previewRect.bottom - dp(2f))
-        previewPath.lineTo(bubbleCenterX, tailTipY)
-        previewPath.lineTo(bubbleCenterX + tailHalfWidth, previewRect.bottom - dp(2f))
+        previewPath.moveTo(centerX - tailHalfWidth, previewRect.bottom - dp(2f))
+        previewPath.lineTo(centerX, tailTipY)
+        previewPath.lineTo(centerX + tailHalfWidth, previewRect.bottom - dp(2f))
         previewPath.close()
         canvas.drawPath(previewPath, previewFillPaint)
         canvas.drawPath(previewPath, previewOutlinePaint)

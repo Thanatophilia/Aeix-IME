@@ -14,7 +14,7 @@ Build an Android input method with an independent, customizable keyboard fronten
 - Keep the idle toolbar and active candidate row in the same permanent top-bar slot. The preedit remains a separate floating popup above that area.
 - Validate behavior on real Android IME windows, in portrait and landscape, with gesture and three-button navigation.
 
-## Current baseline: v0.4.4
+## Current baseline: v0.4.5
 
 The previous tagged release is v0.2.3. The current implementation redesigns the expanded candidate page as a scrollable browser over Rime's full candidate sequence.
 
@@ -75,6 +75,10 @@ Letter keys show small digit and symbol hints, including 1–0 on Q–P. A persi
 ## Completed in v0.4.4: pressed-key previews
 
 Text keys show a temporary enlarged character bubble above the pressed key while a finger is down. The preview follows the current letter case and clears immediately on release, slide-off, cancellation, or keyboard dismissal. The input-area Canvas draws it over the header when needed so the first row remains visible above the finger, without adding a window or changing keyboard geometry.
+
+## Completed in v0.4.5: preview pointer alignment
+
+At the screen edges, the preview bubble shifts inward while its pointer stays centered over the pressed key.
 
 ## Next: offline next-word prediction
 
