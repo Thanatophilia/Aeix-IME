@@ -1060,6 +1060,10 @@ class KeyboardDeviceTest {
             setLegacyLandscapeHeightPreference()
             device.setOrientationLeft()
             device.waitForIdle()
+            val landscapeEditor = device.wait(Until.findObject(By.desc("Aeix test editor")), 5000)
+            assertNotNull("Editor must remain available after rotation", landscapeEditor)
+            landscapeEditor!!.click()
+            device.waitForIdle()
             focusEditor()
             keyboard()
             assertEquals("A legacy landscape default must migrate to 49%", 49,
