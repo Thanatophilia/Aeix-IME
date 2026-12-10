@@ -108,7 +108,7 @@ def main():
         '',
         f"Source commit: {manifest['commit']}",
         '',
-        '| N-gram | Rows inspected | Raw bytes | gzip bytes | Contexts represented | Median outputs per context |",
+        '| N-gram | Rows inspected | Raw bytes | gzip bytes | Contexts represented | Median outputs per context |',
         '| --- | ---: | ---: | ---: | ---: | ---: |',
     ]
     for result in results:
