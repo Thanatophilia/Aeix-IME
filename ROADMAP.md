@@ -114,12 +114,12 @@ Prediction quality and candidate-count tuning are postponed for now, per the pro
 
 ## Next: finish the normal daily typing experience
 
-The everyday toolbar is part of the core keyboard experience and takes priority over more customization. Its current direct app-settings shortcut is a placeholder, not the intended finished toolbar.
+The everyday toolbar is part of the core keyboard experience and takes priority over more customization. Its current direct app-settings shortcut is a placeholder, not the intended finished toolbar. CyIME is a concrete reference for studying toolbar structure, not a mandatory Aeix button list. Its current default visible quick actions are input method/schema, emoji, edit, clipboard, handwriting lookup, and voice; Hide Keyboard stays at the edge. Settings, keyboard adjustment, OCR, sound/vibration, visual mode, width, and other controls are in the menu. Users can rearrange actions among the toolbar, menu, and unused area. It also has an optional separately configurable bottom action row. See [CyIME ToolbarButton](https://github.com/Cyletix/CyIME/blob/main/app/src/main/java/com/kingzcheung/xime/keyboard/ToolbarButton.kt), [QuickActionLayout](https://github.com/Cyletix/CyIME/blob/main/app/src/main/java/com/kingzcheung/xime/keyboard/QuickActionLayout.kt), and [toolbar interaction tests](https://github.com/Cyletix/CyIME/blob/main/app/src/androidTest/java/com/kingzcheung/xime/ui/ToolbarOverlayWorkflowTest.kt).
 
-- Provide direct access to emoji, clipboard, and keyboard/input-mode switching. The exact switching choices and panel details still need to be agreed with the owner.
-- Move the app-settings shortcut into a secondary More/menu entry instead of giving it a primary toolbar slot.
+- Study CyIME's separation between frequently used toolbar actions, the secondary menu, and the optional bottom action row; decide Aeix's actual button set and arrangement with the owner before implementation.
+- Move the current app-settings shortcut out of the primary tool slot and into a secondary entry.
 - Keep idle tools and active candidates in the same permanent top-bar slot. Tool panels should occupy the existing key area, retain the editor connection, and provide a way back to typing without changing keyboard height or host-app geometry.
-- The proposed toolbar arrangement is More, Emoji, Clipboard, Keyboard switching, and Hide Keyboard. This is a proposal, not a completed implementation or a locked visual design.
+- The final Aeix toolbar buttons, menu contents, and whether it needs a bottom action row remain undecided.
 
 Alongside this work, validate the complete everyday workflow on the owner's realme GT Neo6. Exercise ordinary English input, full pinyin, Xiaohe double pinyin, switching languages, selecting and committing candidates, expanded candidates, punctuation, Shift, Backspace, Enter, and portrait/landscape use. Record concrete friction from real typing, then fix those core-flow issues and recheck the complete path.
 
