@@ -1,0 +1,29 @@
+{
+  "dataset": "wikimedia/wikipedia",
+  "revision": "b04c8d1ceb2f5cd4588862100d08de323dccfbaa",
+  "config": "20231101.zh",
+  "split": "train",
+  "file": "train-00000-of-00006.parquet",
+  "url": "https://huggingface.co/datasets/wikimedia/wikipedia/resolve/b04c8d1ceb2f5cd4588862100d08de323dccfbaa/20231101.zh/train-00000-of-00006.parquet?download=true",
+  "sha256": "853ddf4a138c792ad7386d6de831788f96326c03e1e3349f7a315498392e8b56",
+  "bytes": 587109027,
+  "dataset_examples_total": 1384748,
+  "dataset_text_license": [
+    "CC BY-SA 3.0",
+    "GNU Free Documentation License 1.3"
+  ],
+  "dataset_card": "https://huggingface.co/datasets/wikimedia/wikipedia/tree/b04c8d1ceb2f5cd4588862100d08de323dccfbaa",
+  "upstream_source": "https://dumps.wikimedia.org/",
+  "notes": [
+    "The data card describes cleaned full Wikipedia article text and lists both CC BY-SA 3.0 and GFDL 1.3.",
+    "This experiment processes one of six Parquet shards only; estimates do not imply full-corpus accuracy or size.",
+    "Each article is assigned deterministically to train or validation by SHA-256 of its page id; no article is present in both sets.",
+    "The mixed-script Chinese text is converted with OpenCC t2s before counting character n-grams.",
+    "Character counts may be a derivative database; preserve source attribution and review both licenses before distribution."
+  ],
+  "opencc": {
+    "package": "opencc-python-reimplemented",
+    "version": "0.1.7",
+    "license": "Apache-2.0"
+  }
+}
