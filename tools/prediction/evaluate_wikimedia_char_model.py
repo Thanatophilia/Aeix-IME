@@ -8,8 +8,6 @@ import json
 import urllib.request
 from pathlib import Path
 
-import pyarrow.parquet as parquet
-from opencc import OpenCC
 
 HERE = Path(__file__).resolve().parent
 TOP_K = (1, 3, 5, 10)
@@ -58,6 +56,8 @@ def page_partition(page_id):
     return 'validation' if bucket == 0 else 'training' if bucket == 1 else None
 
 def page_rows(path, phase):
+    import pyarrow.parquet as parquet
+
     source = parquet.ParquetFile(path)
     rows_seen = 0
     for batch_number, batch in enumerate(source.iter_batches(batch_size=1024, columns=['id', 'text']), start=1):
@@ -157,6 +157,7 @@ def main():
                        f"{manifest['revision']}/{manifest['config']}/{manifest['file']}?download=true")
     manifest['shard_index'] = args.shard
     path = fetch(manifest, args.cache)
+    from opencc import OpenCC
     converter = OpenCC('t2s')
     bigrams = collections.defaultdict(collections.Counter)
     trigrams = collections.defaultdict(collections.Counter)

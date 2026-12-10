@@ -7,9 +7,8 @@ permissions:
   contents: read
 
 jobs:
-  merge:
+  validate:
     runs-on: ubuntu-latest
-    timeout-minutes: 120
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -17,10 +16,55 @@ jobs:
           python-version: '3.12'
       - name: Install pinned research dependencies
         run: python -m pip install pyarrow==19.0.1 opencc-python-reimplemented==0.1.7
-      - name: Validate merge tooling
-        run: python -m py_compile tools/prediction/merge_wikimedia_char_model_v2.py
-      - name: Merge all shards and score global validation
-        run: python tools/prediction/merge_wikimedia_char_model_v2.py --cache /tmp/wikimedia-data --out /tmp/wikimedia-merged
+      - name: Test counting, global merge, export and scoring
+        run: python -m unittest discover -s tools/prediction -p 'test_*char_model.py' -v
+
+  count:
+    needs: validate
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2, 3, 4, 5]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install pinned research dependencies
+        run: python -m pip install pyarrow==19.0.1 opencc-python-reimplemented==0.1.7
+      - name: Count training and independent test articles
+        run: >-
+          python tools/prediction/merge_wikimedia_char_model.py
+          --phase count --shard-index ${{ matrix.shard }}
+          --cache /tmp/wikimedia-data --out /tmp/wikimedia-counts
+      - uses: actions/upload-artifact@v4
+        with:
+          name: wikimedia-counts-${{ matrix.shard }}
+          path: /tmp/wikimedia-counts/
+          compression-level: 0
+          if-no-files-found: error
+          retention-days: 3
+
+  merge:
+    needs: count
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: wikimedia-counts-*
+          merge-multiple: true
+          path: /tmp/wikimedia-counts
+      - name: Merge all raw frequencies and score independent final test
+        run: >-
+          python tools/prediction/merge_wikimedia_char_model.py
+          --phase merge --counts /tmp/wikimedia-counts --out /tmp/wikimedia-merged
       - name: Publish report to run summary
         run: cat /tmp/wikimedia-merged/WIKIMEDIA-MERGED-REPORT.md >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
