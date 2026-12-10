@@ -14,6 +14,7 @@ from opencc import OpenCC
 HERE = Path(__file__).resolve().parent
 TOP_K = (1, 3, 5, 10)
 MIN_FREQUENCIES = (1, 2, 5, 10)
+DISPLAY_CANDIDATES = 5
 SAMPLE_CONTEXTS_1 = ['我', '你', '他', '天', '中', '谢', '好', '一']
 SAMPLE_CONTEXTS_2 = ['我们', '你好', '今天', '天气', '中国', '手机', '世界', '输入']
 
@@ -130,11 +131,16 @@ def top_examples(index, contexts):
                            for candidate, count in index.get(key, collections.Counter()).most_common(12)]
     return output
 
+def ranked_examples(index, contexts):
+    return {context: list(index.get(tuple(context) if len(context) == 2 else context, ()))
+            for context in contexts}
+
 def compressed_index_size(index):
-    compact = {''.join(context) if isinstance(context, tuple) else context: candidates
+    compact = {''.join(context) if isinstance(context, tuple) else context: candidates[:DISPLAY_CANDIDATES]
                for context, candidates in sorted(index.items(), key=lambda row: row[0])}
     raw = json.dumps(compact, ensure_ascii=False, separators=(',', ':')).encode('utf-8')
-    return {'top10_json_bytes': len(raw), 'top10_gzip_bytes': len(gzip.compress(raw, mtime=0))}
+    return {f'top{DISPLAY_CANDIDATES}_json_bytes': len(raw),
+            f'top{DISPLAY_CANDIDATES}_gzip_bytes': len(gzip.compress(raw, mtime=0))}
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
@@ -161,6 +167,7 @@ def main():
             add_validation(text, converter, validation_bigrams, validation_trigrams, validation)
             validation['pages'] += 1
     pruning = {}
+    pruned_examples = {}
     for min_frequency in MIN_FREQUENCIES:
         bigram_ranked = candidate_map(bigrams, min_frequency)
         trigram_ranked = candidate_map(trigrams, min_frequency)
@@ -175,6 +182,11 @@ def main():
                 'trigram': compressed_index_size(trigram_ranked),
             },
         }
+        if min_frequency == 10:
+            pruned_examples = {
+                'bigram': ranked_examples(bigram_ranked, SAMPLE_CONTEXTS_1),
+                'trigram': ranked_examples(trigram_ranked, SAMPLE_CONTEXTS_2),
+            }
     results = {
         'source': manifest,
         'shard': {
@@ -198,11 +210,12 @@ def main():
             'bigram': top_examples(bigrams, SAMPLE_CONTEXTS_1),
             'trigram': top_examples(trigrams, SAMPLE_CONTEXTS_2),
         },
+        'pruned_examples_min_frequency_10': pruned_examples,
         'evaluation_limits': [
             'This uses a deterministic 20% sample of one Parquet shard for training and a disjoint 20% for validation; it is not the complete Chinese Wikipedia snapshot.',
             'The validation split holds out article ids, but is still the same Wikipedia domain and does not measure IME usage or writing quality.',
             'Character bigrams/trigrams avoid segmentation but can predict characters inside words; results do not represent next-word accuracy.',
-            'Top-10 JSON/gzip sizes contain candidate strings without counts and are format proxies, not APK delta or SQLite measurements.',
+            f'Top-{DISPLAY_CANDIDATES} JSON/gzip sizes contain candidate strings without counts and are format proxies, not APK delta or SQLite measurements.',
             'Bigram scoring includes the second character in each Han run; trigram and backoff scoring use only positions with two preceding Han characters.',
             'CC BY-SA 3.0 and GFDL source obligations need review before redistributing a derived index.',
         ],
@@ -219,16 +232,16 @@ def main():
         '',
         'A stable SHA-256 hash of each page id assigns 20% of pages to training and a disjoint 20% to validation; the other 60% are skipped. Training uses OpenCC t2s conversion and counts only adjacent Han characters inside each uninterrupted Han run.',
         '',
-        '| Model | Contexts | Context coverage | Top-1 | Top-3 | Top-5 | Top-10 | Top-10 JSON gzip proxy |',
+        f'| Model | Contexts | Context coverage | Top-1 | Top-3 | Top-5 | Top-10 | Top-{DISPLAY_CANDIDATES} index gzip proxy |',
         '| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |',
     ]
     result_metrics = results['validation']
     for model in ('bigram', 'trigram', 'trigram_backoff'):
         metric = result_metrics[model]
         size_key = 'bigram' if model == 'bigram' else 'trigram'
-        size = results['index_size_proxy'][size_key]['top10_gzip_bytes']
+        size = results['index_size_proxy'][size_key][f'top{DISPLAY_CANDIDATES}_gzip_bytes']
         if model == 'trigram_backoff':
-            size += results['index_size_proxy']['bigram']['top10_gzip_bytes']
+            size += results['index_size_proxy']['bigram'][f'top{DISPLAY_CANDIDATES}_gzip_bytes']
         hits = metric['top_k_hits_over_all_positions']
         context_key = f'{size_key}_contexts' if model != 'trigram_backoff' else 'trigram_contexts'
         report.append(
@@ -236,14 +249,18 @@ def main():
             f"{metric['context_coverage']:.1%} | {hits['1']:.1%} | {hits['3']:.1%} | "
             f"{hits['5']:.1%} | {hits['10']:.1%} | {size:,} bytes |")
     report += ['', '## Frequency pruning', '',
-               '| Minimum training count | Trigram contexts | Trigram context coverage | Top-5 hit rate | Trigram gzip proxy |',
-               '| ---: | ---: | ---: | ---: | ---: |']
+               '| Minimum count | Trigram contexts | Trigram coverage | Trigram top-5 | Backoff coverage | Backoff top-5 | Top-5 index gzip proxy |',
+               '| ---: | ---: | ---: | ---: | ---: | ---: | ---: |']
     for minimum, item in pruning.items():
+        backoff_size = (item['index_size_proxy']['trigram'][f'top{DISPLAY_CANDIDATES}_gzip_bytes'] +
+                        item['index_size_proxy']['bigram'][f'top{DISPLAY_CANDIDATES}_gzip_bytes'])
         report.append(
             f"| {minimum} | {item['trigram_contexts']:,} | "
             f"{item['trigram']['context_coverage']:.1%} | "
             f"{item['trigram']['top_k_hits_over_all_positions']['5']:.1%} | "
-            f"{item['index_size_proxy']['trigram']['top10_gzip_bytes']:,} bytes |")
+            f"{item['trigram_backoff']['context_coverage']:.1%} | "
+            f"{item['trigram_backoff']['top_k_hits_over_all_positions']['5']:.1%} | "
+            f"{backoff_size:,} bytes |")
     report += ['', '## Common contexts', '']
     for model in ('bigram', 'trigram'):
         report.append(f"### {model}")
@@ -251,10 +268,16 @@ def main():
             shown = '、'.join(f'{word}（{count}）' for word, count in candidates) or '—'
             report.append(f'- {context} → {shown}')
         report.append('')
+    report += ['', f'### Examples after count threshold 10 (top {DISPLAY_CANDIDATES})']
+    for model in ('bigram', 'trigram'):
+        report.append(f'#### {model}')
+        for context, candidates in results['pruned_examples_min_frequency_10'][model].items():
+            report.append(f'- {context} → {"、".join(candidates[:DISPLAY_CANDIDATES]) or "—"}')
+        report.append('')
     report += [
         '## Interpretation',
         '',
-        'This held-out article split tests whether character-level statistics generalize to unseen Wikipedia pages, not whether users will like the predictions. A candidate ranked highly can still be an awkward continuation. Bigram scoring includes the second character in each Han run; trigram and backoff use only positions with two preceding characters. The index-size column stores candidate strings without counts and is a JSON gzip proxy, not a packaged database estimate. Frequency thresholds are exploratory choices measured on the same validation split; the chosen threshold needs an independent final test.',
+        f"This held-out article split tests whether character-level statistics generalize to unseen Wikipedia pages, not whether users will like the predictions. A candidate ranked highly can still be an awkward continuation. Bigram scoring includes the second character in each Han run; trigram and backoff use only positions with two preceding characters. The index-size column stores the top {DISPLAY_CANDIDATES} candidate strings without counts and is a JSON gzip proxy, not a packaged database estimate. Frequency thresholds are exploratory choices measured on the same validation split; the chosen threshold needs an independent final test.",
         '',
         'The full snapshot contains 1,384,748 pages across six files and 2.79 GB of uncompressed text. This sampled single-shard run is only a first feasibility slice; repeat across all shards before deciding size, coverage or production quality.',
         '',
@@ -274,7 +297,9 @@ def main():
             'trigram_contexts': value['trigram_contexts'],
             'trigram_context_coverage': value['trigram']['context_coverage'],
             'trigram_top5': value['trigram']['top_k_hits_over_all_positions']['5'],
-            'trigram_gzip_bytes': value['index_size_proxy']['trigram']['top10_gzip_bytes'],
+            'trigram_gzip_bytes': value['index_size_proxy']['trigram'][f'top{DISPLAY_CANDIDATES}_gzip_bytes'],
+            'backoff_context_coverage': value['trigram_backoff']['context_coverage'],
+            'backoff_top5': value['trigram_backoff']['top_k_hits_over_all_positions']['5'],
         } for key, value in pruning.items()},
     }, ensure_ascii=False, indent=2))
 
