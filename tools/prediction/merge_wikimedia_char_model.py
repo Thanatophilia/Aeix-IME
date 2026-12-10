@@ -97,7 +97,8 @@ def flush_counts(database, table, counts):
     database.executemany(
         f'INSERT INTO {table}(context, candidate, frequency) VALUES (?, ?, ?) '
         'ON CONFLICT(context, candidate) DO UPDATE SET frequency = frequency + excluded.frequency',
-        ((context, candidate, frequency) for (context, candidate), frequency in counts.items()))
+        ((''.join(context) if isinstance(context, tuple) else context, candidate, frequency)
+         for (context, candidate), frequency in counts.items()))
     counts.clear()
 
 
