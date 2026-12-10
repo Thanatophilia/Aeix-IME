@@ -1,0 +1,101 @@
+{
+  "total": {
+    "shards": 6,
+    "source_bytes": 1721150260,
+    "training_pages": 274995,
+    "validation_pages": 281944,
+    "training_han_characters": 139990879,
+    "validation_han_characters": 141850812,
+    "sum_of_per_shard_top5_gzip_proxies": 20739929,
+    "trigram_backoff_top5_min": 0.47940255575928725,
+    "trigram_backoff_top5_max": 0.5576229925788464,
+    "trigram_backoff_top5_mean": 0.5060317255668697,
+    "trigram_backoff_coverage_min": 0.9993538252502353,
+    "trigram_backoff_coverage_max": 0.9998002168011214
+  },
+  "shards": [
+    {
+      "shard": 0,
+      "file": "train-00000-of-00006.parquet",
+      "bytes": 587109027,
+      "training_pages": 45794,
+      "validation_pages": 47226,
+      "training_han_characters": 47328903,
+      "validation_han_characters": 47615108,
+      "trigram_contexts": 744711,
+      "trigram_backoff_coverage": 0.9998002168011214,
+      "trigram_backoff_top5": 0.47940255575928725,
+      "top5_gzip_bytes": 5827946
+    },
+    {
+      "shard": 1,
+      "file": "train-00001-of-00006.parquet",
+      "bytes": 263629009,
+      "training_pages": 45673,
+      "validation_pages": 47065,
+      "training_han_characters": 21155211,
+      "validation_han_characters": 21586655,
+      "trigram_contexts": 460853,
+      "trigram_backoff_coverage": 0.9996008282535217,
+      "trigram_backoff_top5": 0.48201171288259803,
+      "top5_gzip_bytes": 3457083
+    },
+    {
+      "shard": 2,
+      "file": "train-00002-of-00006.parquet",
+      "bytes": 126796358,
+      "training_pages": 46046,
+      "validation_pages": 46586,
+      "training_han_characters": 11562598,
+      "validation_han_characters": 11527082,
+      "trigram_contexts": 262005,
+      "trigram_backoff_coverage": 0.9993538252502353,
+      "trigram_backoff_top5": 0.5576229925788464,
+      "top5_gzip_bytes": 1908432
+    },
+    {
+      "shard": 3,
+      "file": "train-00003-of-00006.parquet",
+      "bytes": 262039932,
+      "training_pages": 45679,
+      "validation_pages": 47127,
+      "training_han_characters": 21019776,
+      "validation_han_characters": 21293074,
+      "trigram_contexts": 446214,
+      "trigram_backoff_coverage": 0.9996249184401528,
+      "trigram_backoff_top5": 0.49437861148385015,
+      "top5_gzip_bytes": 3344150
+    },
+    {
+      "shard": 4,
+      "file": "train-00004-of-00006.parquet",
+      "bytes": 256719920,
+      "training_pages": 45788,
+      "validation_pages": 46934,
+      "training_han_characters": 21024571,
+      "validation_han_characters": 21252492,
+      "trigram_contexts": 441921,
+      "trigram_backoff_coverage": 0.9995981265862693,
+      "trigram_backoff_top5": 0.5022551052432553,
+      "top5_gzip_bytes": 3310408
+    },
+    {
+      "shard": 5,
+      "file": "train-00005-of-00006.parquet",
+      "bytes": 224856014,
+      "training_pages": 46015,
+      "validation_pages": 47006,
+      "training_han_characters": 17899820,
+      "validation_han_characters": 18576401,
+      "trigram_contexts": 390358,
+      "trigram_backoff_coverage": 0.9995509540762164,
+      "trigram_backoff_top5": 0.5205193754533814,
+      "top5_gzip_bytes": 2891910
+    }
+  ],
+  "limits": [
+    "Per-shard metrics use separate models and separate validation articles; they are not an exact merged-corpus score.",
+    "Summing per-shard compressed indexes overcounts contexts shared between shards; a merged model needs a separate external-memory aggregation pass.",
+    "The source contains CC BY-SA 3.0 and GFDL 1.3 obligations; no derived data is packaged."
+  ]
+}
