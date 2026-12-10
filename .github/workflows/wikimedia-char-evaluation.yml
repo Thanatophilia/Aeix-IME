@@ -18,7 +18,9 @@ jobs:
       - name: Install pinned research dependencies
         run: python -m pip install pyarrow==19.0.1 opencc-python-reimplemented==0.1.7
       - name: Validate evaluator
-        run: python -m py_compile tools/prediction/evaluate_wikimedia_char_model.py
+        run: |
+          python -m py_compile tools/prediction/evaluate_wikimedia_char_model.py tools/prediction/test_wikimedia_char_model.py
+          python -m unittest discover -s tools/prediction -p 'test_wikimedia_char_model.py' -v
       - name: Verify pinned shard and evaluate held-out articles
         run: python tools/prediction/evaluate_wikimedia_char_model.py --cache /tmp/wikimedia-data --out /tmp/wikimedia-evaluation
       - name: Publish report to run summary

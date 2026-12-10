@@ -51,13 +51,18 @@ def han_runs(text, converter):
     if start is not None:
         yield simplified[start:]
 
-def is_validation(page_id):
-    return hashlib.sha256(page_id.encode('utf-8')).digest()[0] < 26
+def page_partition(page_id):
+    bucket = hashlib.sha256(page_id.encode('utf-8')).digest()[0] % 5
+    return 'validation' if bucket == 0 else 'training' if bucket == 1 else None
 
-def page_rows(path):
+def page_rows(path, phase):
     source = parquet.ParquetFile(path)
-    for batch in source.iter_batches(batch_size=1024, columns=['id', 'text']):
+    rows_seen = 0
+    for batch_number, batch in enumerate(source.iter_batches(batch_size=1024, columns=['id', 'text']), start=1):
         columns = batch.to_pydict()
+        rows_seen += batch.num_rows
+        if batch_number % 25 == 0:
+            print(f'{phase}: scanned {rows_seen:,} pages', flush=True)
         yield from zip(columns['id'], columns['text'])
 
 def add_training(text, converter, bigrams, trigrams, totals):
@@ -84,7 +89,6 @@ def record_prediction(stats, ranked, context, expected):
             stats[f'hit_{k}'] += 1
 
 def evaluate(text, converter, bigrams, trigrams, stats):
-    stats['pages'] += 1
     han_characters = 0
     for run in han_runs(text, converter):
         han_characters += len(run)
@@ -146,16 +150,16 @@ def main():
     bigrams = collections.defaultdict(collections.Counter)
     trigrams = collections.defaultdict(collections.Counter)
     train = collections.Counter()
-    rows = page_rows(path)
+    rows = page_rows(path, 'training')
     for page_id, text in rows:
-        if not is_validation(page_id):
+        if page_partition(page_id) == 'training':
             add_training(text, converter, bigrams, trigrams, train)
     bigram_ranked = candidate_map(bigrams)
     trigram_ranked = candidate_map(trigrams)
     validation = collections.Counter()
     stats = {name: collections.Counter() for name in ('bigram', 'trigram', 'trigram_backoff')}
-    for page_id, text in page_rows(path):
-        if is_validation(page_id):
+    for page_id, text in page_rows(path, 'validation'):
+        if page_partition(page_id) == 'validation':
             validation['han_characters'] += evaluate(text, converter, bigram_ranked, trigram_ranked, stats)
             validation['pages'] += 1
     results = {
@@ -184,7 +188,7 @@ def main():
             'trigram': top_examples(trigrams, SAMPLE_CONTEXTS_2),
         },
         'evaluation_limits': [
-            'This is one deterministic Parquet shard, not the complete Chinese Wikipedia snapshot.',
+            'This uses a deterministic 20% sample of one Parquet shard for training and a disjoint 20% for validation; it is not the complete Chinese Wikipedia snapshot.',
             'The validation split holds out article ids, but is still the same Wikipedia domain and does not measure IME usage or writing quality.',
             'Character bigrams/trigrams avoid segmentation but can predict characters inside words; results do not represent next-word accuracy.',
             'Top-10 JSON/gzip sizes are format proxies, not APK delta or SQLite measurements.',
@@ -201,7 +205,7 @@ def main():
         '',
         f"Pages: {train['pages']:,} train / {validation['pages']:,} validation. Training characters: {train['han_characters']:,}; validation characters: {validation['han_characters']:,}.",
         '',
-        'Articles are split by a stable SHA-256 hash of page id. Training uses OpenCC t2s conversion and counts only adjacent Han characters inside each uninterrupted Han run.',
+        'A stable SHA-256 hash of each page id assigns 20% of pages to training and a disjoint 20% to validation; the other 60% are skipped. Training uses OpenCC t2s conversion and counts only adjacent Han characters inside each uninterrupted Han run.',
         '',
         '| Model | Contexts | Context coverage | Top-1 | Top-3 | Top-5 | Top-10 | Top-10 JSON gzip proxy |',
         '| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |',
@@ -231,7 +235,7 @@ def main():
         '',
         'This held-out article split tests whether character-level statistics generalize to unseen Wikipedia pages, not whether users will like the predictions. A candidate ranked highly can still be an awkward continuation. The index-size column is a JSON gzip proxy, not a packaged database estimate.',
         '',
-        'The full snapshot contains 1,384,748 pages across six files and 2.79 GB of uncompressed text, so this one-shard run is only a first feasibility slice. Repeat across all shards before deciding size, coverage or production quality.',
+        'The full snapshot contains 1,384,748 pages across six files and 2.79 GB of uncompressed text. This sampled single-shard run is only a first feasibility slice; repeat across all shards before deciding size, coverage or production quality.',
         '',
         'The source is explicitly licensed CC BY-SA 3.0 and GFDL 1.3. Keep source attribution and review both terms before distributing derived data; do not mark the model as BSD-only.',
         '',
