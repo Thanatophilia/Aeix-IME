@@ -3,30 +3,30 @@
     "format": "SQLite WITHOUT ROWID, streamed from gzipped JSON",
     "contexts": 1290461,
     "sqlite_bytes": 28741632,
-    "initial_build_ms": 33517.533478,
-    "reopen_ms": 0.385137,
-    "pss_baseline_kb": 37342,
-    "pss_after_build_kb": 38811,
-    "pss_after_queries_kb": 54683,
-    "pss_peak_sampled_kb": 61469,
-    "pss_peak_delta_kb": 24127,
-    "java_baseline_bytes": 3310944,
-    "java_peak_sampled_bytes": 24746512,
+    "initial_build_ms": 35456.045443,
+    "reopen_ms": 0.461929,
+    "pss_baseline_kb": 36588,
+    "pss_after_build_kb": 37206,
+    "pss_after_queries_kb": 54799,
+    "pss_peak_sampled_kb": 51234,
+    "pss_peak_delta_kb": 14646,
+    "java_baseline_bytes": 3241280,
+    "java_peak_sampled_bytes": 10660336,
     "queries_per_pass": 8192,
     "first_pass": {
-      "median_us": 31.333,
-      "p95_us": 56.757,
-      "max_us": 1097.951
+      "median_us": 33.626,
+      "p95_us": 121.893,
+      "max_us": 2084.06
     },
     "warm_pass": {
-      "median_us": 27.829,
-      "p95_us": 46.948,
-      "max_us": 2449.219
+      "median_us": 28.422,
+      "p95_us": 46.779,
+      "max_us": 1249.253
     },
     "missing_key": {
-      "median_us": 22.259,
-      "p95_us": 33.332,
-      "max_us": 112.221
+      "median_us": 22.748,
+      "p95_us": 37.075,
+      "max_us": 859.835
     },
     "model": "sdk_gphone64_x86_64",
     "sdk": 35,
@@ -35,31 +35,31 @@
     "limits": "Emulator, debug instrumentation, sampled process PSS includes test overhead; first pass is not an OS cold-cache measurement. Not UI latency or realme GT Neo6 measurements."
   },
   "fixed_binary_mmap": {
-    "format": "AIXPRED1, mmap read-only binary search",
+    "format": "AIXPRED1 production reader; read-only mmap binary search",
     "device": "Google sdk_gphone64_x86_64",
     "sdk": 35,
     "abi": "x86_64, arm64-v8a",
     "contexts": 1290461,
     "index_bytes": 19392150,
-    "mapping_ms": 0.915922,
-    "pss_baseline_kb": 59174,
-    "pss_after_map_kb": 59912,
-    "pss_after_queries_kb": 79380,
-    "pss_delta_after_map_kb": 738,
-    "pss_delta_after_queries_kb": 20206,
-    "java_baseline_bytes": 25557312,
-    "java_after_map_bytes": 25557312,
-    "java_after_queries_bytes": 7579968,
+    "mapping_ms": 1.437478,
+    "pss_baseline_kb": 59423,
+    "pss_after_map_kb": 59540,
+    "pss_after_queries_kb": 68975,
+    "pss_delta_after_map_kb": 117,
+    "pss_delta_after_queries_kb": 9552,
+    "java_baseline_bytes": 26396960,
+    "java_after_map_bytes": 26396960,
+    "java_after_queries_bytes": 16628000,
     "random_queries_per_pass": 8192,
     "first_pass": {
-      "median_us": 2.649,
-      "p95_us": 5.677,
-      "max_us": 47.613
+      "median_us": 3.058,
+      "p95_us": 5.057,
+      "max_us": 80.524
     },
     "warm_pass": {
-      "median_us": 2.895,
-      "p95_us": 6.252,
-      "max_us": 384.145
+      "median_us": 2.665,
+      "p95_us": 4.713,
+      "max_us": 80.519
     },
     "model_source_report": {
       "format": "AIXPRED1 scalar table and fixed records",
