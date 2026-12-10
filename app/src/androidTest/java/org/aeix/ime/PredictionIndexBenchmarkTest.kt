@@ -52,7 +52,7 @@ class PredictionIndexBenchmarkTest {
         val start = SystemClock.elapsedRealtimeNanos()
         SQLiteDatabase.openOrCreateDatabase(databaseFile, null).use { database ->
             // Disposable benchmark database. Production installation would use an atomic rename.
-            database.execSQL("PRAGMA journal_mode=OFF")
+            database.rawQuery("PRAGMA journal_mode=OFF", null).use { it.moveToFirst() }
             database.execSQL("PRAGMA synchronous=OFF")
             database.execSQL("CREATE TABLE prediction (context TEXT NOT NULL PRIMARY KEY, candidates TEXT NOT NULL) WITHOUT ROWID")
             database.beginTransaction()
