@@ -1,0 +1,68 @@
+name: Android prediction index benchmark
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  benchmark:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - name: Install Android native toolchain
+        run: '"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;28.2.13676358" "cmake;3.31.6"'
+      - uses: actions/cache@v4
+        with:
+          path: native/vendor
+          key: rime-1.18.0-boost-1.88.0-v1
+      - name: Prepare pinned librime sources and offline dictionary
+        run: bash ci/prepare-rime.sh
+      - name: Download pinned research model into test assets only
+        uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 48497988263
+          name: wikimedia-merged-character-model
+          path: app/src/androidTest/assets/prediction
+      - name: Verify exact evaluation model hashes
+        run: |
+          cd app/src/androidTest/assets/prediction
+          printf '%s  %s\n' b661468232e3ff11d5d4ae6b2a970a268d8f83d982cbebf2ab80e983255b2162 merged-bigram-top5.json.gz 5c4e047b3c7c7275ef5b249c9455efc4f2a96ff5c52f0e05af53aa7b5337eb99 merged-trigram-top5.json.gz | sha256sum -c -
+      - name: Build application and optional benchmark instrumentation
+        run: gradle testDebugUnitTest assembleDebug assembleDebugAndroidTest
+      - name: Enable emulator hardware acceleration
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Measure full index on Android 35
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_2
+          emulator-boot-timeout: 180
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none
+          script: bash ci/prediction-benchmark.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: android-prediction-benchmark
+          path: |
+            prediction-benchmark-results/
+            app/build/reports/tests/
+            app/build/outputs/androidTest-results/
+          if-no-files-found: error
+          retention-days: 30
