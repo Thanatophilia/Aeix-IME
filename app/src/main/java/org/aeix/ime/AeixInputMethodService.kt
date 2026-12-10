@@ -199,7 +199,7 @@ class AeixInputMethodService : InputMethodService() {
             contentDescription = "Keyboard bottom spacing"
             setOnTouchListener { _, _ -> true }
         }
-        val prefs = getSharedPreferences("keyboard-layout", MODE_PRIVATE)
+        val prefs = getSharedPreferences(KeyboardLayoutPrefs.FILE, MODE_PRIVATE)
         fun updateSpacing() {
             // Keep the system bottom margin when the user changes only height.
             val params = spacing.layoutParams as? LinearLayout.LayoutParams
@@ -213,6 +213,9 @@ class AeixInputMethodService : InputMethodService() {
         spacingListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
             if (key == "bottom_spacing_portrait_dp" || key == "bottom_spacing_landscape_dp") updateSpacing()
             if (key == "height_percent_portrait" || key == "height_percent_landscape") inputArea.requestLayout()
+            if (key == KeyboardLayoutPrefs.PORTRAIT_KEY || key == KeyboardLayoutPrefs.LANDSCAPE_KEY) {
+                keyboard?.reloadCustomLayout()
+            }
         }.also(prefs::registerOnSharedPreferenceChangeListener)
 
         return LinearLayout(this).apply {

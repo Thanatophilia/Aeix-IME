@@ -32,6 +32,46 @@ class KeyboardLayoutTest {
             }
         }
     }
+
+    @Test fun customKeyBoundsDriveBothTheVisibleCellAndItsHitArea() {
+        val placements = KeyboardLayout.defaultPlacements().toMutableMap()
+        val qId = "letters:TEXT:q"
+        val original = placements.getValue(qId)
+        val adjusted = KeyPlacement(x = .05f, y = .25f, width = .05f, height = .25f)
+        placements[qId] = adjusted
+
+        val cells = KeyboardLayout.cells(400f, 240f, symbolPage = false, placements = placements)
+        val q = cells.single { it.key.id == qId }
+        assertEquals(adjusted.x * 400f, q.left, .01f)
+        assertEquals(adjusted.y * 240f, q.top, .01f)
+        assertEquals(adjusted.width * 400f, q.right - q.left, .01f)
+        assertEquals(adjusted.height * 240f, q.bottom - q.top, .01f)
+        assertTrue(q.contains((q.left + q.right) / 2, (q.top + q.bottom) / 2))
+        assertFalse(q.contains(original.x * 400f + original.width * 200f, original.y * 240f + original.height * 120f))
+    }
+
+    @Test fun defaultPlacementsCoverBothPagesAndKeepSharedActionKeysLinked() {
+        val defaults = KeyboardLayout.defaultPlacements()
+        val letterKeys = KeyboardLayout.cells(400f, 240f, symbolPage = false)
+        val symbolKeys = KeyboardLayout.cells(400f, 240f, symbolPage = true)
+        assertNotEquals(letterKeys.first { it.key.label == "q" }.key.id,
+            symbolKeys.first { it.key.label == "1" }.key.id)
+        assertEquals(letterKeys.first { it.key.action == KeyAction.LANGUAGE }.key.id,
+            symbolKeys.first { it.key.action == KeyAction.LANGUAGE }.key.id)
+
+        for ((isSymbols, page) in listOf(false to letterKeys, true to symbolKeys)) {
+            val configured = KeyboardLayout.cells(400f, 240f, isSymbols, defaults)
+            assertEquals(page.map { it.key.id }.toSet(), configured.map { it.key.id }.toSet())
+            page.forEach { original ->
+                val actual = configured.single { it.key.id == original.key.id }
+                assertEquals(original.left, actual.left, .01f)
+                assertEquals(original.top, actual.top, .01f)
+                assertEquals(original.right, actual.right, .01f)
+                assertEquals(original.bottom, actual.bottom, .01f)
+            }
+        }
+    }
+
     @Test fun qwertyHasAllLettersAndCentredSecondRow() {
         val keys = KeyboardLayout.cells(400f, 256f, false)
         assertEquals(('a'..'z').toSet(), keys.filter { it.key.action == KeyAction.TEXT }.map { it.key.label.single() }.toSet())

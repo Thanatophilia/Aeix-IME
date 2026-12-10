@@ -62,7 +62,7 @@ class KeyboardPreviewActivity : Activity() {
             }
         }
         settings.addView(TextView(this).apply {
-            text = if (landscape) "Aeix IME · 0.5.0" else "Aeix IME · 0.5.0\n离线全拼、小鹤双拼、中英文与符号输入测试"
+            text = if (landscape) "Aeix IME · 0.6.0" else "Aeix IME · 0.6.0\n离线全拼、小鹤双拼、中英文与符号输入测试"
             textSize = 18f
             setTextColor(Color.DKGRAY)
         })
@@ -76,6 +76,11 @@ class KeyboardPreviewActivity : Activity() {
             setOnClickListener { (getSystemService(INPUT_METHOD_SERVICE) as InputMethodManager).showInputMethodPicker() }
         }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         settings.addView(buttons)
+        settings.addView(Button(this).apply {
+            text = "自定义键盘布局"
+            contentDescription = "打开自定义键盘布局"
+            setOnClickListener { startActivity(Intent(this@KeyboardPreviewActivity, KeyboardLayoutEditorActivity::class.java)) }
+        })
         val modeRow = LinearLayout(this).apply {
             gravity = Gravity.CENTER_VERTICAL
             addView(TextView(this@KeyboardPreviewActivity).apply {

@@ -14,7 +14,7 @@ Build an Android input method with an independent, customizable keyboard fronten
 - Keep the idle toolbar and active candidate row in the same permanent top-bar slot. The preedit remains a separate floating popup above that area.
 - Validate behavior on real Android IME windows, in portrait and landscape, with gesture and three-button navigation.
 
-## Current baseline: v0.5.0
+## Current baseline: v0.6.0
 
 The previous tagged release is v0.2.3. The current implementation redesigns the expanded candidate page as a scrollable browser over Rime's full candidate sequence.
 
@@ -27,6 +27,7 @@ The previous tagged release is v0.2.3. The current implementation redesigns the 
 - Android 35 emulator checks cover offline operation, portrait/landscape, gesture/three-button navigation, keyboard geometry, and preedit resizing.
 - After a Chinese commit, an optional offline next-character row occupies the permanent candidate slot. Selecting predictions continues the session-local context; new composition, punctuation, deletion, cursor movement, or switching editors clears or updates it. Full pinyin and Xiaohe share the model, and a launcher switch disables it.
 - The experimental prediction model ships with attribution and its source data. It was evaluated on held-out Wikipedia articles; the reported 52.38% top-5 accuracy does not measure conversational quality.
+- The layout editor stores independent portrait and landscape profiles. Letter and symbol pages have independent upper-key geometry, while shared bottom-row keys remain linked. Dragging moves keys on a grid and can exchange positions; a lower-right handle changes width and height. Overlapping layouts are rejected, and the same saved geometry drives drawing and touch hit testing.
 
 ## Completed in v0.3.2: candidate browser redesign
 
@@ -94,15 +95,14 @@ Candidate actions live in an overlay inside the IME key area. Copy, Back, and ou
 - The source model and its notice are checked into `data/prediction/`; CI verifies the compressed inputs and generated binary indexes by SHA-256 before packaging them. No temporary Actions artifact is needed to rebuild the APK.
 - Emulator coverage exercises continuous selection, typing after a prediction, editor cursor movement, punctuation, the toggle, both input schemas, and unchanged keyboard geometry. Realme GT Neo6 visual/usage feedback remains valuable.
 
-## Then: customizable key size and layout
+## Completed in v0.6.0: customizable key size and layout
 
-Let users adjust key dimensions and keyboard arrangement. Keep one layout model as the source for both Canvas drawing and touch hit testing.
+- The launcher includes a Canvas preview editor with explicit Save and Restore Default controls.
+- Drag keys on a 5% by 12.5% grid; dropping onto one key exchanges positions while preserving each key's own size. Resize from the selected key's lower-right handle. Layouts that overlap on either keyboard page are rejected.
+- Portrait and landscape profiles are saved separately. Letter and symbol page keys have separate placement; the shared bottom row follows the same placement in both.
+- The real IME uses the same layout cells for drawing and touch hit testing. Device checks exercise move, resize, position exchange after resize, profile persistence, and a real key tap at the edited bounds.
 
-- Design a layout editor with a clear preview and a way to restore the default layout.
-- Persist custom geometry and apply it to the real IME keyboard.
-- Verify hit targets continue to match the visible keys, including special keys and the bottom row.
-
-The layout-editor interaction and whether custom layouts need separate portrait and landscape profiles remain open.
+Prediction quality and candidate-count tuning are postponed for now, per the project owner's direction.
 
 ## Later: grow the shared toolbar
 
@@ -134,4 +134,4 @@ The Android benchmark is complete; see the [method](docs/prediction-evaluation/A
 
 The [Android format comparison](docs/prediction-evaluation/ANDROID-INDEX-COMPARISON.md) is complete. The full AIXPRED1 binary index is 19,392,150 bytes versus SQLite's 28,741,632 bytes. A production Android 23 compatible reader now maps it read-only and returns ordered candidates with two-character lookup and one-character fallback. The complete model passed 8,192 candidate and order checks on Android 35.
 
-Next, design the customizable key-size and layout editor. Continue checking prediction quality on the owner's realme GT Neo6; encyclopedia suggestions may need tuning against real typing before broader release.
+Next, review the editor's key sizing and drag behavior on the owner's realme GT Neo6. Prediction quality and candidate-count tuning remain postponed until the keyboard layout work is settled.

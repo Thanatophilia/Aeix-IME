@@ -7,12 +7,18 @@ internal data class KeySpec(
     val action: KeyAction,
     val weight: Float = 1f,
     val symbolHint: String? = null,
-    val flypyHint: String? = null
-)
+    val flypyHint: String? = null,
+    val layoutId: String? = null
+) {
+    val id: String get() = layoutId ?: action.name + ":" + label
+}
 internal data class KeyRow(val keys: List<KeySpec>, val leading: Float = 0f, val trailing: Float = 0f)
 internal data class KeyCell(val key: KeySpec, val left: Float, val top: Float, val right: Float, val bottom: Float) {
     fun contains(x: Float, y: Float) = x >= left && x < right && y >= top && y < bottom
 }
+
+/** Key bounds as fractions of the editable key area. */
+internal data class KeyPlacement(val x: Float, val y: Float, val width: Float, val height: Float)
 
 internal object KeyboardLayout {
     private val symbolHints = mapOf(
@@ -53,7 +59,30 @@ internal object KeyboardLayout {
         KeySpec(".", KeyAction.PERIOD, 1f),
         KeySpec("↵", KeyAction.ENTER, 1.5f)
     ))
-    fun cells(width: Float, height: Float, symbolPage: Boolean): List<KeyCell> {
+    fun defaultPlacements(): Map<String, KeyPlacement> =
+        (baseCells(1f, 1f, false) + baseCells(1f, 1f, true))
+            .associate { cell ->
+                cell.key.id to KeyPlacement(cell.left, cell.top, cell.right - cell.left, cell.bottom - cell.top)
+            }
+
+    fun cells(
+        width: Float,
+        height: Float,
+        symbolPage: Boolean,
+        placements: Map<String, KeyPlacement> = emptyMap()
+    ): List<KeyCell> {
+        if (width <= 0f || height <= 0f) return emptyList()
+        return baseCells(width, height, symbolPage).map { cell ->
+            val placement = placements[cell.key.id] ?: return@map cell
+            val x = placement.x.coerceIn(0f, .95f)
+            val y = placement.y.coerceIn(0f, .875f)
+            val right = (x + placement.width.coerceIn(.05f, 1f - x)).coerceAtMost(1f)
+            val bottom = (y + placement.height.coerceIn(.125f, 1f - y)).coerceAtMost(1f)
+            KeyCell(cell.key, x * width, y * height, right * width, bottom * height)
+        }
+    }
+
+    private fun baseCells(width: Float, height: Float, symbolPage: Boolean): List<KeyCell> {
         if (width <= 0f || height <= 0f) return emptyList()
         val rows = (if (symbolPage) symbols else letters) + bottom
         val rowHeight = height / rows.size
@@ -62,7 +91,11 @@ internal object KeyboardLayout {
             var x = row.leading * unit
             row.keys.map { key ->
                 val right = x + key.weight * unit
-                KeyCell(key, x, index * rowHeight, right, (index + 1) * rowHeight).also { x = right }
+                val layoutId = if (index < rows.lastIndex) {
+                    (if (symbolPage) "symbols:" else "letters:") + key.id
+                } else key.id
+                val layoutKey = key.copy(layoutId = layoutId)
+                KeyCell(layoutKey, x, index * rowHeight, right, (index + 1) * rowHeight).also { x = right }
             }
         }
     }

@@ -132,7 +132,12 @@ class AeixKeyboardView(context: Context) : View(context) {
         if (!enabled) cancelTouches()
     }
     private fun rebuildCells() {
-        cells = KeyboardLayout.cells(width.toFloat(), height.toFloat(), symbols)
+        cells = KeyboardLayout.cells(width.toFloat(), height.toFloat(), symbols, KeyboardLayoutPrefs.current(context))
+    }
+    internal fun reloadCustomLayout() {
+        cancelTouches()
+        rebuildCells()
+        invalidate()
     }
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
