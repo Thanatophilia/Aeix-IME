@@ -25,5 +25,13 @@
     "package": "opencc-python-reimplemented",
     "version": "0.1.7",
     "license": "Apache-2.0"
-  }
+  },
+  "shards": [
+    {"file": "train-00000-of-00006.parquet", "sha256": "853ddf4a138c792ad7386d6de831788f96326c03e1e3349f7a315498392e8b56", "bytes": 587109027},
+    {"file": "train-00001-of-00006.parquet", "sha256": "038b08e5aae38b5a1671794cee3fa0d4952c0d00fa0890a903d2de3f3fe5f703", "bytes": 263629009},
+    {"file": "train-00002-of-00006.parquet", "sha256": "ec8f6c0dd1418b8fcd454278fb4f2bc7cd0ce8312f29c80b672533942601338f", "bytes": 126796358},
+    {"file": "train-00003-of-00006.parquet", "sha256": "4884e4933fa91f46dc9bf711db8be07f368da59b8cfc2e00e895a65a3284cbb1", "bytes": 262039932},
+    {"file": "train-00004-of-00006.parquet", "sha256": "415a5cd235a359a009c6bd6d488c3d9ee81ed3220b9f33fd04214558bc5150cd", "bytes": 256719920},
+    {"file": "train-00005-of-00006.parquet", "sha256": "803ae27118b1daf9be4403b57b679b8ce065fbffdfdea0c33c517255c17478df", "bytes": 224856014}
+  ]
 }

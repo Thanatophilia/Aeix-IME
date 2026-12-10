@@ -10,6 +10,10 @@ jobs:
   evaluate:
     runs-on: ubuntu-latest
     timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2, 3, 4, 5]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -22,12 +26,14 @@ jobs:
           python -m py_compile tools/prediction/evaluate_wikimedia_char_model.py tools/prediction/test_wikimedia_char_model.py
           python -m unittest discover -s tools/prediction -p 'test_wikimedia_char_model.py' -v
       - name: Verify pinned shard and evaluate held-out articles
-        run: python tools/prediction/evaluate_wikimedia_char_model.py --cache /tmp/wikimedia-data --out /tmp/wikimedia-evaluation
+        run: python tools/prediction/evaluate_wikimedia_char_model.py --shard ${{ matrix.shard }} --cache /tmp/wikimedia-data --out /tmp/wikimedia-evaluation
       - name: Publish report to run summary
-        run: cat /tmp/wikimedia-evaluation/WIKIMEDIA-CHAR-REPORT.md >> "$GITHUB_STEP_SUMMARY"
+        run: |
+          echo "## Shard ${{ matrix.shard }}" >> "$GITHUB_STEP_SUMMARY"
+          cat /tmp/wikimedia-evaluation/WIKIMEDIA-CHAR-REPORT.md >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
         with:
-          name: wikimedia-character-model-feasibility
+          name: wikimedia-character-model-feasibility-shard-${{ matrix.shard }}
           path: /tmp/wikimedia-evaluation/
           if-no-files-found: error
           retention-days: 30

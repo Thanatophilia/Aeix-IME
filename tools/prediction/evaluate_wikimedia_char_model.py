@@ -146,10 +146,16 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--cache', type=Path, required=True)
     parser.add_argument('--out', type=Path, required=True)
+    parser.add_argument('--shard', type=int, default=0, choices=range(6))
     args = parser.parse_args()
     args.cache.mkdir(parents=True, exist_ok=True)
     args.out.mkdir(parents=True, exist_ok=True)
     manifest = json.loads((HERE / 'wikimedia_sources.json').read_text())
+    shard = manifest['shards'][args.shard]
+    manifest = {**manifest, **shard}
+    manifest['url'] = (f"https://huggingface.co/datasets/{manifest['dataset']}/resolve/"
+                       f"{manifest['revision']}/{manifest['config']}/{manifest['file']}?download=true")
+    manifest['shard_index'] = args.shard
     path = fetch(manifest, args.cache)
     converter = OpenCC('t2s')
     bigrams = collections.defaultdict(collections.Counter)
@@ -224,7 +230,7 @@ def main():
     report = [
         '# Simplified character n-gram feasibility',
         '',
-        'Source: Wikimedia Wikipedia 2023-11-01 Chinese dataset. One of six Parquet shards is evaluated. The data card lists CC BY-SA 3.0 and GFDL 1.3.',
+        f"Source: Wikimedia Wikipedia 2023-11-01 Chinese dataset. Shard {args.shard + 1} of 6 is evaluated. The data card lists CC BY-SA 3.0 and GFDL 1.3.",
         '',
         f"Shard: {manifest['file']} ({path.stat().st_size:,} bytes), SHA-256 {manifest['sha256']}.",
         '',
