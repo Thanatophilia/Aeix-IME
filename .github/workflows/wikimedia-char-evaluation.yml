@@ -19,6 +19,8 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
+      - name: Validate matrix summarizer
+        run: python -m py_compile tools/prediction/summarize_wikimedia_matrix.py
       - name: Install pinned research dependencies
         run: python -m pip install pyarrow==19.0.1 opencc-python-reimplemented==0.1.7
       - name: Validate evaluator
@@ -35,5 +37,30 @@ jobs:
         with:
           name: wikimedia-character-model-feasibility-shard-${{ matrix.shard }}
           path: /tmp/wikimedia-evaluation/
+          if-no-files-found: error
+          retention-days: 30
+
+  summarize:
+    needs: evaluate
+    runs-on: ubuntu-latest
+    if: always() && needs.evaluate.result == 'success'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: wikimedia-character-model-feasibility-shard-*
+          path: /tmp/wikimedia-matrix
+          merge-multiple: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Summarize shard bounds
+        run: |
+          python tools/prediction/summarize_wikimedia_matrix.py --input /tmp/wikimedia-matrix --output /tmp/wikimedia-matrix/summary.json
+          cat /tmp/wikimedia-matrix/summary.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: wikimedia-character-model-matrix-summary
+          path: /tmp/wikimedia-matrix/summary.*
           if-no-files-found: error
           retention-days: 30
