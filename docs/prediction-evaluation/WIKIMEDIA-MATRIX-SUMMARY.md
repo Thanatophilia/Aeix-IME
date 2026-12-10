@@ -16,8 +16,8 @@ Each shard was evaluated independently with the same disjoint article hashing, O
 - Parquet bytes across six shards: 1,721,150,260
 - Training pages: 274,995; validation pages: 281,944
 - Training Han characters: 139,990,879; validation Han characters: 141,850,812
-- Sum of per-shard top-5 gzip proxies: 20,739,929 bytes (upper bound before deduplicating shared contexts)
+- Sum of independently pruned per-shard top-5 gzip indexes: 20,739,929 bytes. This is not a bound for the global index: global frequency pruning can retain candidates that were singletons within individual shards.
 - Backoff top-5 across shards: 47.9%–55.8%, mean 50.6%
 - Backoff coverage across shards: 99.9%–100.0%
 
-These are per-shard bounds, not a merged-model accuracy score. A final model must aggregate counts across all shards, split articles into train/validation at the global page-id level, and run an independent final test. Review the license obligations before distribution.
+These are per-shard results, not a merged-model accuracy score. The global model now has a separate report with merged counts and an independent final test. Review the license obligations before distribution.

@@ -247,12 +247,12 @@ def merge_all(base, counts, out):
         'examples': {kind: {context: list(index.get(context, ())) for context in EXAMPLES[kind]}
                      for kind, index in (('bigram', bigram), ('trigram', trigram))},
         'limits': [
-            'Only the approximately 20% training page split contributes counts; all six physical shards are read. This is not training on 100% of the corpus.',
-            'Frequency 2 and top 5 were chosen using earlier validation results. Final test page ids belong to a different, previously unused split.',
-            'Page ids are disjoint; near-duplicate article text has not been deduplicated across splits.',
-            'Wikimedia encyclopedia text does not measure messaging quality or Android runtime latency.',
-            'Candidate frequencies are corpus occurrence counts. Predictions are single characters, not whole-word completions.',
-            'Preserve Wikimedia attribution and license information before distributing a derived index. No model is added to the APK by this evaluation.',
+            '模型只用约 20% 的训练文章计数，六个物理分片均已读取；并非使用全量文章训练。',
+            '频次门槛 2 和每上下文前 5 字是在此前验证集上确定的；最终测试文章来自未参与调参的独立分组。',
+            '训练、验证和测试的文章 ID 互不重叠；尚未跨分组查找近似重复的文章文本。',
+            'Wikipedia 百科文本不能代表聊天输入质量，也未测量 Android 运行时延迟。',
+            '候选频次来自语料中的字符出现次数；模型预测单个汉字，不生成整词补全。',
+            '分发衍生索引前必须保留 Wikimedia 来源和许可信息。本轮未将模型加入 APK。',
         ],
     }
     (out / 'WIKIMEDIA-MERGED-REPORT.json').write_text(

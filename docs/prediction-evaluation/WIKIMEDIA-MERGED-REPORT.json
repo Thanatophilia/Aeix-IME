@@ -1,0 +1,254 @@
+{
+  "source": {
+    "dataset": "wikimedia/wikipedia",
+    "revision": "b04c8d1ceb2f5cd4588862100d08de323dccfbaa",
+    "config": "20231101.zh",
+    "split": "train",
+    "dataset_examples_total": 1384748,
+    "dataset_text_license": [
+      "CC BY-SA 3.0",
+      "GNU Free Documentation License 1.3"
+    ],
+    "dataset_card": "https://huggingface.co/datasets/wikimedia/wikipedia/tree/b04c8d1ceb2f5cd4588862100d08de323dccfbaa",
+    "upstream_source": "https://dumps.wikimedia.org/",
+    "opencc": {
+      "package": "opencc-python-reimplemented",
+      "version": "0.1.7",
+      "license": "Apache-2.0"
+    },
+    "shards": [
+      {
+        "file": "train-00000-of-00006.parquet",
+        "sha256": "853ddf4a138c792ad7386d6de831788f96326c03e1e3349f7a315498392e8b56",
+        "bytes": 587109027
+      },
+      {
+        "file": "train-00001-of-00006.parquet",
+        "sha256": "038b08e5aae38b5a1671794cee3fa0d4952c0d00fa0890a903d2de3f3fe5f703",
+        "bytes": 263629009
+      },
+      {
+        "file": "train-00002-of-00006.parquet",
+        "sha256": "ec8f6c0dd1418b8fcd454278fb4f2bc7cd0ce8312f29c80b672533942601338f",
+        "bytes": 126796358
+      },
+      {
+        "file": "train-00003-of-00006.parquet",
+        "sha256": "4884e4933fa91f46dc9bf711db8be07f368da59b8cfc2e00e895a65a3284cbb1",
+        "bytes": 262039932
+      },
+      {
+        "file": "train-00004-of-00006.parquet",
+        "sha256": "415a5cd235a359a009c6bd6d488c3d9ee81ed3220b9f33fd04214558bc5150cd",
+        "bytes": 256719920
+      },
+      {
+        "file": "train-00005-of-00006.parquet",
+        "sha256": "803ae27118b1daf9be4403b57b679b8ce065fbffdfdea0c33c517255c17478df",
+        "bytes": 224856014
+      }
+    ]
+  },
+  "parameters": {
+    "minimum_global_frequency": 2,
+    "candidates_per_context": 5,
+    "tie_break": "ascending Unicode code point",
+    "page_partition": "SHA256(UTF-8 page id).digest()[0] % 5: 1=training, 0=validation (unused), 2=final test, 3/4=unused"
+  },
+  "training": {
+    "pages": 274995,
+    "han_characters": 139990879
+  },
+  "test": {
+    "pages": 275552,
+    "han_characters": 139315714,
+    "bigram": {
+      "test_positions": 117890762,
+      "covered_positions": 117880782,
+      "context_coverage": 0.9999153453601394,
+      "top_k_hits_over_all_positions": {
+        "1": 0.17857680824897884,
+        "3": 0.3079535103861658,
+        "5": 0.3732705197036558
+      },
+      "hits": {
+        "1": 21052556,
+        "3": 36304874,
+        "5": 44005146
+      }
+    },
+    "trigram": {
+      "test_positions": 99744999,
+      "covered_positions": 96543124,
+      "context_coverage": 0.9678993931314792,
+      "top_k_hits_over_all_positions": {
+        "1": 0.3236268517081242,
+        "3": 0.4591504281833719,
+        "5": 0.5126830569219816
+      },
+      "hits": {
+        "1": 32280160,
+        "3": 45797959,
+        "5": 51137571
+      }
+    },
+    "trigram_backoff": {
+      "test_positions": 99744999,
+      "covered_positions": 99736799,
+      "context_coverage": 0.9999177903646077,
+      "top_k_hits_over_all_positions": {
+        "1": 0.3287931558353116,
+        "3": 0.4682358761665836,
+        "5": 0.5238357463916562
+      },
+      "hits": {
+        "1": 32795473,
+        "3": 46704187,
+        "5": 52249996
+      }
+    }
+  },
+  "contexts": {
+    "bigram": 8801,
+    "trigram": 1281660
+  },
+  "index_size": {
+    "bigram": {
+      "raw_bytes": 303327,
+      "gzip_bytes": 100651,
+      "sha256": "b661468232e3ff11d5d4ae6b2a970a268d8f83d982cbebf2ab80e983255b2162"
+    },
+    "trigram": {
+      "raw_bytes": 32990476,
+      "gzip_bytes": 10487525,
+      "sha256": "5c4e047b3c7c7275ef5b249c9455efc4f2a96ff5c52f0e05af53aa7b5337eb99"
+    },
+    "backoff_gzip_bytes": 10588176
+  },
+  "examples": {
+    "bigram": {
+      "我": [
+        "们",
+        "的",
+        "是",
+        "不",
+        "爱"
+      ],
+      "你": [
+        "的",
+        "专",
+        "们",
+        "是",
+        "不"
+      ],
+      "他": [
+        "们",
+        "的",
+        "在",
+        "曾",
+        "是"
+      ],
+      "天": [
+        "文",
+        "主",
+        "津",
+        "体",
+        "的"
+      ],
+      "中": [
+        "国",
+        "华",
+        "心",
+        "的",
+        "央"
+      ],
+      "谢": [
+        "尔",
+        "安",
+        "里",
+        "菲",
+        "赫"
+      ],
+      "好": [
+        "的",
+        "友",
+        "评",
+        "城",
+        "莱"
+      ],
+      "一": [
+        "个",
+        "种",
+        "些",
+        "次",
+        "部"
+      ]
+    },
+    "trigram": {
+      "我们": [
+        "的",
+        "可",
+        "不",
+        "在",
+        "是"
+      ],
+      "你好": [
+        "吗",
+        "好",
+        "嘢",
+        "运",
+        "售"
+      ],
+      "今天": [
+        "的",
+        "仍",
+        "要",
+        "在",
+        "是"
+      ],
+      "天气": [
+        "预",
+        "系",
+        "图",
+        "的",
+        "恶"
+      ],
+      "中国": [
+        "大",
+        "人",
+        "共",
+        "国",
+        "的"
+      ],
+      "手机": [
+        "游",
+        "的",
+        "应",
+        "上",
+        "版"
+      ],
+      "世界": [
+        "大",
+        "杯",
+        "上",
+        "的",
+        "各"
+      ],
+      "输入": [
+        "法",
+        "确",
+        "的",
+        "无",
+        "个"
+      ]
+    }
+  },
+  "limits": [
+    "模型只用约 20% 的训练文章计数，六个物理分片均已读取；并非使用全量文章训练。",
+    "频次门槛 2 和每上下文前 5 字是在此前验证集上确定的；最终测试文章来自未参与调参的独立分组。",
+    "训练、验证和测试的文章 ID 互不重叠；尚未跨分组查找近似重复的文章文本。",
+    "Wikipedia 百科文本不能代表聊天输入质量，也未测量 Android 运行时延迟。",
+    "候选频次来自语料中的字符出现次数；模型预测单个汉字，不生成整词补全。",
+    "分发衍生索引前必须保留 Wikimedia 来源和许可信息。本轮未将模型加入 APK。"
+  ]
+}
