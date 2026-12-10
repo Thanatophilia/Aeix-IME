@@ -423,7 +423,8 @@ class AeixInputMethodService : InputMethodService() {
     private fun enqueue(command: Command) {
         if (command is Command.Key && command.action != KeyAction.SHIFT) {
             invalidatePredictions()
-            if (command.action in setOf(KeyAction.DELETE, KeyAction.ENTER, KeyAction.SYMBOLS, KeyAction.LANGUAGE)) {
+            val committedDelete = command.action == KeyAction.DELETE && state?.input.isNullOrEmpty()
+            if (committedDelete || command.action in setOf(KeyAction.ENTER, KeyAction.SYMBOLS, KeyAction.LANGUAGE)) {
                 predictionContext = ""
             }
         }
