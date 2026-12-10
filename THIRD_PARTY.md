@@ -4,6 +4,7 @@ The Android UI and JNI adapter in this repository are Aeix implementations. No T
 
 | Component | Pinned source | License notice |
 | --- | --- | --- |
+| Unicode Emoji 15.1 keyboard data | https://github.com/unicode-org/unicodetools/tree/dab2709cbea876ec702b6cb150921e8e611e4891/unicodetools/data/emoji/15.1 | Unicode License v3, included as `app/src/main/assets/emoji/UNICODE-LICENSE.txt`; the checked-in TSV contains fully-qualified emoji sequence, group and English name fields derived from `emoji-test.txt` |
 | librime 1.18.0 | https://github.com/rime/librime/tree/1c0a468e7fff2b2763400abe1e892ed66d08b00e | Upstream LICENSE |
 | Full-pinyin dictionary | https://github.com/rime/rime-pinyin-simp/tree/0c6861ef7420ee780270ca6d993d18d4101049d0 | Upstream Apache-2.0 LICENSE and AUTHORS; derived from Android Pinyin IME |
 | Xiaohe double-pinyin spelling and preedit mappings | Adapted from https://github.com/rime/rime-double-pinyin/tree/01a13287cbd27819be1c34fa1ddc1b3643d5001b | GPL-3.0; upstream LICENSE is staged into the APK |

@@ -13,12 +13,14 @@ import kotlin.math.roundToInt
 
 /** The top bar and interchangeable key/candidate area share a height budget. Preedit floats outside it. */
 internal class InputAreaView(context: Context, private val keyboard: AeixKeyboardView,
-    topBar: KeyboardTopBar, private val candidates: ExpandedCandidateView) : LinearLayout(context) {
+    private val topBar: KeyboardTopBar, private val candidates: ExpandedCandidateView,
+    private val tools: KeyboardToolsPanel) : LinearLayout(context) {
     private var candidateTransition: ValueAnimator? = null
     private var candidateTransitionGeneration = 0
     private var candidatePageExpanded = false
     private val candidateActions = CandidateActionMenu(context)
     internal val isCandidateMenuShown get() = candidateActions.visibility == View.VISIBLE
+    internal val isToolPanelShown get() = tools.visibility == View.VISIBLE
     internal fun dismissCandidateMenu() = candidateActions.dismiss()
 
     internal var onCandidateDrawerTranslation: ((Float) -> Unit)? = null
@@ -32,11 +34,17 @@ internal class InputAreaView(context: Context, private val keyboard: AeixKeyboar
     internal val keyboardArea = FrameLayout(context).apply {
         addView(keyboard, FrameLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
         addView(candidates, FrameLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
+        addView(tools, FrameLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
         addView(candidateActions, FrameLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
         candidates.visibility = View.GONE
+        candidates.translationY = 0f
     }
 
     fun showCandidates(expanded: Boolean, animate: Boolean = true, onCollapsed: () -> Unit = {}) {
+        if (isToolPanelShown) {
+            candidatePageExpanded = expanded
+            return
+        }
         if (expanded == candidatePageExpanded && candidateTransition?.isRunning == true && animate) return
         if (expanded == candidatePageExpanded && candidateTransition?.isRunning != true) {
             if (!expanded) onCollapsed()
@@ -95,6 +103,36 @@ internal class InputAreaView(context: Context, private val keyboard: AeixKeyboar
         }
     }
 
+    fun showTools(page: KeyboardToolPage, clipboard: List<ClipboardEntry>, chinese: Boolean, schema: String,
+        restrictClipboardAndEditing: Boolean, directInputOnly: Boolean) {
+        candidateTransitionGeneration++
+        candidateTransition?.cancel()
+        candidateTransition = null
+        candidateActions.dismiss()
+        keyboard.cancelPendingInputEvents()
+        candidates.cancelPendingInputEvents()
+        candidates.visibility = View.GONE
+        candidates.translationY = 0f
+        onCandidateDrawerTranslation?.invoke(0f)
+        keyboard.visibility = View.GONE
+        keyboard.setInputEnabled(false)
+        candidates.setInputEnabled(false)
+        tools.show(page, clipboard, chinese, schema, restrictClipboardAndEditing, directInputOnly)
+        tools.bringToFront()
+    }
+
+    fun hideTools() {
+        if (!isToolPanelShown) return
+        tools.visibility = View.GONE
+        candidates.translationY = 0f
+        keyboard.visibility = if (candidatePageExpanded) View.GONE else View.VISIBLE
+        candidates.visibility = if (candidatePageExpanded) View.VISIBLE else View.GONE
+        keyboard.setInputEnabled(!candidatePageExpanded)
+        candidates.setInputEnabled(candidatePageExpanded)
+    }
+
+    fun refreshClipboard(clipboard: List<ClipboardEntry>) = tools.refreshClipboard(clipboard)
+
     private fun finishCandidateTransition(generation: Int, expanded: Boolean, onCollapsed: () -> Unit) {
         if (generation != candidateTransitionGeneration) return
         candidateTransition = null
@@ -148,6 +186,7 @@ internal class InputAreaView(context: Context, private val keyboard: AeixKeyboar
         candidateActions.dismiss()
         candidates.translationY = 0f
         candidates.visibility = View.GONE
+        tools.visibility = View.GONE
         keyboard.visibility = View.VISIBLE
         keyboard.setInputEnabled(true)
         candidates.setInputEnabled(true)

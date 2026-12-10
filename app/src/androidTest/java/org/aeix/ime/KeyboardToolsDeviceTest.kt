@@ -1,0 +1,269 @@
+package org.aeix.ime
+
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
+import android.graphics.Rect
+import android.os.SystemClock
+import android.view.View
+import android.view.ViewGroup
+import android.view.inputmethod.InputMethodManager
+import android.view.inspector.WindowInspector
+import android.widget.EditText
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.uiautomator.By
+import androidx.test.uiautomator.UiDevice
+import androidx.test.uiautomator.Until
+import org.junit.Assert.*
+import org.junit.Test
+import org.junit.runner.RunWith
+import java.io.File
+
+@RunWith(AndroidJUnit4::class)
+class KeyboardToolsDeviceTest {
+    private val instrumentation = InstrumentationRegistry.getInstrumentation()
+    private val target = instrumentation.targetContext
+    private val device = UiDevice.getInstance(instrumentation)
+
+    private fun find(root: View, predicate: (View) -> Boolean): View? {
+        if (predicate(root)) return root
+        if (root is ViewGroup) for (i in 0 until root.childCount) find(root.getChildAt(i), predicate)?.let { return it }
+        return null
+    }
+
+    private fun editor(): EditText = WindowInspector.getGlobalWindowViews().firstNotNullOfOrNull {
+        find(it) { view -> view is EditText && view.contentDescription == "Aeix test editor" }
+    } as? EditText ?: error("Missing tools test editor")
+
+    private fun text(): String {
+        var value = ""
+        instrumentation.runOnMainSync { value = editor().text.toString() }
+        return value
+    }
+
+    private fun await(message: String, timeout: Long = 10000, condition: () -> Boolean) {
+        val deadline = SystemClock.uptimeMillis() + timeout
+        while (SystemClock.uptimeMillis() < deadline) {
+            if (condition()) return
+            SystemClock.sleep(75)
+        }
+        assertTrue(message + "; text=" + text(), condition())
+    }
+
+    private fun tap(description: String) {
+        val view = device.wait(Until.findObject(By.desc(description)), 10000)
+        assertNotNull("Missing action " + description, view)
+        view!!.click()
+    }
+
+    private fun setText(value: String) {
+        instrumentation.runOnMainSync {
+            editor().setText(value)
+            editor().setSelection(value.length)
+        }
+        device.waitForIdle()
+    }
+
+    private fun focus() {
+        instrumentation.runOnMainSync {
+            val editor = editor()
+            editor.requestFocus()
+            val manager = editor.context.getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
+            manager.restartInput(editor)
+            editor.post { manager.showSoftInput(editor, InputMethodManager.SHOW_IMPLICIT) }
+        }
+        assertNotNull(device.wait(Until.findObject(By.desc("Aeix keyboard")), 10000))
+    }
+
+    private fun type(value: String) {
+        for (letter in value) {
+            val keyboard = device.wait(Until.findObject(By.desc("Aeix keyboard")), 10000)!!.visibleBounds
+            val row: Int
+            val x: Float
+            when {
+                letter in "qwertyuiop" -> { row = 0; x = ("qwertyuiop".indexOf(letter) + .5f) / 10 }
+                letter in "asdfghjkl" -> { row = 1; x = ("asdfghjkl".indexOf(letter) + 1f) / 10 }
+                else -> { row = 2; x = ("zxcvbnm".indexOf(letter) + 2f) / 10 }
+            }
+            device.click((keyboard.left + keyboard.width() * x).toInt(),
+                (keyboard.top + keyboard.height() * (row + .5f) / 4).toInt())
+        }
+    }
+
+    private fun bounds(view: View): Rect {
+        val point = IntArray(2)
+        view.getLocationOnScreen(point)
+        return Rect(point[0], point[1], point[0] + view.width, point[1] + view.height)
+    }
+
+    private fun geometry(): List<Rect> {
+        var result = emptyList<Rect>()
+        instrumentation.runOnMainSync {
+            val area = WindowInspector.getGlobalWindowViews().firstNotNullOfOrNull {
+                find(it) { view -> view is InputAreaView && view.isShown }
+            } as? InputAreaView ?: error("Missing input area")
+            result = listOf(bounds(area), bounds(area.headerArea), bounds(area.keyboardArea), bounds(editor()))
+        }
+        return result
+    }
+
+    private fun assertGeometry(expected: List<Rect>) {
+        device.waitForIdle()
+        assertEquals("Tools must retain key area, top bar and app geometry", expected, geometry())
+        instrumentation.runOnMainSync { assertTrue("Tools must retain editor focus", editor().hasFocus()) }
+    }
+
+    private fun screenshot(name: String) {
+        val dir = File(target.getExternalFilesDir(null), "aeix-tests").apply { mkdirs() }
+        device.takeScreenshot(File(dir, "tools-" + name + ".png"))
+    }
+
+    private fun chooseMode(label: String) {
+        if (device.hasObject(By.desc("输入方式"))) tap("输入方式")
+        else tap("更多工具")
+        if (!device.hasObject(By.desc(label))) tap("输入方式")
+        tap(label)
+        assertTrue(device.wait(Until.gone(By.desc("Aeix tools panel")), 10000))
+    }
+
+    @Test fun toolsOperateInCurrentEditorWithoutChangingInputGeometry() {
+        EmulatorUi.prepare(device)
+        PredictionPrefs.setEnabled(target, false)
+        InputModePrefs.setSchema(target, InputModePrefs.FULL_PINYIN_SCHEMA)
+        target.getSharedPreferences("input-language", Context.MODE_PRIVATE).edit().putBoolean("chinese", false).commit()
+        try {
+            device.setOrientationNatural()
+            device.executeShellCommand("ime enable org.aeix.ime/.AeixInputMethodService")
+            device.executeShellCommand("ime set org.aeix.ime/.AeixInputMethodService")
+            device.executeShellCommand("am start -W -n org.aeix.ime/.KeyboardPreviewActivity")
+            assertNotNull(device.wait(Until.findObject(By.desc("Aeix test editor")), 15000))
+            focus()
+            setText("")
+            val portrait = geometry()
+            assertFalse("Settings belong in the secondary menu", device.hasObject(By.desc("输入法设置")))
+            tap("更多工具")
+            assertNotNull(device.wait(Until.findObject(By.desc("输入法设置")), 5000))
+            assertGeometry(portrait)
+            screenshot("secondary-menu-portrait")
+            device.pressBack()
+            assertNotNull(device.wait(Until.findObject(By.desc("Aeix keyboard")), 5000))
+
+            tap("表情")
+            assertGeometry(portrait)
+            screenshot("emoji-portrait")
+            tap("表情 😀 grinning face")
+            await("Emoji must insert into the current editor") { text() == "😀" }
+            assertGeometry(portrait)
+            tap("表情")
+            assertNotNull("Recently used emoji should remain available",
+                device.wait(Until.findObject(By.desc("表情 😀 grinning face")), 5000))
+            device.pressBack()
+
+            tap("剪贴板")
+            if (device.hasObject(By.desc("清空剪贴板历史"))) tap("清空剪贴板历史")
+            device.pressBack()
+            val clipboard = target.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+            instrumentation.runOnMainSync { clipboard.setPrimaryClip(ClipData.newPlainText("tools-test", "剪贴板测试")) }
+            device.waitForIdle()
+            tap("剪贴板")
+            assertGeometry(portrait)
+            tap("固定剪贴板 1")
+            screenshot("clipboard-portrait")
+            tap("剪贴板内容 1")
+            await("Clipboard insertion must keep current contents") { text() == "😀剪贴板测试" }
+            tap("剪贴板")
+            tap("删除剪贴板 1")
+            assertNotNull(device.wait(Until.findObject(By.text("复制的文本会显示在这里")), 5000))
+            device.pressBack()
+
+            setText("编辑测试")
+            tap("文本编辑")
+            tap("全选")
+            tap("复制")
+            tap("剪切")
+            await("Cut should remove selected text") { text().isEmpty() }
+            tap("粘贴")
+            await("Paste should restore copied text") { text() == "编辑测试" }
+            tap("←")
+            tap("⌦")
+            await("Forward deletion follows cursor movement") { text() == "编辑测" }
+            tap("⌫")
+            await("Backward deletion acts on current editor") { text() == "编辑" }
+            assertGeometry(portrait)
+            screenshot("text-edit-portrait")
+            device.pressBack()
+
+            chooseMode("小鹤双拼")
+            await("Mode panel should update the active schema") { InputModePrefs.getSchema(target) == InputModePrefs.FLYPY_SCHEMA }
+            setText("")
+            type("nihc")
+            assertNotNull(device.wait(Until.findObject(By.desc("候选 1 你好")), 90000))
+            tap("更多工具")
+            assertGeometry(portrait)
+            device.pressBack()
+            assertNotNull("Browsing tools must preserve composition", device.wait(Until.findObject(By.desc("候选 1 你好")), 5000))
+            tap("候选 1 你好")
+            await("Xiaohe should work after a tool closes") { text() == "你好" }
+            chooseMode("全拼")
+            await("Full pinyin mode must be restored") { InputModePrefs.getSchema(target) == InputModePrefs.FULL_PINYIN_SCHEMA }
+            setText("")
+            type("nihao")
+            assertNotNull(device.wait(Until.findObject(By.desc("候选 1 你好")), 10000))
+            tap("更多工具")
+            tap("表情")
+            tap("表情 😀 grinning face")
+            await("Emoji insertion must preserve and commit active Chinese composition first") { text() == "你好😀" }
+            chooseMode("英文")
+            setText("")
+            type("abc")
+            await("English mode should insert letters directly") { text() == "abc" }
+            tap("输入方式")
+            tap("切换系统输入法…")
+            assertTrue("Input-mode tools should reach Android's system picker",
+                device.wait(Until.hasObject(By.pkg("android").textContains("Aeix")), 5000))
+            device.pressBack()
+            assertNotNull(device.wait(Until.findObject(By.desc("Aeix keyboard")), 5000))
+            assertEquals("abc", text())
+
+            instrumentation.runOnMainSync {
+                editor().apply {
+                    inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD
+                    (context.getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager).restartInput(this)
+                }
+            }
+            await("Password fields should disable clipboard tools") {
+                device.findObject(By.desc("剪贴板"))?.isEnabled == false
+            }
+            tap("更多工具")
+            assertFalse("Password fields must hide text editing", device.hasObject(By.desc("文本编辑")))
+            assertFalse("Password fields must hide clipboard history", device.hasObject(By.desc("剪贴板")))
+            tap("输入方式")
+            assertFalse("Password fields should not offer Chinese composition", device.hasObject(By.desc("小鹤双拼")))
+            device.pressBack()
+            device.pressBack()
+
+            device.setOrientationLeft()
+            device.waitForIdle()
+            focus()
+            val landscape = geometry()
+            for ((description, name) in listOf("更多工具" to "menu", "表情" to "emoji", "剪贴板" to "clipboard",
+                "输入方式" to "input-mode", "文本编辑" to "text-edit")) {
+                tap(description)
+                assertGeometry(landscape)
+                screenshot(name + "-landscape")
+                device.pressBack()
+                assertNotNull(device.wait(Until.findObject(By.desc("Aeix keyboard")), 5000))
+            }
+            assertEquals("abc", text())
+        } catch (error: Throwable) {
+            screenshot("failure")
+            throw error
+        } finally {
+            device.setOrientationNatural()
+            device.unfreezeRotation()
+            InputModePrefs.setSchema(target, InputModePrefs.FULL_PINYIN_SCHEMA)
+            target.getSharedPreferences("input-language", Context.MODE_PRIVATE).edit().putBoolean("chinese", false).commit()
+        }
+    }
+}

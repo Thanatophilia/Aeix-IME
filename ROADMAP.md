@@ -15,7 +15,7 @@ Build an Android input method with an independent, customizable keyboard fronten
 - Keep the idle toolbar and active candidate row in the same permanent top-bar slot. The preedit remains a separate floating popup above that area.
 - Validate behavior on real Android IME windows, in portrait and landscape, with gesture and three-button navigation.
 
-## Current baseline: v0.6.1
+## Current baseline: v0.7.0
 
 The previous tagged release is v0.2.3. The current implementation redesigns the expanded candidate page as a scrollable browser over Rime's full candidate sequence.
 
@@ -29,6 +29,9 @@ The previous tagged release is v0.2.3. The current implementation redesigns the 
 - After a Chinese commit, an optional offline next-character row occupies the permanent candidate slot. Selecting predictions continues the session-local context; new composition, punctuation, deletion, cursor movement, or switching editors clears or updates it. Full pinyin and Xiaohe share the model, and a launcher switch disables it.
 - The experimental prediction model ships with attribution and its source data. It was evaluated on held-out Wikipedia articles; the reported 52.38% top-5 accuracy does not measure conversational quality.
 - The first layout editor stores independent portrait and landscape profiles. Letter and symbol pages have independent upper-key geometry, while shared bottom-row keys remain linked. Dragging moves keys on a grid and can exchange positions; a lower-right handle changes width and height. Overlapping layouts are rejected, and the same saved geometry drives drawing and touch hit testing.
+- The idle toolbar has Aeix's own set of Emoji, clipboard, input mode, text editing, secondary menu, and hide-keyboard actions. The secondary menu contains settings and layout editing.
+- Emoji data is bundled and offline. Recent emoji are local preferences. Text clipboard history is bounded to the running IME service session and disabled for password editors.
+- Tool panels occupy the existing key area and retain editor focus and geometry. Inserting text and changing input mode are serialized with active Rime composition.
 
 ## Completed in v0.3.2: candidate browser redesign
 
@@ -112,14 +115,16 @@ Prediction quality and candidate-count tuning are postponed for now, per the pro
 - Save, per-key content restore, and restore defaults are available. An empty corner hint hides it; an empty main character cannot be saved. Draft content survives Activity recreation. Xiaohe mapping hints continue to follow the selected input mode and the existing mapping switch.
 - Tests cover independent conflict detection, changed output and stable geometry, saved contents, empty hints, and pixel-level verification of the original A label and W corner hint colors.
 
-## Next: finish the normal daily typing experience
+## Completed in v0.7.0: everyday toolbar and input tools
 
-The everyday toolbar is part of the core keyboard experience and takes priority over more customization. Its current direct app-settings shortcut is a placeholder, not the intended finished toolbar. CyIME is a concrete reference for studying toolbar structure, not a mandatory Aeix button list. Its current default visible quick actions are input method/schema, emoji, edit, clipboard, handwriting lookup, and voice; Hide Keyboard stays at the edge. Settings, keyboard adjustment, OCR, sound/vibration, visual mode, width, and other controls are in the menu. Users can rearrange actions among the toolbar, menu, and unused area. It also has an optional separately configurable bottom action row. See [CyIME ToolbarButton](https://github.com/Cyletix/CyIME/blob/main/app/src/main/java/com/kingzcheung/xime/keyboard/ToolbarButton.kt), [QuickActionLayout](https://github.com/Cyletix/CyIME/blob/main/app/src/main/java/com/kingzcheung/xime/keyboard/QuickActionLayout.kt), and [toolbar interaction tests](https://github.com/Cyletix/CyIME/blob/main/app/src/androidTest/java/com/kingzcheung/xime/ui/ToolbarOverlayWorkflowTest.kt).
+- Main toolbar actions open Emoji, Clipboard, Input Mode, and Text Edit panels; settings and layout configuration live in the secondary menu. The set and arrangement follow Aeix's needs rather than mirroring another IME's complete toolbar.
+- Unicode 15.1 emoji data is bundled with its license. Category browsing, recent items, and insertion work offline.
+- Clipboard history is plain-text only, session-local, bounded, and supports insert, pin, delete, and clear. Password fields do not expose clipboard history or text editing.
+- Text editing uses the focused editor connection for selection, copy, cut, paste, caret movement, and deletion.
+- Panels replace the key area while keeping the top-bar and editor geometry fixed. Rime composition stays active while browsing; inserted text or mode changes are ordered after its resolution.
+- Android device checks cover panel layout, emoji and clipboard insertion, text editing, input-mode changes, composition continuity, and portrait/landscape geometry.
 
-- Study CyIME's separation between frequently used toolbar actions, the secondary menu, and the optional bottom action row; decide Aeix's actual button set and arrangement with the owner before implementation.
-- Move the current app-settings shortcut out of the primary tool slot and into a secondary entry.
-- Keep idle tools and active candidates in the same permanent top-bar slot. Tool panels should occupy the existing key area, retain the editor connection, and provide a way back to typing without changing keyboard height or host-app geometry.
-- The final Aeix toolbar buttons, menu contents, and whether it needs a bottom action row remain undecided.
+## Next: validate the everyday typing experience
 
 Alongside this work, validate the complete everyday workflow on the owner's realme GT Neo6. Exercise ordinary English input, full pinyin, Xiaohe double pinyin, switching languages, selecting and committing candidates, expanded candidates, punctuation, Shift, Backspace, Enter, and portrait/landscape use. Record concrete friction from real typing, then fix those core-flow issues and recheck the complete path.
 

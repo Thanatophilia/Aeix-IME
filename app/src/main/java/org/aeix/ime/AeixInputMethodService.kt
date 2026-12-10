@@ -9,6 +9,8 @@ import android.view.ViewTreeObserver
 import android.view.WindowManager
 import android.content.SharedPreferences
 import android.content.Intent
+import android.content.ClipDescription
+import android.content.ClipboardManager
 import android.graphics.Point
 import android.widget.LinearLayout
 import android.view.inputmethod.EditorInfo
@@ -40,6 +42,7 @@ class AeixInputMethodService : InputMethodService() {
     private var engine: RimeEngine? = null
     private var engineReady = false
     private var engineError = false
+    private var selectingToolSchema = false
     private var chineseMode = false
     private var asciiEditor = false
     private var state: RimeState? = null
@@ -66,8 +69,15 @@ class AeixInputMethodService : InputMethodService() {
         data class SelectPinyin(val displayed: RimeState, val choice: RimePinyinChoice) : Command
         data class LoadCandidates(val displayed: RimeState, val offset: Int, val limit: Int) : Command
         data class SelectPrediction(val context: String, val candidate: String) : Command
+        data class InsertText(val text: String) : Command
+        data class SelectInputMode(val chinese: Boolean, val schema: String) : Command
+        data class EditText(val action: String) : Command
     }
     private val pending = ArrayDeque<Command>()
+    private val sessionClipboard = SessionClipboard()
+    private var clipboardManager: ClipboardManager? = null
+    private var clipboardListener: ClipboardManager.OnPrimaryClipChangedListener? = null
+    private var passwordEditor = false
 
     override fun onCreate() {
         super.onCreate()
@@ -77,7 +87,7 @@ class AeixInputMethodService : InputMethodService() {
             when (key) {
                 InputModePrefs.SCHEMA_KEY -> {
                     updateKeyboardKeyHints()
-                    applyInputMode()
+                    if (!selectingToolSchema) applyInputMode()
                 }
                 InputModePrefs.FLYPY_HINTS_KEY -> updateKeyboardKeyHints()
             }
@@ -163,6 +173,7 @@ class AeixInputMethodService : InputMethodService() {
                 pending.removeAll { command -> command is Command.Key && command.action == KeyAction.DELETE && command.text == "repeat" }
             }
         }
+        val tools = KeyboardToolsPanel(this)
         val bar = KeyboardTopBar(this).also {
             topBar = it
             it.onCandidate = { displayed, index -> enqueue(Command.Select(displayed, index)) }
@@ -178,17 +189,26 @@ class AeixInputMethodService : InputMethodService() {
                 candidatePageExpanded = false
                 renderComposition()
             }
-            it.onSettings = {
-                startActivity(Intent(this, KeyboardPreviewActivity::class.java).addFlags(
-                    Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP))
-            }
+            it.onTool = ::showToolPage
             it.onHideKeyboard = {
                 keyboard?.cancelPendingInputEvents()
                 expandedCandidates?.cancelPendingInputEvents()
                 requestHideSelf(0)
             }
         }
-        val inputArea = InputAreaView(this, view, bar, candidates).also { this.inputArea = it }
+        val inputArea = InputAreaView(this, view, bar, candidates, tools).also { this.inputArea = it }
+        tools.onClose = { inputArea.hideTools(); renderComposition() }
+        tools.onOpenPage = ::showToolPage
+        tools.onSettings = { inputArea.hideTools(); openSettings(KeyboardPreviewActivity::class.java) }
+        tools.onLayoutSettings = { inputArea.hideTools(); openSettings(KeyboardLayoutEditorActivity::class.java) }
+        tools.onInsertText = { text -> enqueue(Command.InsertText(text)) }
+        tools.onChooseMode = { chinese, schema ->
+            inputArea.hideTools()
+            enqueue(Command.SelectInputMode(chinese, schema))
+        }
+        tools.onClipboardPin = { sessionClipboard.pin(it); inputArea.refreshClipboard(sessionClipboard.entries()) }
+        tools.onClipboardDelete = { sessionClipboard.delete(it); inputArea.refreshClipboard(sessionClipboard.entries()) }
+        tools.onEditorAction = ::handleToolEditorAction
         preeditPopup = PreeditPopup(inputArea).also {
             it.onRetry = { if (engineError) startEngine() }
             it.setActive(inputViewActive)
@@ -284,11 +304,18 @@ class AeixInputMethodService : InputMethodService() {
         preeditPopup?.setActive(false)
         keyboard?.cancelPendingInputEvents()
         expandedCandidates?.cancelPendingInputEvents()
+        inputArea?.hideTools()
+        stopClipboardTracking(clearHistory = false)
         resetComposition()
         super.onFinishInputView(finishingInput)
     }
 
     override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {
+        if (keyCode == KeyEvent.KEYCODE_BACK && inputArea?.isToolPanelShown == true) {
+            candidateMenuBackTracking = false
+            event.startTracking()
+            return true
+        }
         if (keyCode == KeyEvent.KEYCODE_BACK && inputArea?.isCandidateMenuShown == true) {
             candidateMenuBackTracking = true
             event.startTracking()
@@ -298,6 +325,11 @@ class AeixInputMethodService : InputMethodService() {
     }
 
     override fun onKeyUp(keyCode: Int, event: KeyEvent): Boolean {
+        if (keyCode == KeyEvent.KEYCODE_BACK && inputArea?.isToolPanelShown == true) {
+            if (!event.isCanceled) inputArea?.hideTools()
+            renderComposition()
+            return true
+        }
         if (keyCode == KeyEvent.KEYCODE_BACK && candidateMenuBackTracking) {
             candidateMenuBackTracking = false
             if (!event.isCanceled) inputArea?.dismissCandidateMenu()
@@ -307,6 +339,8 @@ class AeixInputMethodService : InputMethodService() {
     }
 
     override fun onWindowHidden() {
+        inputArea?.hideTools()
+        stopClipboardTracking(clearHistory = false)
         candidatePageExpanded = false
         predictionContext = ""
         invalidatePredictions()
@@ -325,6 +359,14 @@ class AeixInputMethodService : InputMethodService() {
             InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD, InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS,
             InputType.TYPE_TEXT_VARIATION_WEB_EMAIL_ADDRESS, InputType.TYPE_TEXT_VARIATION_URI
         )
+        passwordEditor = (inputClass == InputType.TYPE_CLASS_TEXT && variation in listOf(
+            InputType.TYPE_TEXT_VARIATION_PASSWORD, InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD,
+            InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD
+        )) || (inputClass == InputType.TYPE_CLASS_NUMBER && variation == InputType.TYPE_NUMBER_VARIATION_PASSWORD)
+        if (passwordEditor) {
+            stopClipboardTracking(clearHistory = false)
+            if (inputArea?.isToolPanelShown == true) showToolPage(KeyboardToolPage.MORE)
+        }
         chineseMode = !asciiEditor && getSharedPreferences("input-language", MODE_PRIVATE).getBoolean("chinese", false)
         predictionKnownSelection = attribute.initialSelStart.takeIf { it >= 0 }
         expectedPredictionSelection = null
@@ -374,6 +416,7 @@ class AeixInputMethodService : InputMethodService() {
     }
 
     override fun onDestroy() {
+        stopClipboardTracking(clearHistory = true)
         inputArea?.showCandidates(false, animate = false) { expandedCandidates?.render(null) }
         spacingPreferences?.let { prefs -> spacingListener?.let(prefs::unregisterOnSharedPreferenceChangeListener) }
         spacingPreferences = null
@@ -401,6 +444,7 @@ class AeixInputMethodService : InputMethodService() {
     override fun onStartInputView(info: EditorInfo, restarting: Boolean) {
         super.onStartInputView(info, restarting)
         inputViewActive = true
+        startClipboardTracking()
         preeditPopup?.setActive(true)
         val label = if (info.imeOptions and EditorInfo.IME_FLAG_NO_ENTER_ACTION != 0) "↵" else when (info.imeOptions and EditorInfo.IME_MASK_ACTION) {
             EditorInfo.IME_ACTION_SEARCH -> "搜索"
@@ -424,7 +468,107 @@ class AeixInputMethodService : InputMethodService() {
         enqueue(Command.Key(action, text))
     }
 
+    private fun showToolPage(page: KeyboardToolPage) {
+        val safePage = if (passwordEditor && page in setOf(KeyboardToolPage.CLIPBOARD, KeyboardToolPage.TEXT_EDIT)) {
+            KeyboardToolPage.MORE
+        } else page
+        inputArea?.showTools(safePage, sessionClipboard.entries(), chineseMode,
+            InputModePrefs.getSchema(this), passwordEditor, asciiEditor)
+    }
+
+    private fun openSettings(activity: Class<*>) {
+        startActivity(Intent(this, activity).addFlags(
+            Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP))
+    }
+
+    private fun startClipboardTracking() {
+        if (passwordEditor) {
+            stopClipboardTracking(clearHistory = false)
+            return
+        }
+        val manager = getSystemService(CLIPBOARD_SERVICE) as ClipboardManager
+        clipboardManager = manager
+        if (clipboardListener != null) return
+        capturePrimaryClipboard()
+        clipboardListener = ClipboardManager.OnPrimaryClipChangedListener { main.post { capturePrimaryClipboard() } }
+            .also(manager::addPrimaryClipChangedListener)
+    }
+
+    private fun stopClipboardTracking(clearHistory: Boolean) {
+        clipboardListener?.let { listener -> clipboardManager?.removePrimaryClipChangedListener(listener) }
+        clipboardListener = null
+        clipboardManager = null
+        if (clearHistory) {
+            sessionClipboard.clear()
+            inputArea?.refreshClipboard(emptyList())
+        }
+    }
+
+    private fun capturePrimaryClipboard() {
+        if (passwordEditor || !inputViewActive) return
+        val manager = clipboardManager ?: (getSystemService(CLIPBOARD_SERVICE) as ClipboardManager)
+        if (clipboardManager == null) clipboardManager = manager
+        val clip = runCatching { manager.primaryClip }.getOrNull() ?: return
+        if (clip.description?.hasMimeType(ClipDescription.MIMETYPE_TEXT_PLAIN) != true &&
+            clip.description?.hasMimeType(ClipDescription.MIMETYPE_TEXT_HTML) != true) return
+        for (index in 0 until clip.itemCount) {
+            val text = runCatching { clip.getItemAt(index).coerceToText(this)?.toString() }.getOrNull().orEmpty()
+            if (text.isNotBlank()) sessionClipboard.add(text)
+        }
+        inputArea?.refreshClipboard(sessionClipboard.entries())
+    }
+
+    private fun handleToolEditorAction(action: String) {
+        when (action) {
+            "clear_clipboard" -> {
+                sessionClipboard.clear()
+                inputArea?.refreshClipboard(emptyList())
+            }
+            else -> enqueue(Command.EditText(action))
+        }
+    }
+
+    private fun switchToolInputMode(chinese: Boolean, schema: String) {
+        if (asciiEditor) return
+        chineseMode = chinese
+        candidatePageExpanded = false
+        predictionContext = ""
+        invalidatePredictions()
+        getSharedPreferences("input-language", MODE_PRIVATE).edit()
+            .putBoolean("chinese", chineseMode).apply()
+        if (schema in setOf(InputModePrefs.FULL_PINYIN_SCHEMA, InputModePrefs.FLYPY_SCHEMA) &&
+            InputModePrefs.getSchema(this) != schema) {
+            selectingToolSchema = true
+            try { InputModePrefs.setSchema(this, schema) }
+            finally { selectingToolSchema = false }
+            val activeEngine = engine
+            if (activeEngine != null) {
+                engineReady = false
+                activeEngine.selectSchema(schema) { result ->
+                    if (engine !== activeEngine) return@selectSchema
+                    result.fold(
+                        onSuccess = { updated -> state = updated; engineReady = true; engineError = false },
+                        onFailure = { error ->
+                            Log.e("Aeix-Rime", "Cannot switch pinyin schema from the input tools", error)
+                            state = null
+                            engineReady = false
+                            engineError = true
+                            pending.clear()
+                        }
+                    )
+                    renderComposition()
+                    drain()
+                }
+            } else applyInputMode()
+        }
+        renderComposition()
+    }
+
     private fun enqueue(command: Command) {
+        if (command is Command.InsertText || command is Command.EditText || command is Command.SelectInputMode) {
+            predictionContext = ""
+            invalidatePredictions()
+        }
         if (command is Command.Key && command.action != KeyAction.SHIFT) {
             invalidatePredictions()
             val committedDelete = command.action == KeyAction.DELETE && state?.input.isNullOrEmpty()
@@ -470,7 +614,8 @@ class AeixInputMethodService : InputMethodService() {
             displayedState,
             candidatePageExpanded,
             if (predictionAvailable && predictionResultFor == predictionContext) predictionCandidates else emptyList(),
-            predictionContext
+            predictionContext,
+            sensitiveToolsAllowed = !passwordEditor
         )
     }
 
@@ -571,7 +716,8 @@ class AeixInputMethodService : InputMethodService() {
         if (processing || pending.isEmpty()) return
         val command = pending.peekFirst()
         if (chineseMode && !engineReady && !(command is Command.Key && command.action == KeyAction.LANGUAGE) &&
-            command !is Command.SelectPrediction) {
+            command !is Command.SelectPrediction && command !is Command.InsertText &&
+            command !is Command.EditText && command !is Command.SelectInputMode) {
             if (engineError) pending.clear()
             return
         }
@@ -615,6 +761,64 @@ class AeixInputMethodService : InputMethodService() {
             }
         }
         when (command) {
+            is Command.SelectInputMode -> {
+                if (chineseMode && state?.input?.isNotEmpty() == true) {
+                    engine!!.finish(false) { result -> accept(result) {
+                        switchToolInputMode(command.chinese, command.schema)
+                    } }
+                } else {
+                    switchToolInputMode(command.chinese, command.schema)
+                    complete()
+                }
+            }
+            is Command.EditText -> {
+                fun edit() {
+                    predictionContext = ""
+                    invalidatePredictions()
+                    when (command.action) {
+                        "select_all" -> connection.performContextMenuAction(android.R.id.selectAll)
+                        "copy", "cut" -> {
+                            if (!passwordEditor) connection.getSelectedText(0)?.toString()?.let(sessionClipboard::add)
+                            connection.performContextMenuAction(if (command.action == "copy") android.R.id.copy else android.R.id.cut)
+                            inputArea?.refreshClipboard(sessionClipboard.entries())
+                        }
+                        "paste" -> connection.performContextMenuAction(android.R.id.paste)
+                        "cursor_left" -> sendDownUpKeyEvents(KeyEvent.KEYCODE_DPAD_LEFT)
+                        "cursor_right" -> sendDownUpKeyEvents(KeyEvent.KEYCODE_DPAD_RIGHT)
+                        "delete_backward" -> deleteCommittedText(connection)
+                        "delete_forward" -> {
+                            if (!connection.getSelectedText(0).isNullOrEmpty()) connection.commitText("", 1)
+                            else if (Build.VERSION.SDK_INT >= 24) connection.deleteSurroundingTextInCodePoints(0, 1)
+                            else sendDownUpKeyEvents(KeyEvent.KEYCODE_FORWARD_DEL)
+                        }
+                        "input_method_picker" -> {
+                            inputArea?.hideTools()
+                            (getSystemService(INPUT_METHOD_SERVICE) as InputMethodManager).showInputMethodPicker()
+                        }
+                    }
+                }
+                if (command.action == "input_method_picker" && chineseMode && state?.input?.isNotEmpty() == true) {
+                    engine!!.finish(true) { result -> accept(result) { edit() } }
+                } else if (command.action == "input_method_picker") {
+                    edit()
+                    complete()
+                } else if (chineseMode && state?.input?.isNotEmpty() == true) {
+                    engine!!.finish(true) { result -> accept(result) { edit() } }
+                } else { edit(); complete() }
+            }
+            is Command.InsertText -> {
+                if (command.text.isEmpty()) complete()
+                else if (chineseMode && state?.input?.isNotEmpty() == true) {
+                    engine!!.finish(true) { result ->
+                        accept(result) {
+                            if (connection.commitText(command.text, 1)) recordCommittedText(command.text)
+                        }
+                    }
+                } else {
+                    if (connection.commitText(command.text, 1)) recordCommittedText(command.text)
+                    complete()
+                }
+            }
             is Command.Select -> {
                 if (command.displayed !== state) complete()
                 else engine!!.select(command.index) { accept(it) }

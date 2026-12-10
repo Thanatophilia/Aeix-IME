@@ -758,7 +758,7 @@ class KeyboardDeviceTest {
         focusEditor()
         keyboard()
         assertToolbar(stable, "Keyboard reopened")
-        device.findObject(By.desc("输入法设置")).click()
+        openToolbarSettings()
         assertTrue("Toolbar settings must expose input-mode choices", device.wait(Until.hasObject(By.desc("小鹤双拼输入模式")), 5000))
         val hints = device.wait(Until.findObject(By.desc("小鹤双拼键位映射提示")), 5000)
         assertNotNull("Settings must expose the Xiaohe mapping-hint switch", hints)
@@ -771,7 +771,7 @@ class KeyboardDeviceTest {
         awaitKeyboardSecondaryHint("q", "iu")
         screenshot("flypy-key-mapping-hints-enabled")
         assertToolbar(stable, "Returned from settings")
-        device.findObject(By.desc("输入法设置")).click()
+        openToolbarSettings()
         val enabledHints = device.wait(Until.findObject(By.desc("小鹤双拼键位映射提示")), 5000)
         assertNotNull(enabledHints)
         assertTrue(enabledHints!!.isChecked)
@@ -793,7 +793,7 @@ class KeyboardDeviceTest {
         hello!!.click()
         assertEditor("你好")
 
-        device.findObject(By.desc("输入法设置")).click()
+        openToolbarSettings()
         assertTrue("Settings must retain the full-pinyin mode", device.wait(Until.hasObject(By.desc("全拼输入模式")), 5000))
         val disabledHints = device.wait(Until.findObject(By.desc("小鹤双拼键位映射提示")), 5000)
         assertNotNull("The mapping-hint preference must remain available", disabledHints)
@@ -821,6 +821,11 @@ class KeyboardDeviceTest {
         }
         assertEquals("Input mode setting should persist and update", schema,
             InputModePrefs.getSchema(instrumentation.targetContext))
+    }
+
+    private fun openToolbarSettings() {
+        clickDescription("更多工具")
+        clickDescription("输入法设置")
     }
     private fun doubleTap(x: Int, y: Int) {
         // Preserve the physical tap interval regardless of emulator dispatch load.
