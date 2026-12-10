@@ -1,0 +1,37 @@
+{
+  "repository": "WeilJimmer/chinese-trigram-corpus-for-ime",
+  "commit": "f6e19fe6e2f536fc7f94a8f58b09d943979c3136",
+  "license": "Repository declares BSD 3-Clause for its processing code; source README says the text came from Chinese Wikipedia, so derived data may carry separate CC BY-SA obligations.",
+  "readme": "https://github.com/WeilJimmer/chinese-trigram-corpus-for-ime/blob/f6e19fe6e2f536fc7f94a8f58b09d943979c3136/README.md",
+  "code_license": "https://github.com/WeilJimmer/chinese-trigram-corpus-for-ime/blob/f6e19fe6e2f536fc7f94a8f58b09d943979c3136/LICENSE",
+  "processing_script": "https://github.com/WeilJimmer/chinese-trigram-corpus-for-ime/blob/f6e19fe6e2f536fc7f94a8f58b09d943979c3136/extract_chinese_trigrams.py",
+  "stated_source_dump": "zhwiki-latest-pages-articles.xml.bz2, dated 2025-06-01, approximately 3.1 GB",
+  "conversion": "The README says simplified Wikipedia text was converted to Taiwan Traditional Chinese with OpenCC.",
+  "reported_total_bigrams": 4790668,
+  "reported_total_trigrams": 52780764,
+  "samples": [
+    {
+      "file": "bigram_output/output_000.txt",
+      "url": "https://media.githubusercontent.com/media/WeilJimmer/chinese-trigram-corpus-for-ime/f6e19fe6e2f536fc7f94a8f58b09d943979c3136/bigram_output/output_000.txt",
+      "sha256": "246ba997b79971d5783c0bbe5a4e9ba896961bd1f3a9616c477b3a5ade728d98",
+      "size": 1174471,
+      "key_characters": 2,
+      "contexts": ["我", "你", "他", "天", "中", "謝", "好", "一"]
+    },
+    {
+      "file": "trigram_output/output_000.txt",
+      "url": "https://media.githubusercontent.com/media/WeilJimmer/chinese-trigram-corpus-for-ime/f6e19fe6e2f536fc7f94a8f58b09d943979c3136/trigram_output/output_000.txt",
+      "sha256": "2e21f1002441d01480105930a4e0fef53b9c4ab28654ee399e84c2c0d086f272",
+      "size": 1440456,
+      "key_characters": 3,
+      "contexts": ["我想", "我們", "你好", "今天", "天氣", "中國", "手機", "世界"]
+    }
+  ],
+  "caveats": [
+    "Only the first globally frequency-sorted 100000-record shards are inspected, not the complete model.",
+    "The exact original XML dump and preprocessing inputs are not published in this repository.",
+    "The checked-in script reads preprocessed wiki_00t..wiki_03t files and emits trigrams only; it does not recreate the bigram shards.",
+    "Traditional-to-Simplified conversion is lossy for merged character distinctions.",
+    "The BSD code license is not by itself evidence that the Wikipedia-derived data is BSD-only."
+  ]
+}

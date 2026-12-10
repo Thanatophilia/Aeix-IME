@@ -84,11 +84,11 @@ At the screen edges, the preview bubble shifts inward while its pointer stays ce
 
 Candidate actions live in an overlay inside the IME key area. Copy, Back, and outside-tap dismissal retain editor focus, composing pinyin, candidate scroll position, and app/IME geometry. Settings scroll to keep the launcher's real editor visible when the landscape keyboard is open. Device checks cover the clipboard text and continuing candidate selection after copying in both orientations and navigation modes.
 
-## Next: offline next-word prediction
+## Next: select an offline prediction data route
 
-After a candidate commits a word, show likely next words in the permanent candidate-bar slot. For example, after wo is committed as 我, the bar offers next-word predictions. This post-commit state is separate from pinyin composition and spelling correction; the pinyin rail stays hidden when there is no composition. Tapping a prediction commits it and continues the chain; typing letters resumes ordinary pinyin. Full pinyin and Xiaohe share the same prediction data. Add a persistent toggle and keep all runtime queries offline. The first version uses fixed public data without learning personal history.
+After a candidate commits text, show likely next Chinese characters in the permanent candidate-bar slot. For example, after wo is committed as 我, offer the next character candidates. This post-commit state is separate from pinyin composition and spelling correction; the pinyin rail stays hidden when there is no composition. Tapping a predicted character commits it and continues the chain; typing letters resumes ordinary pinyin. Full pinyin and Xiaohe share the same offline prediction data. Add a persistent toggle and do not learn personal history in the first version.
 
-The owner approved evaluating pinned simplified Essay vocabulary and the Octagram simplified word-bigram model. The reproducible tools/prediction experiment measures coverage, output size, query latency and sample quality before APK integration. Source text loses explicit word boundaries, so inferred splits must be reviewed before shipping. The existing APK is unchanged during data research.
+The owner approved evaluating pinned simplified Essay vocabulary and the Octagram simplified word-bigram model. That experiment is complete. Its vocabulary-inferred splits produce fragments, and filtering by boundary ambiguity does not resolve the problem. The current APK is unchanged during data research.
 
 ## Then: customizable key size and layout
 
@@ -118,4 +118,6 @@ The signing setup and project license remain open decisions. The v0.2.3 GitHub a
 
 ## Prediction-data evaluation outcome
 
-The [pinned-data experiment](docs/prediction-evaluation/README.md) has completed successfully in cloud CI. The baseline index covers 107,356 contexts and 1,016,673 inferred relations, with a 17.46 MiB SQLite file (7.15 MiB gzip). Size and indexed lookup are feasible, but vocabulary-only reconstruction of the model's missing word boundaries produces fragments; unique-split and dominant-frequency filters do not resolve the quality problem. No production prediction dataset has been selected and v0.4.6 remains the Android baseline. Next, evaluate traceable data with explicit previous-word / next-word boundaries, then integrate the candidate-bar state after data review.
+The [Octagram experiment](docs/prediction-evaluation/README.md) established that size and indexed lookup are feasible, but its inferred word boundaries produce fragments. The [UD corpus evaluation](docs/prediction-evaluation/word-boundary.md) confirmed that exact token boundaries avoid those fragments, while currently available simplified data is only a small learner-essay test set. Traditional UD corpora are too small/domain-specific and have CC BY-SA and underlying-text attribution obligations. A separate public Wikipedia character n-gram sample better matches a next-character interpretation, but it is Traditional Chinese, its reverse conversion is lossy, and its corpus licensing/reproducibility needs review.
+
+No production dataset has been selected and v0.4.6 remains the Android baseline. The product example describes next-character prediction, so the next data step is to evaluate a larger reproducible Simplified Chinese source and generate a character n-gram index. Do not substitute the word-level model or package research data until source quality and license obligations are reviewed.

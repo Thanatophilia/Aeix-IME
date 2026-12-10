@@ -17,4 +17,4 @@ The model stores concatenated text rather than explicit word boundaries. Inferre
 
 Generated outputs and downloaded data belong outside the repository. The artifact carries LGPL-3.0 model/vocabulary notices and BSD source-reference notices. APK distribution is a separate implementation step; the project final license remains undecided.
 
-The completed [evaluation report](../../docs/prediction-evaluation/README.md) records the measurements and three boundary-policy comparisons. The current inferred-boundary data did not meet the quality bar for APK integration. The next data step is to evaluate sources that preserve the previous-word / next-word boundary.
+The [Octagram evaluation](../../docs/prediction-evaluation/README.md) records the measurements and boundary-policy comparisons. The [UD evaluation](../../docs/prediction-evaluation/word-boundary.md) verifies real adjacent-word boundaries and documents why available corpora are too small or mismatched for release. The user-facing example is next-character prediction, so the next research step is a pinned, licensed Simplified Chinese character n-gram source. The keyboard and APK have not been changed.
