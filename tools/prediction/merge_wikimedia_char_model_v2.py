@@ -4,6 +4,7 @@ import argparse
 import collections
 import gzip
 import hashlib
+import io
 import json
 from pathlib import Path
 import urllib.request
@@ -96,7 +97,9 @@ def context_bucket(context):
 
 
 def gzip_text(path):
-    return gzip.open(path, 'wt', encoding='utf-8', newline='\n', compresslevel=6, mtime=0)
+    raw = path.open('wb')
+    compressed = gzip.GzipFile(filename='', mode='wb', fileobj=raw, compresslevel=6, mtime=0)
+    return io.TextIOWrapper(compressed, encoding='utf-8', newline='\n')
 
 
 def write_shard_buckets(scratch, kind, shard_index, counts):
