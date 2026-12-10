@@ -16,12 +16,20 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
+import android.text.Editable
+import android.text.TextWatcher
+import android.text.InputFilter
 
 /** Edits the current orientation's real keyboard layout in a testable app editor. */
 class KeyboardLayoutEditorActivity : Activity() {
     private lateinit var preview: KeyboardLayoutEditorView
     private lateinit var pageButton: Button
     private lateinit var selection: TextView
+    private lateinit var keyTextInput: EditText
+    private lateinit var keyHintInput: EditText
+    private lateinit var duplicateStatus: TextView
+    private lateinit var saveButton: Button
+    private var bindingKeyContent = false
     private var landscape = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -61,7 +69,7 @@ class KeyboardLayoutEditorActivity : Activity() {
             setTextColor(0xFF20242A.toInt())
         })
         controls.addView(TextView(this).apply {
-            text = "拖动按键可移动，拖到另一按键上可交换；右下角圆点调整宽高。字母页、符号页分别编辑，保存后可在下方试打。"
+            text = "点选字母或符号键，分别修改主字符和角标。重复内容仅标红提示，仍可保存。按键内容横竖屏共用，位置与尺寸分别保存。"
             textSize = 13f
             setTextColor(0xFF596474.toInt())
         })
@@ -75,6 +83,12 @@ class KeyboardLayoutEditorActivity : Activity() {
                 }.toMap())
             }
             preview.setSymbolPage(saved.getBoolean("draft_symbols"))
+        }
+        savedInstanceState?.getBundle("content_draft")?.let { draft ->
+            preview.replaceContentDraft(draft.keySet().associateWith { id ->
+                val value = requireNotNull(draft.getBundle(id))
+                KeyContent(value.getString("text"), value.getString("hint"))
+            })
         }
         preview.contentDescription = "自定义键盘布局预览"
         controls.addView(preview, LinearLayout.LayoutParams(
@@ -91,9 +105,67 @@ class KeyboardLayoutEditorActivity : Activity() {
             minHeight = (36 * density + .5f).toInt()
         }
         controls.addView(selection)
+
+        keyTextInput = EditText(this).apply {
+            hint = "主字符"
+            contentDescription = "键帽主字符"
+            setSingleLine(true)
+            filters = arrayOf(InputFilter.LengthFilter(32))
+            textSize = 16f
+            isEnabled = false
+        }
+        keyHintInput = EditText(this).apply {
+            hint = "角标"
+            contentDescription = "键帽角标"
+            setSingleLine(true)
+            filters = arrayOf(InputFilter.LengthFilter(32))
+            textSize = 16f
+            isEnabled = false
+        }
+        fun contentField(title: String, input: EditText) = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            addView(TextView(this@KeyboardLayoutEditorActivity).apply {
+                text = title
+                textSize = 12f
+                setTextColor(0xFF596474.toInt())
+            })
+            addView(input)
+        }
+        val contentFields = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            addView(contentField("主字符 · 点按输入", keyTextInput), LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 2f))
+            addView(contentField("角标", keyHintInput), LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        }
+        controls.addView(contentFields)
+        duplicateStatus = TextView(this).apply {
+            text = "选择按键后可修改主字符和角标；重复内容会标红，但仍可保存。"
+            contentDescription = "重复内容提示"
+            textSize = 12f
+            setTextColor(0xFF596474.toInt())
+        }
+        controls.addView(duplicateStatus)
+        controls.addView(Button(this).apply {
+            text = "恢复当前键帽内容"
+            contentDescription = "恢复当前按键内容"
+            setOnClickListener { preview.restoreSelectedContent(); bindSelectedKey() }
+        })
+
         preview.onSelectionChanged = { label ->
             selection.text = label?.let { "已选按键：" + it + " · 拖动移动 / 右下角缩放" } ?: "点选按键开始调整"
+            bindSelectedKey()
         }
+        preview.onLayoutChanged = { updateContentStatus() }
+        val contentWatcher = object : TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) = Unit
+            override fun afterTextChanged(s: Editable?) {
+                if (bindingKeyContent) return
+                preview.updateSelectedContent(keyTextInput.text.toString(), keyHintInput.text.toString())
+            }
+        }
+        keyTextInput.addTextChangedListener(contentWatcher)
+        keyHintInput.addTextChangedListener(contentWatcher)
 
         val buttons = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
         pageButton = Button(this).apply {
@@ -113,19 +185,21 @@ class KeyboardLayoutEditorActivity : Activity() {
         updatePageButton()
 
         val footer = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
-        footer.addView(Button(this).apply {
+        saveButton = Button(this).apply {
             text = "保存布局"
             contentDescription = "保存键盘布局"
             setOnClickListener {
                 KeyboardLayoutPrefs.save(this@KeyboardLayoutEditorActivity, landscape, preview.layoutSnapshot())
+                KeyboardLayoutPrefs.saveContents(this@KeyboardLayoutEditorActivity, preview.contentSnapshot())
                 Toast.makeText(this@KeyboardLayoutEditorActivity, "布局已保存", Toast.LENGTH_SHORT).show()
             }
-        }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        }
+        footer.addView(saveButton, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         footer.addView(Button(this).apply {
             text = "完成"
             setOnClickListener { finish() }
         }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-        controls.addView(footer)
+        root.addView(footer, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
 
         val editor = EditText(this).apply {
             contentDescription = "自定义布局测试输入框"
@@ -138,10 +212,43 @@ class KeyboardLayoutEditorActivity : Activity() {
         root.addView(editor, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         setContentView(root)
         preview.requestFocus()
+        bindSelectedKey()
+        savedInstanceState?.takeIf { it.getBoolean("draft_landscape") == landscape }?.let {
+            preview.selectKey(it.getString("selected_key"))
+        }
     }
 
     private fun updatePageButton() {
         pageButton.text = if (preview.isSymbolPage()) "预览符号页 · 切到字母页" else "预览字母页 · 切到符号页"
+    }
+
+    private fun bindSelectedKey() {
+        val key = preview.selectedKey()?.takeIf { it.action == KeyAction.TEXT }
+        bindingKeyContent = true
+        keyTextInput.setText(key?.label.orEmpty())
+        keyHintInput.setText(key?.symbolHint.orEmpty())
+        keyTextInput.isEnabled = key != null
+        keyHintInput.isEnabled = key != null
+        bindingKeyContent = false
+        updateContentStatus()
+    }
+
+    private fun updateContentStatus() {
+        val conflicts = preview.conflicts()
+        val keys = preview.pageKeys()
+        val messages = buildList {
+            if (conflicts.text.isNotEmpty()) add("主字符重复：" +
+                keys.filter { it.id in conflicts.text }.map { it.label }.distinct().joinToString("、"))
+            if (conflicts.hint.isNotEmpty()) add("角标重复：" +
+                keys.filter { it.id in conflicts.hint }.mapNotNull { it.symbolHint }.distinct().joinToString("、"))
+            if (!preview.canSave()) add("主字符不能为空")
+        }
+        duplicateStatus.text = messages.joinToString("；").ifEmpty {
+            if (preview.selectedKey()?.action != KeyAction.TEXT) "选择字母或符号键可修改内容；功能键保持原有操作。"
+            else "主字符与角标分别编辑；重复内容会标红，但仍可保存。"
+        }
+        duplicateStatus.setTextColor(if (messages.isEmpty()) 0xFF596474.toInt() else 0xFFC62828.toInt())
+        saveButton.isEnabled = preview.canSave()
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
@@ -149,7 +256,16 @@ class KeyboardLayoutEditorActivity : Activity() {
         val draft = preview.layoutSnapshot()
         outState.putBoolean("draft_landscape", landscape)
         outState.putBoolean("draft_symbols", preview.isSymbolPage())
+        outState.putString("selected_key", preview.selectedKey()?.id)
         outState.putStringArrayList("draft_keys", ArrayList(draft.keys))
         outState.putFloatArray("draft_bounds", draft.values.flatMap { listOf(it.x, it.y, it.width, it.height) }.toFloatArray())
+        outState.putBundle("content_draft", Bundle().apply {
+            preview.contentSnapshot().forEach { (id, content) ->
+                putBundle(id, Bundle().apply {
+                    content.text?.let { putString("text", it) }
+                    content.hint?.let { putString("hint", it) }
+                })
+            }
+        })
     }
 }

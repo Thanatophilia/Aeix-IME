@@ -14,6 +14,8 @@ internal class KeyboardLayoutEditorView(context: Context) : View(context) {
     private val placements = KeyboardLayoutPrefs.current(context).toMutableMap().apply {
         defaults.forEach { (id, bounds) -> if (!containsKey(id)) put(id, bounds) }
     }
+    private val contents = KeyboardLayoutPrefs.loadContents(context).toMutableMap()
+    private val hintPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { textAlign = Paint.Align.RIGHT }
     private val fill = Paint(Paint.ANTI_ALIAS_FLAG)
     private val outline = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
@@ -62,6 +64,44 @@ internal class KeyboardLayoutEditorView(context: Context) : View(context) {
 
     fun isSymbolPage() = symbols
     fun layoutSnapshot(): Map<String, KeyPlacement> = placements.toMap()
+    fun contentSnapshot(): Map<String, KeyContent> = contents.toMap()
+    fun pageKeys(): List<KeySpec> = KeyboardLayout.cells(1f, 1f, symbols, contents = contents).map { it.key }
+    fun selectedKey(): KeySpec? = pageKeys().firstOrNull { it.id == selectedId }
+    fun conflicts(): KeyConflicts = KeyConflicts.find(pageKeys())
+    fun canSave(): Boolean = contents.values.none {
+        it.text?.let { text -> text.isBlank() || text.length > 32 } == true || (it.hint?.length ?: 0) > 32
+    }
+
+    fun selectKey(id: String?) {
+        selectedId = id?.takeIf { value -> pageKeys().any { it.id == value } }
+        onSelectionChanged(selectedKey()?.label)
+        invalidate()
+    }
+
+    private fun currentCells() = KeyboardLayout.cells(width.toFloat(), height.toFloat(), symbols, placements, contents)
+
+    fun updateSelectedContent(text: String, hint: String) {
+        val key = selectedKey()?.takeIf { it.action == KeyAction.TEXT } ?: return
+        val original = KeyboardLayout.cells(1f, 1f, symbols).single { it.key.id == key.id }.key
+        val content = KeyContent(text.takeUnless { it == original.label },
+            hint.takeUnless { it == original.symbolHint.orEmpty() })
+        if (content.text == null && content.hint == null) contents.remove(key.id) else contents[key.id] = content
+        onLayoutChanged()
+        invalidate()
+    }
+
+    fun restoreSelectedContent() {
+        selectedId?.let(contents::remove)
+        onSelectionChanged(selectedKey()?.label)
+        onLayoutChanged()
+        invalidate()
+    }
+
+    fun replaceContentDraft(draft: Map<String, KeyContent>) {
+        contents.clear()
+        contents.putAll(draft)
+        invalidate()
+    }
 
     fun replaceDraft(draft: Map<String, KeyPlacement>) {
         placements.clear()
@@ -73,6 +113,7 @@ internal class KeyboardLayoutEditorView(context: Context) : View(context) {
     fun restoreDefaults() {
         placements.clear()
         placements.putAll(defaults)
+        contents.clear()
         selectedId = null
         onSelectionChanged(null)
         onLayoutChanged()
@@ -90,7 +131,8 @@ internal class KeyboardLayoutEditorView(context: Context) : View(context) {
             val y = height * row / GRID_ROWS.toFloat()
             canvas.drawLine(0f, y, width.toFloat(), y, grid)
         }
-        val cells = KeyboardLayout.cells(width.toFloat(), height.toFloat(), symbols, placements)
+        val cells = currentCells()
+        val conflicts = KeyConflicts.find(cells.map { it.key })
         cells.forEach { cell ->
             val key = cell.key
             fill.color = if (key.action == KeyAction.TEXT || key.action == KeyAction.SPACE) 0xFFFFFFFF.toInt() else 0xFFCCD3DD.toInt()
@@ -101,12 +143,23 @@ internal class KeyboardLayoutEditorView(context: Context) : View(context) {
             val selected = key.id == selectedId
             if (selected) canvas.drawRoundRect(rect, dp(6f), dp(6f), selectedPaint)
             val label = previewLabel(key)
+            labelPaint.color = if (key.id in conflicts.text) 0xFFC62828.toInt() else 0xFF20242A.toInt()
             labelPaint.textSize = minOf(dp(if (label.length > 2) 12f else 20f), rect.height() * .55f)
             val textWidth = labelPaint.measureText(label)
             val available = (rect.width() - dp(6f)).coerceAtLeast(1f)
             if (textWidth > available) labelPaint.textSize *= available / textWidth
-            val baseline = rect.centerY() - (labelPaint.ascent() + labelPaint.descent()) / 2f
+            val hint = key.symbolHint?.takeIf { key.action == KeyAction.TEXT && it.isNotEmpty() }
+            val baseline = rect.centerY() + (if (hint != null) dp(3f) else 0f) -
+                (labelPaint.ascent() + labelPaint.descent()) / 2f
             canvas.drawText(label, rect.centerX(), baseline, labelPaint)
+            if (hint != null) {
+                hintPaint.color = if (key.id in conflicts.hint) 0xFFC62828.toInt() else 0xFF66707E.toInt()
+                hintPaint.textSize = minOf(dp(9f), rect.height() * .2f)
+                val maxWidth = (rect.width() - dp(6f)).coerceAtLeast(1f)
+                val hintWidth = hintPaint.measureText(hint)
+                if (hintWidth > maxWidth) hintPaint.textSize *= maxWidth / hintWidth
+                canvas.drawText(hint, rect.right - dp(3f), rect.top - hintPaint.ascent() + dp(2f), hintPaint)
+            }
             if (selected) canvas.drawCircle(rect.right, rect.bottom, dp(5f), handlePaint)
         }
     }
@@ -114,7 +167,7 @@ internal class KeyboardLayoutEditorView(context: Context) : View(context) {
     override fun onTouchEvent(event: MotionEvent): Boolean {
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
-                val cells = KeyboardLayout.cells(width.toFloat(), height.toFloat(), symbols, placements)
+                val cells = currentCells()
                 val selectedCell = cells.firstOrNull { it.key.id == selectedId }
                 val touchingHandle = selectedCell != null &&
                     event.x >= selectedCell.right - minOf(dp(14f), (selectedCell.right - selectedCell.left) * .3f) &&

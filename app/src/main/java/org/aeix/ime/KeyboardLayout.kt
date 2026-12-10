@@ -69,10 +69,17 @@ internal object KeyboardLayout {
         width: Float,
         height: Float,
         symbolPage: Boolean,
-        placements: Map<String, KeyPlacement> = emptyMap()
+        placements: Map<String, KeyPlacement> = emptyMap(),
+        contents: Map<String, KeyContent> = emptyMap()
     ): List<KeyCell> {
         if (width <= 0f || height <= 0f) return emptyList()
-        return baseCells(width, height, symbolPage).map { cell ->
+        return baseCells(width, height, symbolPage).map { base ->
+            val content = contents[base.key.id]
+            val cell = if (content != null && base.key.action == KeyAction.TEXT) {
+                val label = content.text ?: base.key.label
+                base.copy(key = base.key.copy(label = label, symbolHint = content.hint ?: base.key.symbolHint,
+                    flypyHint = flypyHints[label]))
+            } else base
             val placement = placements[cell.key.id] ?: return@map cell
             val x = placement.x.coerceIn(0f, .95f)
             val y = placement.y.coerceIn(0f, .875f)

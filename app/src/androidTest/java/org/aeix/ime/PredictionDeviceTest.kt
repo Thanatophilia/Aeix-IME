@@ -147,6 +147,7 @@ class PredictionDeviceTest {
     }
 
     @Test fun postCommitPredictionsPreserveGeometryAndFollowEditorState() {
+        EmulatorUi.prepare(device)
         assumeTrue("This suite requires the application prediction assets", PredictionPrefs.isIndexAvailable(target))
         try {
             device.setOrientationNatural()

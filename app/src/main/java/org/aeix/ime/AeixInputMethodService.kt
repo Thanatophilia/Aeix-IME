@@ -213,7 +213,8 @@ class AeixInputMethodService : InputMethodService() {
         spacingListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
             if (key == "bottom_spacing_portrait_dp" || key == "bottom_spacing_landscape_dp") updateSpacing()
             if (key == "height_percent_portrait" || key == "height_percent_landscape") inputArea.requestLayout()
-            if (key == KeyboardLayoutPrefs.PORTRAIT_KEY || key == KeyboardLayoutPrefs.LANDSCAPE_KEY) {
+            if (key == KeyboardLayoutPrefs.PORTRAIT_KEY || key == KeyboardLayoutPrefs.LANDSCAPE_KEY ||
+                key == KeyboardLayoutPrefs.CONTENT_KEY) {
                 keyboard?.reloadCustomLayout()
             }
         }.also(prefs::registerOnSharedPreferenceChangeListener)

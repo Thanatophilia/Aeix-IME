@@ -10,6 +10,45 @@ internal object KeyboardLayoutPrefs {
     const val FILE = "keyboard-layout"
     const val PORTRAIT_KEY = "custom_layout_portrait"
     const val LANDSCAPE_KEY = "custom_layout_landscape"
+    const val CONTENT_KEY = "custom_key_contents"
+
+    fun loadContents(context: Context): Map<String, KeyContent> {
+        val encoded = context.getSharedPreferences(FILE, Context.MODE_PRIVATE).getString(CONTENT_KEY, null)
+            ?: return emptyMap()
+        return runCatching {
+            val json = JSONObject(encoded)
+            val allowed = (KeyboardLayout.cells(1f, 1f, false) + KeyboardLayout.cells(1f, 1f, true))
+                .filter { it.key.action == KeyAction.TEXT }.map { it.key.id }.toSet()
+            buildMap {
+                val keys = json.keys()
+                while (keys.hasNext()) {
+                    val id = keys.next()
+                    if (id !in allowed) continue
+                    val value = json.optJSONObject(id) ?: continue
+                    val label = if (value.has("text")) value.getString("text") else null
+                    val hint = if (value.has("hint")) value.getString("hint") else null
+                    if (label != null && (label.isBlank() || label.length > 32)) continue
+                    if (hint != null && hint.length > 32) continue
+                    put(id, KeyContent(label, hint))
+                }
+            }
+        }.getOrDefault(emptyMap())
+    }
+
+    fun saveContents(context: Context, contents: Map<String, KeyContent>) {
+        val json = JSONObject()
+        contents.forEach { (id, content) ->
+            json.put(id, JSONObject().apply {
+                content.text?.let { put("text", it) }
+                content.hint?.let { put("hint", it) }
+            })
+        }
+        context.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit().putString(CONTENT_KEY, json.toString()).apply()
+    }
+
+    fun resetContents(context: Context) {
+        context.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit().remove(CONTENT_KEY).apply()
+    }
 
     fun isLandscape(context: Context): Boolean =
         context.resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE

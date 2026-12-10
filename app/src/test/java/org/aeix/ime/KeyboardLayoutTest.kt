@@ -72,6 +72,45 @@ class KeyboardLayoutTest {
         }
     }
 
+    @Test fun mainTextAndCornerHintsReportDuplicatesIndependently() {
+        val q = "letters:TEXT:q"
+        val w = "letters:TEXT:w"
+        val a = "letters:TEXT:a"
+        val contents = mapOf(q to KeyContent(text = "a", hint = "2"))
+        val keys = KeyboardLayout.cells(400f, 240f, false, contents = contents).map { it.key }
+        val conflicts = KeyConflicts.find(keys)
+        assertEquals(setOf(q, a), conflicts.text)
+        assertEquals(setOf(q, w), conflicts.hint)
+
+        val changedAgain = KeyboardLayout.cells(400f, 240f, false,
+            contents = mapOf(q to KeyContent(text = "☀", hint = "★"))).map { it.key }
+        val cleared = KeyConflicts.find(changedAgain)
+        assertFalse(q in cleared.text)
+        assertFalse(a in cleared.text)
+        assertFalse(q in cleared.hint)
+        assertFalse(w in cleared.hint)
+    }
+
+    @Test fun editedContentKeepsGeometryAndIdentityAndUsesTheNewXiaoheMapping() {
+        val original = KeyboardLayout.cells(400f, 240f, false).first()
+        val changed = KeyboardLayout.cells(400f, 240f, false,
+            contents = mapOf(original.key.id to KeyContent("a", "★"))).first()
+        assertEquals(original.key.id, changed.key.id)
+        assertEquals(original.left, changed.left, 0f)
+        assertEquals(original.right, changed.right, 0f)
+        assertEquals("a", changed.key.label)
+        assertEquals("★", changed.key.symbolHint)
+        assertEquals("a", changed.key.flypyHint)
+        assertEquals("1", KeyboardLayout.cells(400f, 240f, true,
+            contents = mapOf(original.key.id to KeyContent("a", "★"))).first().key.label)
+
+        val hiddenHint = KeyboardLayout.cells(400f, 240f, false,
+            contents = mapOf(original.key.id to KeyContent(hint = ""))).first().key
+        assertEquals("q", hiddenHint.label)
+        assertEquals("", hiddenHint.symbolHint)
+        assertEquals("iu", hiddenHint.flypyHint)
+    }
+
     @Test fun qwertyHasAllLettersAndCentredSecondRow() {
         val keys = KeyboardLayout.cells(400f, 256f, false)
         assertEquals(('a'..'z').toSet(), keys.filter { it.key.action == KeyAction.TEXT }.map { it.key.label.single() }.toSet())

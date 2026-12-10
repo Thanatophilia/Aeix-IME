@@ -25,6 +25,7 @@ class AeixKeyboardView(context: Context) : View(context) {
     private var shiftTapAt = 0L
     private var enterLabel = "↵"
     private var cells = emptyList<KeyCell>()
+    private var conflicts = KeyConflicts()
     private data class Touch(val cell: KeyCell, var consumed: Boolean = false)
     private val touches = mutableMapOf<Int, Touch>()
     private var previewPointerId: Int? = null
@@ -132,7 +133,9 @@ class AeixKeyboardView(context: Context) : View(context) {
         if (!enabled) cancelTouches()
     }
     private fun rebuildCells() {
-        cells = KeyboardLayout.cells(width.toFloat(), height.toFloat(), symbols, KeyboardLayoutPrefs.current(context))
+        cells = KeyboardLayout.cells(width.toFloat(), height.toFloat(), symbols, KeyboardLayoutPrefs.current(context),
+            KeyboardLayoutPrefs.loadContents(context))
+        conflicts = KeyConflicts.find(cells.map { it.key })
     }
     internal fun reloadCustomLayout() {
         cancelTouches()
@@ -154,6 +157,7 @@ class AeixKeyboardView(context: Context) : View(context) {
             }
             rect.set(cell.left + gap, cell.top + gap, cell.right - gap, cell.bottom - gap)
             canvas.drawRoundRect(rect, dp(7f), dp(7f), paint)
+            textPaint.color = if (key.id in conflicts.text) 0xFFC62828.toInt() else 0xFF20242A.toInt()
             val icon = when (key.action) {
                 KeyAction.SHIFT -> if (caps) shiftUppercaseIcon else shiftLowercaseIcon
                 KeyAction.LANGUAGE -> languageIcon
@@ -174,13 +178,15 @@ class AeixKeyboardView(context: Context) : View(context) {
                 val maxTextWidth = (rect.width() - dp(6f)).coerceAtLeast(1f)
                 val textWidth = textPaint.measureText(label)
                 if (textWidth > maxTextWidth) textPaint.textSize *= maxTextWidth / textWidth
-                val hint = if (key.action == KeyAction.TEXT && !symbols) {
-                    if (flypyMode && showFlypyHints) key.flypyHint else key.symbolHint
+                val mappingHint = !symbols && flypyMode && showFlypyHints
+                val hint = if (key.action == KeyAction.TEXT) {
+                    if (mappingHint) key.flypyHint else key.symbolHint
                 } else null
                 val centerY = rect.centerY() + if (hint != null) dp(3f) else 0f
                 val baseline = centerY - (textPaint.ascent() + textPaint.descent()) / 2
                 canvas.drawText(label, rect.centerX(), baseline, textPaint)
                 if (hint != null) {
+                    hintPaint.color = if (!mappingHint && key.id in conflicts.hint) 0xFFC62828.toInt() else 0xFF66707E.toInt()
                     hintPaint.textSize = minOf(dp(9f), rect.height() * .2f)
                     val maxHintWidth = (rect.width() - dp(7f)).coerceAtLeast(1f)
                     val hintWidth = hintPaint.measureText(hint)

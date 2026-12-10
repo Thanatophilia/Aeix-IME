@@ -14,7 +14,7 @@ Build an Android input method with an independent, customizable keyboard fronten
 - Keep the idle toolbar and active candidate row in the same permanent top-bar slot. The preedit remains a separate floating popup above that area.
 - Validate behavior on real Android IME windows, in portrait and landscape, with gesture and three-button navigation.
 
-## Current baseline: v0.6.0
+## Current baseline: v0.6.1
 
 The previous tagged release is v0.2.3. The current implementation redesigns the expanded candidate page as a scrollable browser over Rime's full candidate sequence.
 
@@ -103,6 +103,13 @@ Candidate actions live in an overlay inside the IME key area. Copy, Back, and ou
 - The real IME uses the same layout cells for drawing and touch hit testing. Device checks exercise move, resize, position exchange after resize, profile persistence, and a real key tap at the edited bounds.
 
 Prediction quality and candidate-count tuning are postponed for now, per the project owner's direction.
+
+## Completed in v0.6.1: editable key contents and duplicate glyph warnings
+
+- Selecting a letter or symbol key exposes independent main-text and corner-hint fields. Main text drives both the visible key and its actual tap output; geometry and stable key IDs stay unchanged. Content is shared across portrait and landscape.
+- Duplicate main characters and duplicate symbol hints are checked separately within each page. Only the matching glyphs become red; key backgrounds and other glyphs keep their normal colors. Duplicates can be saved, and warnings disappear as values become unique.
+- Save, per-key content restore, and restore defaults are available. An empty corner hint hides it; an empty main character cannot be saved. Draft content survives Activity recreation. Xiaohe mapping hints continue to follow the selected input mode and the existing mapping switch.
+- Tests cover independent conflict detection, changed output and stable geometry, saved contents, empty hints, and pixel-level verification of the original A label and W corner hint colors.
 
 ## Later: grow the shared toolbar
 

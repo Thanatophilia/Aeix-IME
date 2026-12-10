@@ -1086,6 +1086,7 @@ class KeyboardDeviceTest {
     }
 
     @Test fun realImePortraitAndLandscape() {
+        EmulatorUi.prepare(device)
         try {
             // The baseline UI suite retains its idle toolbar expectations.
             PredictionPrefs.setEnabled(instrumentation.targetContext, false)
