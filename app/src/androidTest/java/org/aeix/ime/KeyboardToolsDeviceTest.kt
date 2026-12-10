@@ -108,6 +108,17 @@ class KeyboardToolsDeviceTest {
         return result
     }
 
+    private fun hasPanelAction(description: String): Boolean {
+        var found = false
+        instrumentation.runOnMainSync {
+            val panel = WindowInspector.getGlobalWindowViews().firstNotNullOfOrNull {
+                find(it) { view -> view is KeyboardToolsPanel && view.isShown }
+            } as? KeyboardToolsPanel ?: error("Missing tools panel")
+            found = find(panel) { it.contentDescription == description } != null
+        }
+        return found
+    }
+
     private fun assertGeometry(expected: List<Rect>) {
         device.waitForIdle()
         assertEquals("Tools must retain key area, top bar and app geometry", expected, geometry())
@@ -236,12 +247,20 @@ class KeyboardToolsDeviceTest {
                 device.findObject(By.desc("剪贴板"))?.isEnabled == false
             }
             tap("更多工具")
-            assertFalse("Password fields must hide text editing", device.hasObject(By.desc("文本编辑")))
-            assertFalse("Password fields must hide clipboard history", device.hasObject(By.desc("剪贴板")))
+            assertFalse("Password fields must hide text editing", hasPanelAction("文本编辑"))
+            assertFalse("Password fields must hide clipboard history", hasPanelAction("剪贴板"))
             tap("输入方式")
             assertFalse("Password fields should not offer Chinese composition", device.hasObject(By.desc("小鹤双拼")))
             device.pressBack()
-            device.pressBack()
+            instrumentation.runOnMainSync {
+                editor().apply {
+                    inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE
+                    (context.getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager).restartInput(this)
+                }
+            }
+            await("Regular editing tools should return after leaving the password field") {
+                device.findObject(By.desc("剪贴板"))?.isEnabled == true
+            }
 
             device.setOrientationLeft()
             device.waitForIdle()
