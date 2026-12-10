@@ -23,4 +23,4 @@
 
 ## 当前状态
 
-SQLite 基准已经完成，具体数值见[实测结果](ANDROID-BENCHMARK-RESULT.md)。查询速度满足后台候选查询，但现场导入约需 29 秒，正式实现不能在首次显示输入法时建库。当前正在比较预构建 SQLite 与内存映射二进制索引；随后需在 realme GT Neo6 上复测。
+SQLite 基准和二进制格式比较均已完成。早期 SQLite 数值见[实测结果](ANDROID-BENCHMARK-RESULT.md)，最终格式选择与边界见[Android 索引对比](ANDROID-INDEX-COMPARISON.md)。下一步采用预构建二进制索引接入上屏后候选状态，随后在 realme GT Neo6 验证体验。

@@ -1,0 +1,99 @@
+{
+  "sqlite": {
+    "format": "SQLite WITHOUT ROWID, streamed from gzipped JSON",
+    "contexts": 1290461,
+    "sqlite_bytes": 28741632,
+    "initial_build_ms": 33517.533478,
+    "reopen_ms": 0.385137,
+    "pss_baseline_kb": 37342,
+    "pss_after_build_kb": 38811,
+    "pss_after_queries_kb": 54683,
+    "pss_peak_sampled_kb": 61469,
+    "pss_peak_delta_kb": 24127,
+    "java_baseline_bytes": 3310944,
+    "java_peak_sampled_bytes": 24746512,
+    "queries_per_pass": 8192,
+    "first_pass": {
+      "median_us": 31.333,
+      "p95_us": 56.757,
+      "max_us": 1097.951
+    },
+    "warm_pass": {
+      "median_us": 27.829,
+      "p95_us": 46.948,
+      "max_us": 2449.219
+    },
+    "missing_key": {
+      "median_us": 22.259,
+      "p95_us": 33.332,
+      "max_us": 112.221
+    },
+    "model": "sdk_gphone64_x86_64",
+    "sdk": 35,
+    "abi": "x86_64, arm64-v8a",
+    "memory_sample_interval_rows": 20000,
+    "limits": "Emulator, debug instrumentation, sampled process PSS includes test overhead; first pass is not an OS cold-cache measurement. Not UI latency or realme GT Neo6 measurements."
+  },
+  "fixed_binary_mmap": {
+    "format": "AIXPRED1, mmap read-only binary search",
+    "device": "Google sdk_gphone64_x86_64",
+    "sdk": 35,
+    "abi": "x86_64, arm64-v8a",
+    "contexts": 1290461,
+    "index_bytes": 19392150,
+    "mapping_ms": 0.915922,
+    "pss_baseline_kb": 59174,
+    "pss_after_map_kb": 59912,
+    "pss_after_queries_kb": 79380,
+    "pss_delta_after_map_kb": 738,
+    "pss_delta_after_queries_kb": 20206,
+    "java_baseline_bytes": 25557312,
+    "java_after_map_bytes": 25557312,
+    "java_after_queries_bytes": 7579968,
+    "random_queries_per_pass": 8192,
+    "first_pass": {
+      "median_us": 2.649,
+      "p95_us": 5.677,
+      "max_us": 47.613
+    },
+    "warm_pass": {
+      "median_us": 2.895,
+      "p95_us": 6.252,
+      "max_us": 384.145
+    },
+    "model_source_report": {
+      "format": "AIXPRED1 scalar table and fixed records",
+      "max_candidates": 5,
+      "indexes": {
+        "bigram": {
+          "file": "merged-bigram-top5.aixp",
+          "context_length": 1,
+          "contexts": 8801,
+          "unicode_scalars": 8862,
+          "record_bytes": 13,
+          "header_bytes": 20,
+          "table_bytes": 26586,
+          "bytes": 141019,
+          "sha256": "ddda6225ecee706bccfaf198350a8e24d9293a542495338d87045b192fe2a8e7",
+          "verified_records": 8801,
+          "binary_search_checks": 4096
+        },
+        "trigram": {
+          "file": "merged-trigram-top5.aixp",
+          "context_length": 2,
+          "contexts": 1281660,
+          "unicode_scalars": 8737,
+          "record_bytes": 15,
+          "header_bytes": 20,
+          "table_bytes": 26211,
+          "bytes": 19251131,
+          "sha256": "325893c1932b7e30a2189ac5d4d6e84eddb55b81dc7b29cb94670724b873d77e",
+          "verified_records": 1281660,
+          "binary_search_checks": 4096
+        }
+      },
+      "total_bytes": 19392150
+    },
+    "limits": "Android 35 x86_64 emulator; debug instrumentation and test heap included in PSS. Queries span both full files. No cold boot or realme GT Neo6 claim."
+  }
+}

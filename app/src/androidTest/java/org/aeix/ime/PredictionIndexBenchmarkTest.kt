@@ -27,7 +27,7 @@ class PredictionIndexBenchmarkTest {
         val assets = instrumentation.context.assets
         val names = listOf("merged-bigram-top5.json.bin", "merged-trigram-top5.json.bin")
         val available = names.all { it in assets.list("prediction").orEmpty() }
-        val required = InstrumentationRegistry.getArguments().getBoolean("prediction_benchmark", false)
+        val required = InstrumentationRegistry.getArguments().getString("prediction_benchmark") == "true"
         if (required) {
             assertTrue(
                 "Pinned model assets are absent; root=${assets.list("").orEmpty().toList()}, " +

@@ -1,0 +1,35 @@
+{
+  "format": "SQLite WITHOUT ROWID, streamed from gzipped JSON",
+  "contexts": 1290461,
+  "sqlite_bytes": 28741632,
+  "initial_build_ms": 28603.914135,
+  "reopen_ms": 0.278224,
+  "pss_baseline_kb": 37223,
+  "pss_after_build_kb": 37054,
+  "pss_after_queries_kb": 41581,
+  "pss_peak_sampled_kb": 60804,
+  "pss_peak_delta_kb": 23581,
+  "java_baseline_bytes": 3274032,
+  "java_peak_sampled_bytes": 24656256,
+  "queries_per_pass": 4096,
+  "first_pass": {
+    "median_us": 22.654,
+    "p95_us": 46.72,
+    "max_us": 1272.043
+  },
+  "warm_pass": {
+    "median_us": 21.041,
+    "p95_us": 37.406,
+    "max_us": 1567.312
+  },
+  "missing_key": {
+    "median_us": 14.281,
+    "p95_us": 17.015,
+    "max_us": 1255.038
+  },
+  "model": "sdk_gphone64_x86_64",
+  "sdk": 35,
+  "abi": "x86_64, arm64-v8a",
+  "memory_sample_interval_rows": 20000,
+  "limits": "Emulator, debug instrumentation, sampled process PSS includes test overhead; first pass is not an OS cold-cache measurement. Not UI latency or realme GT Neo6 measurements."
+}
