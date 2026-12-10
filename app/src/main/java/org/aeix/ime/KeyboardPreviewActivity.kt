@@ -76,11 +76,6 @@ class KeyboardPreviewActivity : Activity() {
             setOnClickListener { (getSystemService(INPUT_METHOD_SERVICE) as InputMethodManager).showInputMethodPicker() }
         }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         settings.addView(buttons)
-        settings.addView(Button(this).apply {
-            text = "自定义键盘布局"
-            contentDescription = "打开自定义键盘布局"
-            setOnClickListener { startActivity(Intent(this@KeyboardPreviewActivity, KeyboardLayoutEditorActivity::class.java)) }
-        })
         val modeRow = LinearLayout(this).apply {
             gravity = Gravity.CENTER_VERTICAL
             addView(TextView(this@KeyboardPreviewActivity).apply {
@@ -230,6 +225,11 @@ class KeyboardPreviewActivity : Activity() {
                 setTextColor(Color.DKGRAY)
             })
         }
+        settings.addView(Button(this).apply {
+            text = "自定义键盘布局"
+            contentDescription = "打开自定义键盘布局"
+            setOnClickListener { startActivity(Intent(this@KeyboardPreviewActivity, KeyboardLayoutEditorActivity::class.java)) }
+        })
         val editor = EditText(this).apply {
             id = android.R.id.edit
             contentDescription = "Aeix test editor"

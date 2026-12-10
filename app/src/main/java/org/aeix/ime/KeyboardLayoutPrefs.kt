@@ -32,8 +32,10 @@ internal object KeyboardLayoutPrefs {
                         bounds.getDouble(0).toFloat(), bounds.getDouble(1).toFloat(),
                         bounds.getDouble(2).toFloat(), bounds.getDouble(3).toFloat()
                     )
-                    if (placement.x >= 0f && placement.y >= 0f && placement.width >= .05f &&
-                        placement.height >= .125f && placement.x + placement.width <= 1.001f &&
+                    // Subtracting snapped Float coordinates can produce .04999995
+                    // for a .05-wide key. The renderer clamps that tiny rounding error.
+                    if (placement.x >= 0f && placement.y >= 0f && placement.width >= .0499f &&
+                        placement.height >= .1249f && placement.x + placement.width <= 1.001f &&
                         placement.y + placement.height <= 1.001f) put(id, placement)
                 }
             }

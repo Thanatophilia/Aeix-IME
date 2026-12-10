@@ -47,6 +47,9 @@ class KeyboardLayoutEditorDeviceTest {
             assertEquals(original.y, portrait.y, .001f)
             assertEquals(original.x, landscape.x, .001f)
             assertEquals(.125f, landscape.y, .001f)
+            val snappedMinimum = KeyPlacement(.85f, .75f, .9f - .85f, .125f)
+            KeyboardLayoutPrefs.save(target, false, defaults + (qId to snappedMinimum))
+            assertEquals(snappedMinimum, KeyboardLayoutPrefs.load(target, false)[qId])
         } finally {
             KeyboardLayoutPrefs.reset(target, false)
             KeyboardLayoutPrefs.reset(target, true)
