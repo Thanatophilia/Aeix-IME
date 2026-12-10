@@ -14,6 +14,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
 import androidx.test.uiautomator.UiDevice
+import androidx.test.uiautomator.StaleObjectException
 import androidx.test.uiautomator.Until
 import org.junit.Assert.*
 import org.junit.Assume.assumeTrue
@@ -106,9 +107,17 @@ class PredictionDeviceTest {
     }
 
     private fun chooseFirst(text: String) {
-        val candidate = device.wait(Until.findObject(By.desc("候选 1 " + text)), 90000)
-        assertNotNull("Missing pinyin candidate " + text, candidate)
-        candidate!!.click()
+        await("Missing pinyin candidate " + text, 90000) {
+            try {
+                device.findObject(By.desc("候选 1 " + text))?.let {
+                    it.click()
+                    true
+                } ?: false
+            } catch (_: StaleObjectException) {
+                // Rotation/schema callbacks may replace the row between finding and tapping it.
+                false
+            }
+        }
     }
 
     private fun prediction(candidate: String) =
@@ -181,9 +190,26 @@ class PredictionDeviceTest {
             awaitText("我们你好")
             assertNotNull(prediction("吗"))
             screenshot("prediction-after-nihao")
+            // Backspace removes pinyin first; the committed context survives that edit.
+            type("n")
+            noPredictions()
+            val deleteKeys = device.findObject(By.desc("Aeix keyboard")).visibleBounds
+            device.click((deleteKeys.left + deleteKeys.width() * .925f).toInt(),
+                (deleteKeys.top + deleteKeys.height() * .625f).toInt())
+            awaitText("我们你好")
+            assertNotNull(prediction("吗"))
+            // With no pinyin left, deleting a committed character clears the chain.
+            device.click((deleteKeys.left + deleteKeys.width() * .925f).toInt(),
+                (deleteKeys.top + deleteKeys.height() * .625f).toInt())
+            awaitText("我们你")
+            noPredictions()
+            setText("")
+            type("nihao")
+            chooseFirst("你好")
+            assertNotNull(prediction("吗"))
             // Typing resumes pinyin; delayed prediction callbacks must not replace it.
             type("n")
-            awaitText("我们你好n")
+            awaitText("你好n")
             noPredictions()
             SystemClock.sleep(250)
             assertNotNull(device.wait(Until.findObject(By.descStartsWith("候选 1 ")), 5000))

@@ -1,0 +1,25 @@
+Aeix experimental offline next-character index
+
+Source: Chinese Wikipedia contributors, Wikimedia Foundation.
+Snapshot: 2023-11-01; Wikimedia/wikipedia dataset, config 20231101.zh.
+Dataset revision: b04c8d1ceb2f5cd4588862100d08de323dccfbaa
+Dataset card and attribution:
+https://huggingface.co/datasets/wikimedia/wikipedia/tree/b04c8d1ceb2f5cd4588862100d08de323dccfbaa
+Upstream:
+https://zh.wikipedia.org/
+https://dumps.wikimedia.org/
+
+The dataset card lists Creative Commons Attribution-ShareAlike 3.0 and
+GNU Free Documentation License 1.3. The derived research index is provided
+with its source attribution and CC BY-SA 3.0 notice:
+https://creativecommons.org/licenses/by-sa/3.0/
+https://creativecommons.org/licenses/by-sa/3.0/legalcode
+https://www.gnu.org/licenses/fdl-1.3.html
+
+Changes by Aeix: OpenCC t2s normalization, adjacent Han-character n-gram
+counting on the fixed training article partition, global minimum frequency
+2, top 5 ordered candidates, and AIXPRED1 binary encoding. No article prose
+or personal input history is included. See model-source-report.json for
+the pinned source shard hashes, preprocessing version and evaluation.
+
+This is an experimental encyclopedia-derived single-character model.

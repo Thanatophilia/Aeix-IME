@@ -683,14 +683,24 @@ class AeixInputMethodService : InputMethodService() {
                 KeyAction.DELETE -> {
                     if (chineseMode && state?.input?.isNotEmpty() == true) {
                         engine!!.key(RimeEngine.BACKSPACE) { accept(it) }
-                    } else { deleteCommittedText(connection); complete() }
+                    } else {
+                        predictionContext = ""
+                        invalidatePredictions()
+                        deleteCommittedText(connection)
+                        complete()
+                    }
                 }
                 KeyAction.ENTER -> {
                     if (chineseMode && state?.input?.isNotEmpty() == true) engine!!.finish(false) { accept(it) }
                     else { if (!sendDefaultEditorAction(true)) sendDownUpKeyEvents(KeyEvent.KEYCODE_ENTER); complete() }
                 }
                 KeyAction.SYMBOLS -> {
-                    if (chineseMode && state?.input?.isNotEmpty() == true) engine!!.finish(true) { accept(it) }
+                    if (chineseMode && state?.input?.isNotEmpty() == true) engine!!.finish(true) { result ->
+                        accept(result) {
+                            predictionContext = ""
+                            invalidatePredictions()
+                        }
+                    }
                     else complete()
                 }
                 else -> complete()
@@ -710,10 +720,11 @@ class AeixInputMethodService : InputMethodService() {
     private fun applyState(connection: InputConnection, updated: RimeState) {
         val wasComposing = state?.input?.isNotEmpty() == true
         state = updated
+        var committed = false
         connection.beginBatchEdit()
         try {
             if (updated.commit.isNotEmpty()) {
-                connection.commitText(updated.commit, 1)
+                committed = connection.commitText(updated.commit, 1)
             }
             val composingText = updated.displayInput
             if (composingText.isNotEmpty()) connection.setComposingText(composingText, 1)
@@ -722,7 +733,13 @@ class AeixInputMethodService : InputMethodService() {
                 connection.finishComposingText()
             }
         } finally { connection.endBatchEdit() }
-        if (updated.commit.isNotEmpty()) recordCommittedText(updated.commit)
+        if (updated.commit.isNotEmpty()) {
+            if (committed) recordCommittedText(updated.commit)
+            else {
+                predictionContext = ""
+                invalidatePredictions()
+            }
+        }
         renderComposition()
     }
 

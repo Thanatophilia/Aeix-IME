@@ -3,6 +3,13 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 input_dir="${1:?pass the directory containing the pinned merged gzip indexes}"
 output_dir="${2:-app/src/main/assets/prediction}"
+(
+    cd "$input_dir"
+    printf '%s  %s\n' \
+        b661468232e3ff11d5d4ae6b2a970a268d8f83d982cbebf2ab80e983255b2162 merged-bigram-top5.json.gz \
+        5c4e047b3c7c7275ef5b249c9455efc4f2a96ff5c52f0e05af53aa7b5337eb99 merged-trigram-top5.json.gz \
+        | sha256sum -c -
+)
 python tools/prediction/build_fixed_index.py --source "$input_dir" --out "$output_dir"
 (
     cd "$output_dir"

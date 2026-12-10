@@ -1,6 +1,6 @@
 # Offline next-word data experiment
 
-This directory validates post-commit prediction: commit 我 and offer the following word. It does not change the current APK.
+This directory contains the reproducible research pipeline for post-commit prediction. The fixed Wikimedia character model built from its checked-in gzip inputs is now used by the APK; the separate Essay/Octagram experiments below remain research-only.
 
 Run on Linux with Python 3.12, SQLite and a C++17 compiler:
 
@@ -21,4 +21,4 @@ The [Octagram evaluation](../../docs/prediction-evaluation/README.md) records th
 
 The pinned Wikimedia evaluator is under `evaluate_wikimedia_char_model.py`. It keeps article IDs disjoint between training and validation, converts to Simplified Chinese with pinned OpenCC, tests trigram plus bigram backoff, and sweeps count thresholds. The manually dispatched workflow runs all six Parquet shards as separate jobs to keep memory bounded. The current one-shard result is recorded in `docs/prediction-evaluation/WIKIMEDIA-CHAR-REPORT.md`; it is research evidence only and is not packaged.
 
-The global merge and independent final test are complete; see the [merged report](../../docs/prediction-evaluation/WIKIMEDIA-MERGED-REPORT.md). Android lookup and memory measurement uses an optional instrumentation test documented in [Android benchmark](../../docs/prediction-evaluation/ANDROID-BENCHMARK.md). The fixed model is only placed in the test APK by its manually dispatched workflow.
+The global merge and independent final test are complete; see the [merged report](../../docs/prediction-evaluation/WIKIMEDIA-MERGED-REPORT.md). Android lookup and memory measurement is documented in [Android benchmark](../../docs/prediction-evaluation/ANDROID-BENCHMARK.md). The app build uses the fixed gzip files under `data/prediction/`; CI verifies their SHA-256 and the generated AIXPRED1 index hashes.

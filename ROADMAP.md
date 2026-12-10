@@ -14,7 +14,7 @@ Build an Android input method with an independent, customizable keyboard fronten
 - Keep the idle toolbar and active candidate row in the same permanent top-bar slot. The preedit remains a separate floating popup above that area.
 - Validate behavior on real Android IME windows, in portrait and landscape, with gesture and three-button navigation.
 
-## Current baseline: v0.4.6
+## Current baseline: v0.5.0
 
 The previous tagged release is v0.2.3. The current implementation redesigns the expanded candidate page as a scrollable browser over Rime's full candidate sequence.
 
@@ -25,6 +25,8 @@ The previous tagged release is v0.2.3. The current implementation redesigns the 
 - The preedit popup grows with typed letters, shrinks when deleted, and is capped at the available keyboard width. It does not contribute to keyboard height or resize the app.
 - Keyboard height defaults to 34% in portrait and 49% in landscape and is adjustable from 20% to 50% with separate, simultaneously visible launcher sliders. Portrait and landscape heights are stored separately. System navigation insets and adjustable bottom spacing are handled outside the keyboard-height budget.
 - Android 35 emulator checks cover offline operation, portrait/landscape, gesture/three-button navigation, keyboard geometry, and preedit resizing.
+- After a Chinese commit, an optional offline next-character row occupies the permanent candidate slot. Selecting predictions continues the session-local context; new composition, punctuation, deletion, cursor movement, or switching editors clears or updates it. Full pinyin and Xiaohe share the model, and a launcher switch disables it.
+- The experimental prediction model ships with attribution and its source data. It was evaluated on held-out Wikipedia articles; the reported 52.38% top-5 accuracy does not measure conversational quality.
 
 ## Completed in v0.3.2: candidate browser redesign
 
@@ -84,11 +86,13 @@ At the screen edges, the preview bubble shifts inward while its pointer stays ce
 
 Candidate actions live in an overlay inside the IME key area. Copy, Back, and outside-tap dismissal retain editor focus, composing pinyin, candidate scroll position, and app/IME geometry. Settings scroll to keep the launcher's real editor visible when the landscape keyboard is open. Device checks cover the clipboard text and continuing candidate selection after copying in both orientations and navigation modes.
 
-## Next: select an offline prediction data route
+## Completed in v0.5.0: offline next-character suggestions
 
-After a candidate commits text, show likely next Chinese characters in the permanent candidate-bar slot. For example, after wo is committed as 我, offer the next character candidates. This post-commit state is separate from pinyin composition and spelling correction; the pinyin rail stays hidden when there is no composition. Tapping a predicted character commits it and continues the chain; typing letters resumes ordinary pinyin. Full pinyin and Xiaohe share the same offline prediction data. Add a persistent toggle and do not learn personal history in the first version.
-
-The owner approved evaluating pinned simplified Essay vocabulary and the Octagram simplified word-bigram model. That experiment is complete. Its vocabulary-inferred splits produce fragments, and filtering by boundary ambiguity does not resolve the problem. The current APK is unchanged during data research.
+- Committing a Chinese candidate or predicted character offers up to five likely continuations in the existing top-bar slot, without changing keyboard or app geometry. The pinyin rail and drawer stay hidden when there is no composition.
+- The session-local context stores at most two adjacent Han characters. New editor sessions, cursor moves, committed deletion, punctuation, language switching, and prediction commits update or clear it. Typing pinyin resumes ordinary candidate selection, and stale background lookups cannot replace newer UI state.
+- Full pinyin and Xiaohe share the same locally bundled model. A persistent launcher switch disables suggestions, and no personal typing history is stored.
+- The source model and its notice are checked into `data/prediction/`; CI verifies the compressed inputs and generated binary indexes by SHA-256 before packaging them. No temporary Actions artifact is needed to rebuild the APK.
+- Emulator coverage exercises continuous selection, typing after a prediction, editor cursor movement, punctuation, the toggle, both input schemas, and unchanged keyboard geometry. Realme GT Neo6 visual/usage feedback remains valuable.
 
 ## Then: customizable key size and layout
 
@@ -120,14 +124,14 @@ The signing setup and project license remain open decisions. The v0.2.3 GitHub a
 
 The [Octagram experiment](docs/prediction-evaluation/README.md) established that size and indexed lookup are feasible, but its inferred word boundaries produce fragments. The [UD corpus evaluation](docs/prediction-evaluation/word-boundary.md) confirmed that exact token boundaries avoid those fragments, while currently available simplified data is only a small learner-essay test set. Traditional UD corpora are too small/domain-specific and have CC BY-SA and underlying-text attribution obligations. A separate public Wikipedia character n-gram sample better matches a next-character interpretation, but it is Traditional Chinese, its reverse conversion is lossy, and its corpus licensing/reproducibility needs review.
 
-No production dataset has been selected and v0.4.6 remains the Android baseline. The product example describes next-character prediction, so a pinned Simplified Chinese Wikimedia snapshot has been evaluated as a research source. Its article-level test, corpus-domain limits, and source license are recorded below; do not package this index until product quality and license obligations are reviewed.
+The pinned Simplified Chinese Wikimedia snapshot was selected for an experimental character model. Its article-level test, corpus-domain limits, and source license are recorded below. The model is now bundled with attribution; the evaluation is not a claim of chat quality.
 
 The first pinned Wikimedia character slice is now measured: trigram plus bigram backoff reaches 48.6% top-5 on disjoint articles; a training-count threshold of 2 reduces the top-5 candidate index to about 5.8 MiB with 47.9% top-5 on that same validation split. This earlier one-shard validation is only a parameter-selection result, not final accuracy. The final independent test across all six shards is recorded below. The current APK remains unchanged.
 
 The six-shard Wikimedia matrix is complete. With training count threshold 2 and trigram plus bigram backoff, independent shard validation top-5 ranges from 47.9% to 55.8% (mean 50.6%) with 99.9–100% context coverage. Per-shard top-5 gzip proxies range from about 1.9 to 5.8 MiB and overlap; they are not additive APK estimates. The global merge is now complete: the approximately 20% training page split across all six shards produces 10,588,176 compressed bytes of top-5 indexes. On a separate, previously unused page-id test split, trigram with bigram backoff reaches 52.38% top-5 and 99.99% candidate coverage. These are encyclopedia next-character results, not messaging quality. See the [merged report](docs/prediction-evaluation/WIKIMEDIA-MERGED-REPORT.md).
 
-The Android benchmark is complete; see the [method](docs/prediction-evaluation/ANDROID-BENCHMARK.md) and [measured result](docs/prediction-evaluation/ANDROID-BENCHMARK-RESULT.md). On Android 35 the full model queried in about 21 µs median after warmup, but importing gzip JSON into SQLite took about 28.6 seconds and produced a 28.7 MB database. Research data is only supplied to the optional test APK; the application and candidate-bar behavior remain at v0.4.6.
+The Android benchmark is complete; see the [method](docs/prediction-evaluation/ANDROID-BENCHMARK.md) and [measured result](docs/prediction-evaluation/ANDROID-BENCHMARK-RESULT.md). On Android 35 the full model queried in about 21 µs median after warmup, but importing gzip JSON into SQLite took about 28.6 seconds and produced a 28.7 MB database.
 
 The [Android format comparison](docs/prediction-evaluation/ANDROID-INDEX-COMPARISON.md) is complete. The full AIXPRED1 binary index is 19,392,150 bytes versus SQLite's 28,741,632 bytes. A production Android 23 compatible reader now maps it read-only and returns ordered candidates with two-character lookup and one-character fallback. The complete model passed 8,192 candidate and order checks on Android 35.
 
-Next, connect the reader to the post-commit candidate state with a persistent toggle, background queries and stale-result protection. Retain model provenance and license information, and review encyclopedia candidates during integration. Typing letters, selection changes, editor changes and lost context must invalidate predictions. Keep personal-history learning out of the first version. Exercise state changes on the emulator and validate experience on realme GT Neo6 after data inclusion.
+Next, design the customizable key-size and layout editor. Continue checking prediction quality on the owner's realme GT Neo6; encyclopedia suggestions may need tuning against real typing before broader release.
