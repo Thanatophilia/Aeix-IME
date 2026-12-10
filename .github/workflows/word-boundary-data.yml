@@ -1,0 +1,34 @@
+name: Word-boundary corpus evaluation
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Validate evaluator
+        run: python -m py_compile tools/prediction/evaluate_ud.py
+      - name: Download pinned corpora and inspect word transitions
+        run: python tools/prediction/evaluate_ud.py --cache /tmp/ud-sources --out /tmp/ud-evaluation
+      - name: Verify deterministic results
+        run: |
+          python tools/prediction/evaluate_ud.py --cache /tmp/ud-sources --out /tmp/ud-evaluation-second
+          cmp /tmp/ud-evaluation/ud-results.json /tmp/ud-evaluation-second/ud-results.json
+          cmp /tmp/ud-evaluation/WORD-BOUNDARY-REPORT.md /tmp/ud-evaluation-second/WORD-BOUNDARY-REPORT.md
+      - name: Publish report to run summary
+        run: cat /tmp/ud-evaluation/WORD-BOUNDARY-REPORT.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: word-boundary-corpus-evaluation
+          path: /tmp/ud-evaluation/
+          if-no-files-found: error
+          retention-days: 30

@@ -1,0 +1,54 @@
+{
+  "sources": [
+    {
+      "name": "UD Chinese-CFL",
+      "repo": "UniversalDependencies/UD_Chinese-CFL",
+      "commit": "9cb1724ff3f633efe8e5b59d8f577841cc12577d",
+      "file": "zh_cfl-ud-test.conllu",
+      "sha256": "5eb666265585bc1cd1a04ea5ca2d94f2ddc6f00b782ae7dfe815e08504879923",
+      "variant": "Simplified Chinese",
+      "genre": "Chinese-learner essays; original test split",
+      "license": "CC BY-SA 4.0",
+      "readme": "https://github.com/UniversalDependencies/UD_Chinese-CFL/blob/9cb1724ff3f633efe8e5b59d8f577841cc12577d/README.md",
+      "license_url": "https://creativecommons.org/licenses/by-sa/4.0/legalcode"
+    },
+    {
+      "name": "UD Chinese-GSD",
+      "repo": "UniversalDependencies/UD_Chinese-GSD",
+      "commit": "d01c0c04c7de341c85212f30c184d9b16a516ccc",
+      "file": "zh_gsd-ud-train.conllu",
+      "sha256": "e49c17c615b3492073825a5c2abcd68b5087d58686db0f314553ba103d3c65e9",
+      "variant": "Traditional Chinese",
+      "genre": "Wikipedia; train split",
+      "license": "CC BY-SA 4.0",
+      "readme": "https://github.com/UniversalDependencies/UD_Chinese-GSD/blob/d01c0c04c7de341c85212f30c184d9b16a516ccc/README.md",
+      "license_url": "https://creativecommons.org/licenses/by-sa/4.0/legalcode",
+      "note": "README notes the text and annotation have separate provenance; verify rights and attribution for underlying text before redistribution."
+    },
+    {
+      "name": "UD Chinese-PUD",
+      "repo": "UniversalDependencies/UD_Chinese-PUD",
+      "commit": "21371e545b51464a9dd714f88efb03878cc8d111",
+      "file": "zh_pud-ud-test.conllu",
+      "sha256": "38ad4f76224567a275f3492a87a9b7ed91690b8f0959ee4eabac0ae022d6cf41",
+      "variant": "Traditional Chinese",
+      "genre": "1000 translated news/Wikipedia sentences; test set",
+      "license": "CC BY-SA 3.0",
+      "readme": "https://github.com/UniversalDependencies/UD_Chinese-PUD/blob/21371e545b51464a9dd714f88efb03878cc8d111/README.md",
+      "license_url": "https://creativecommons.org/licenses/by-sa/3.0/legalcode",
+      "note": "README says the underlying text is made available under CC BY-SA 3.0; sentence source includes Wikipedia."
+    },
+    {
+      "name": "UD Chinese-HK",
+      "repo": "UniversalDependencies/UD_Chinese-HK",
+      "commit": "a6b7e7dcc17f161694ec8fb9e27549490ba6e58f",
+      "file": "zh_hk-ud-test.conllu",
+      "sha256": "a71ff348dd1e45c2cd525ed537a78d6c4b6c5edc15a19641bedc0a8465de820e",
+      "variant": "Traditional Chinese",
+      "genre": "film dialogue and Hong Kong Legislative Council proceedings; test set",
+      "license": "CC BY-SA 4.0",
+      "readme": "https://github.com/UniversalDependencies/UD_Chinese-HK/blob/a6b7e7dcc17f161694ec8fb9e27549490ba6e58f/README.md",
+      "license_url": "https://creativecommons.org/licenses/by-sa/4.0/legalcode"
+    }
+  ]
+}
