@@ -30,15 +30,15 @@ internal class KeyboardTopBar(context: Context) : FrameLayout(context) {
     }
     private val previous = pageButton("‹", "上一页候选")
     private val next = pageButton("›", "下一页候选")
-    private val clipboardTool = actionButton("▤", "剪贴板") { onTool(KeyboardToolPage.CLIPBOARD) }
-    private val textEditTool = actionButton("✎", "文本编辑") { onTool(KeyboardToolPage.TEXT_EDIT) }
+    private val clipboardTool = toolButton(R.drawable.ic_toolbar_clipboard, "剪贴板") { onTool(KeyboardToolPage.CLIPBOARD) }
+    private val textEditTool = toolButton(R.drawable.ic_toolbar_edit, "文本编辑") { onTool(KeyboardToolPage.TEXT_EDIT) }
     private var expanded = false
     private var arrowInitialized = false
     private var arrowExpanded = false
     private val expand = toolButton(R.drawable.ic_toolbar_hide, "展开候选页") {
         if (expanded) onCollapseCandidates() else onExpandCandidates()
     }
-    private val more = actionButton("⋯", "更多工具") { onTool(KeyboardToolPage.MORE) }
+    private val more = toolButton(R.drawable.ic_toolbar_more, "更多工具") { onTool(KeyboardToolPage.MORE) }
     private val candidateRow = LinearLayout(context).apply {
         orientation = LinearLayout.HORIZONTAL
         contentDescription = "Aeix candidates"
@@ -51,12 +51,12 @@ internal class KeyboardTopBar(context: Context) : FrameLayout(context) {
     private val toolbar = LinearLayout(context).apply {
         orientation = LinearLayout.HORIZONTAL
         contentDescription = "Aeix toolbar"
-        addView(actionButton("⋯", "更多工具") { onTool(KeyboardToolPage.MORE) },
+        addView(toolButton(R.drawable.ic_toolbar_more, "更多工具") { onTool(KeyboardToolPage.MORE) },
             LinearLayout.LayoutParams(dp(40), LayoutParams.MATCH_PARENT))
-        addView(actionButton("☻", "表情") { onTool(KeyboardToolPage.EMOJI) },
+        addView(toolButton(R.drawable.ic_toolbar_emoji, "表情") { onTool(KeyboardToolPage.EMOJI) },
             LinearLayout.LayoutParams(0, LayoutParams.MATCH_PARENT, 1f))
         addView(clipboardTool, LinearLayout.LayoutParams(0, LayoutParams.MATCH_PARENT, 1f))
-        addView(actionButton("中", "输入方式") { onTool(KeyboardToolPage.INPUT_MODE) },
+        addView(toolButton(R.drawable.ic_toolbar_input_mode, "输入方式") { onTool(KeyboardToolPage.INPUT_MODE) },
             LinearLayout.LayoutParams(0, LayoutParams.MATCH_PARENT, 1f))
         addView(textEditTool, LinearLayout.LayoutParams(0, LayoutParams.MATCH_PARENT, 1f))
         addView(toolButton(R.drawable.ic_toolbar_hide, "收起键盘") { onHideKeyboard() },
@@ -165,17 +165,6 @@ internal class KeyboardTopBar(context: Context) : FrameLayout(context) {
     private fun pageButton(label: String, description: String) = word(label).apply {
         contentDescription = description
         setPadding(0, 0, 0, 0)
-    }
-    private fun actionButton(label: String, description: String, action: () -> Unit) = TextView(context).apply {
-        text = label
-        contentDescription = description
-        textSize = 20f
-        gravity = Gravity.CENTER
-        includeFontPadding = false
-        isFocusable = false
-        setTextColor(0xFF404958.toInt())
-        background = selectableBackground()
-        setOnClickListener { action() }
     }
     private fun toolButton(icon: Int, description: String, action: () -> Unit) = ImageButton(context).apply {
         contentDescription = description

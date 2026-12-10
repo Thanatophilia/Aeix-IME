@@ -9,6 +9,7 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.FrameLayout
 import android.widget.HorizontalScrollView
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
@@ -112,7 +113,7 @@ internal class KeyboardToolsPanel(context: Context) : FrameLayout(context) {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(8), dp(4), dp(8), dp(8))
         }
-        list.addView(menuAction("输入法设置", "⚙") { onSettings() })
+        list.addView(menuAction("输入法设置", "⚙", icon = R.drawable.ic_toolbar_settings) { onSettings() })
         list.addView(menuAction("自定义键盘布局", "▦") { onLayoutSettings() })
         list.addView(TextView(context).apply {
             text = "工具"
@@ -120,11 +121,11 @@ internal class KeyboardToolsPanel(context: Context) : FrameLayout(context) {
             setTextColor(0xFF66707E.toInt())
             setPadding(dp(12), dp(8), 0, dp(2))
         })
-        list.addView(menuAction("表情", "☺") { onOpenPage(KeyboardToolPage.EMOJI) })
-        list.addView(menuAction("输入方式", "中") { onOpenPage(KeyboardToolPage.INPUT_MODE) })
+        list.addView(menuAction("表情", "☺", icon = R.drawable.ic_toolbar_emoji) { onOpenPage(KeyboardToolPage.EMOJI) })
+        list.addView(menuAction("输入方式", "中", icon = R.drawable.ic_toolbar_input_mode) { onOpenPage(KeyboardToolPage.INPUT_MODE) })
         if (!restrictedEditor) {
-            list.addView(menuAction("剪贴板", "▤") { onOpenPage(KeyboardToolPage.CLIPBOARD) })
-            list.addView(menuAction("文本编辑", "✎") { onOpenPage(KeyboardToolPage.TEXT_EDIT) })
+            list.addView(menuAction("剪贴板", "▤", icon = R.drawable.ic_toolbar_clipboard) { onOpenPage(KeyboardToolPage.CLIPBOARD) })
+            list.addView(menuAction("文本编辑", "✎", icon = R.drawable.ic_toolbar_edit) { onOpenPage(KeyboardToolPage.TEXT_EDIT) })
         }
         scroll.addView(list)
         body.addView(scroll, LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, 0, 1f))
@@ -303,7 +304,8 @@ internal class KeyboardToolsPanel(context: Context) : FrameLayout(context) {
         }
     }
 
-    private fun menuAction(label: String, glyph: String, description: String = label, callback: () -> Unit) = LinearLayout(context).apply {
+    private fun menuAction(label: String, glyph: String, description: String = label, icon: Int? = null,
+        callback: () -> Unit) = LinearLayout(context).apply {
         orientation = LinearLayout.HORIZONTAL
         gravity = Gravity.CENTER_VERTICAL
         background = selectable()
@@ -311,7 +313,12 @@ internal class KeyboardToolsPanel(context: Context) : FrameLayout(context) {
         isFocusable = false
         contentDescription = description
         setPadding(dp(12), 0, dp(12), 0)
-        addView(TextView(context).apply {
+        if (icon != null) addView(ImageView(context).apply {
+            setImageResource(icon)
+            scaleType = ImageView.ScaleType.CENTER_INSIDE
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+        }, LinearLayout.LayoutParams(dp(44), dp(52)))
+        else addView(TextView(context).apply {
             text = glyph
             gravity = Gravity.CENTER
             textSize = 20f

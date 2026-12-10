@@ -281,12 +281,16 @@ class KeyboardLayoutEditorDeviceTest {
             assertEquals("2", device.findObject(By.desc("键帽角标")).text)
             changeContent("a", "")
             device.findObject(By.desc("保存键盘布局")).click()
-            assertEquals(KeyContent("a", ""), KeyboardLayoutPrefs.loadContents(target)["letters:TEXT:q"])
+            await("Clearing a hint must persist after the Save click is handled") {
+                KeyboardLayoutPrefs.loadContents(target)["letters:TEXT:q"] == KeyContent("a", "")
+            }
             instrumentation.runOnMainSync {
                 (view("自定义键盘布局预览") as KeyboardLayoutEditorView).restoreSelectedContent()
             }
             device.findObject(By.desc("保存键盘布局")).click()
-            assertTrue(KeyboardLayoutPrefs.loadContents(target).isEmpty())
+            await("Restoring key contents must persist after the Save click is handled") {
+                KeyboardLayoutPrefs.loadContents(target).isEmpty()
+            }
         } finally {
             KeyboardLayoutPrefs.reset(target, false)
             KeyboardLayoutPrefs.resetContents(target)
