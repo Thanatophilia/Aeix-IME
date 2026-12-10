@@ -9,7 +9,7 @@ Build an Android input method with an independent, customizable keyboard fronten
 ## Design principles
 
 - Keep the keyboard responsive and fully usable without network access.
-- Finish and validate the normal daily typing experience before expanding customization or adding optional tools.
+- Finish and validate normal daily typing, including the everyday toolbar, before expanding customization or adding optional enhancements.
 - Use a custom View and Canvas for the keyboard. Keep drawing and hit testing driven by the same layout model so key geometry stays consistent.
 - Keep the measured keyboard height separate from the floating pinyin preedit and system navigation insets.
 - Keep the idle toolbar and active candidate row in the same permanent top-bar slot. The preedit remains a separate floating popup above that area.
@@ -114,13 +114,20 @@ Prediction quality and candidate-count tuning are postponed for now, per the pro
 
 ## Next: finish the normal daily typing experience
 
-Validate the complete everyday workflow on the owner's realme GT Neo6 before adding more optional features. Exercise ordinary English input, full pinyin, Xiaohe double pinyin, switching languages, selecting and committing candidates, expanded candidates, punctuation, Shift, Backspace, Enter, and portrait/landscape use. Record concrete friction from real typing, then fix those core-flow issues and recheck the complete path.
+The everyday toolbar is part of the core keyboard experience and takes priority over more customization. Its current direct app-settings shortcut is a placeholder, not the intended finished toolbar.
+
+- Provide direct access to emoji, clipboard, and keyboard/input-mode switching. The exact switching choices and panel details still need to be agreed with the owner.
+- Move the app-settings shortcut into a secondary More/menu entry instead of giving it a primary toolbar slot.
+- Keep idle tools and active candidates in the same permanent top-bar slot. Tool panels should occupy the existing key area, retain the editor connection, and provide a way back to typing without changing keyboard height or host-app geometry.
+- The proposed toolbar arrangement is More, Emoji, Clipboard, Keyboard switching, and Hide Keyboard. This is a proposal, not a completed implementation or a locked visual design.
+
+Alongside this work, validate the complete everyday workflow on the owner's realme GT Neo6. Exercise ordinary English input, full pinyin, Xiaohe double pinyin, switching languages, selecting and committing candidates, expanded candidates, punctuation, Shift, Backspace, Enter, and portrait/landscape use. Record concrete friction from real typing, then fix those core-flow issues and recheck the complete path.
 
 The next feature is chosen from problems found in normal use, not from the customization backlog. Consider the everyday typing experience complete only after the owner has exercised it on the phone and confirms the core flow feels right.
 
-## Later: more customization and shared-toolbar tools
+## Later: more customization and optional enhancements
 
-Resume additional key appearance/layout options and add future keyboard tools in the existing top-bar region shared with candidates. Keep composition text in its separate floating popup; showing tools or candidates must not move or resize the keys or the host app. Specific tools and their priority have not yet been decided.
+Resume additional key appearance/layout options after the core typing and everyday toolbar flows are usable. Additional optional tools and their priority have not yet been decided. Prediction quality and candidate-count tuning remain deferred. Keep composition text in its separate floating popup; showing tools or candidates must not change keyboard height or host-app geometry.
 
 ## Release readiness
 
