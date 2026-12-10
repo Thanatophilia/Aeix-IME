@@ -12,6 +12,7 @@ if ! grep -q '^1' prediction-benchmark-results/offline-mode.txt; then exit 1; fi
 adb shell am force-stop org.aeix.ime
 adb shell am instrument -w -r \
   -e class org.aeix.ime.PredictionIndexBenchmarkTest \
+  -e prediction_benchmark true \
   org.aeix.ime.test/androidx.test.runner.AndroidJUnitRunner \
   | tee prediction-benchmark-results/instrumentation.txt
 if ! grep -Eq '^OK \(1 test\)' prediction-benchmark-results/instrumentation.txt; then exit 1; fi

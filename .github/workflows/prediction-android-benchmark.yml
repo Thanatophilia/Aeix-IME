@@ -41,6 +41,8 @@ jobs:
           printf '%s  %s\n' b661468232e3ff11d5d4ae6b2a970a268d8f83d982cbebf2ab80e983255b2162 merged-bigram-top5.json.gz 5c4e047b3c7c7275ef5b249c9455efc4f2a96ff5c52f0e05af53aa7b5337eb99 merged-trigram-top5.json.gz | sha256sum -c -
       - name: Build application and optional benchmark instrumentation
         run: gradle testDebugUnitTest assembleDebug assembleDebugAndroidTest
+      - name: Inspect benchmark assets in the test APK
+        run: unzip -l app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk | grep -E 'assets/prediction/(merged-bigram|merged-trigram)'
       - name: Enable emulator hardware acceleration
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules

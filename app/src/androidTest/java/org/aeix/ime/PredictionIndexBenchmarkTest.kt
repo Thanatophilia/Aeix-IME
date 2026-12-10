@@ -25,8 +25,17 @@ class PredictionIndexBenchmarkTest {
     @Test fun streamCompressedIndexesIntoSqliteAndMeasureLookup() {
         val assets = instrumentation.context.assets
         val names = listOf("merged-bigram-top5.json.gz", "merged-trigram-top5.json.gz")
-        assumeTrue("Run the optional Wikimedia benchmark with its pinned evaluation artifact",
-            names.all { it in assets.list("prediction").orEmpty() })
+        val available = names.all { it in assets.list("prediction").orEmpty() }
+        val required = InstrumentationRegistry.getArguments().getBoolean("prediction_benchmark", false)
+        if (required) {
+            assertTrue(
+                "Pinned model assets are absent; root=${assets.list("").orEmpty().toList()}, " +
+                    "prediction=${assets.list("prediction").orEmpty().toList()}",
+                available
+            )
+        } else {
+            assumeTrue("Run the optional Wikimedia benchmark with its pinned evaluation artifact", available)
+        }
         val context = instrumentation.targetContext
         val databaseFile = context.getDatabasePath("prediction-benchmark.db")
         SQLiteDatabase.deleteDatabase(databaseFile)
@@ -92,6 +101,7 @@ class PredictionIndexBenchmarkTest {
         val firstPass = LongArray(QUERY_COUNT)
         val warmPass = LongArray(QUERY_COUNT)
         val misses = LongArray(QUERY_COUNT)
+        var afterQueriesPss = 0L
         try {
             // Exact data round trips, including order; not just timing empty lookups.
             assertEquals(listOf("们", "的", "是", "不", "爱"), query(database, "我"))
@@ -116,6 +126,7 @@ class PredictionIndexBenchmarkTest {
                 misses[index] = SystemClock.elapsedRealtimeNanos() - started
                 assertTrue(result.isEmpty())
             }
+            afterQueriesPss = pssKb()
         } finally { database.close() }
         val report = JSONObject().apply {
             put("format", "SQLite WITHOUT ROWID, streamed from gzipped JSON")
@@ -125,7 +136,7 @@ class PredictionIndexBenchmarkTest {
             put("reopen_ms", openMs)
             put("pss_baseline_kb", baselinePss)
             put("pss_after_build_kb", afterBuildPss)
-            put("pss_after_queries_kb", pssKb())
+            put("pss_after_queries_kb", afterQueriesPss)
             put("pss_peak_sampled_kb", peakPss)
             put("pss_peak_delta_kb", (peakPss - baselinePss).coerceAtLeast(0))
             put("java_baseline_bytes", baselineJava)
