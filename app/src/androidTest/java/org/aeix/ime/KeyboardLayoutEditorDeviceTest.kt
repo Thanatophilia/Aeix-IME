@@ -41,6 +41,18 @@ class KeyboardLayoutEditorDeviceTest {
         instrumentation.runOnMainSync {
             (view("键帽主字符") as EditText).setText(text)
             (view("键帽角标") as EditText).setText(hint)
+            val selected = (view("自定义键盘布局预览") as KeyboardLayoutEditorView).selectedKey()
+            assertEquals("The key content draft should reflect the main-text field", text, selected?.label)
+            assertEquals("The key content draft should reflect the hint field", hint, selected?.symbolHint)
+        }
+        device.waitForIdle()
+    }
+
+    private fun saveContents() {
+        instrumentation.runOnMainSync {
+            val button = view("保存键盘布局")
+            assertTrue("Save button should be enabled for valid key contents", button.isEnabled)
+            assertTrue("Save button should handle the action", button.performClick())
         }
         device.waitForIdle()
     }
@@ -147,7 +159,7 @@ class KeyboardLayoutEditorDeviceTest {
             await("Q should be selected after the drag") {
                 device.findObject(By.desc("当前选中按键"))?.text?.contains("q") == true
             }
-            device.findObject(By.desc("保存键盘布局")).click()
+            saveContents()
             await("Q's saved position should match A's original position") {
                 val layout = KeyboardLayoutPrefs.load(target, false)
                 val q = layout["letters:TEXT:q"]
@@ -165,7 +177,7 @@ class KeyboardLayoutEditorDeviceTest {
                 (movedPreview.top + movedPreview.height() * .375f).toInt(),
                 16
             )
-            device.findObject(By.desc("保存键盘布局")).click()
+            saveContents()
             await("The resized key bounds should persist") {
                 val q = KeyboardLayoutPrefs.load(target, false)["letters:TEXT:q"]
                 q != null && q.width < .1f && q.height < .25f
@@ -180,7 +192,7 @@ class KeyboardLayoutEditorDeviceTest {
                 (resizedPreview.top + resizedPreview.height() * .125f).toInt(),
                 16
             )
-            device.findObject(By.desc("保存键盘布局")).click()
+            saveContents()
             await("Swapping positions must preserve the custom size of each key") {
                 val layout = KeyboardLayoutPrefs.load(target, false)
                 val q = layout["letters:TEXT:q"]
@@ -244,7 +256,7 @@ class KeyboardLayoutEditorDeviceTest {
             assertOnlyDuplicateGlyphsAreRed()
             screenshot("editor-duplicate-content")
             assertTrue(device.findObject(By.desc("保存键盘布局")).isEnabled)
-            device.findObject(By.desc("保存键盘布局")).click()
+            saveContents()
             await("Duplicate contents must still save") {
                 KeyboardLayoutPrefs.loadContents(target)["letters:TEXT:q"] == KeyContent("a", "2")
             }
