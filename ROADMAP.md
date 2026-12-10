@@ -9,6 +9,7 @@ Build an Android input method with an independent, customizable keyboard fronten
 ## Design principles
 
 - Keep the keyboard responsive and fully usable without network access.
+- Finish and validate the normal daily typing experience before expanding customization or adding optional tools.
 - Use a custom View and Canvas for the keyboard. Keep drawing and hit testing driven by the same layout model so key geometry stays consistent.
 - Keep the measured keyboard height separate from the floating pinyin preedit and system navigation insets.
 - Keep the idle toolbar and active candidate row in the same permanent top-bar slot. The preedit remains a separate floating popup above that area.
@@ -27,7 +28,7 @@ The previous tagged release is v0.2.3. The current implementation redesigns the 
 - Android 35 emulator checks cover offline operation, portrait/landscape, gesture/three-button navigation, keyboard geometry, and preedit resizing.
 - After a Chinese commit, an optional offline next-character row occupies the permanent candidate slot. Selecting predictions continues the session-local context; new composition, punctuation, deletion, cursor movement, or switching editors clears or updates it. Full pinyin and Xiaohe share the model, and a launcher switch disables it.
 - The experimental prediction model ships with attribution and its source data. It was evaluated on held-out Wikipedia articles; the reported 52.38% top-5 accuracy does not measure conversational quality.
-- The layout editor stores independent portrait and landscape profiles. Letter and symbol pages have independent upper-key geometry, while shared bottom-row keys remain linked. Dragging moves keys on a grid and can exchange positions; a lower-right handle changes width and height. Overlapping layouts are rejected, and the same saved geometry drives drawing and touch hit testing.
+- The first layout editor stores independent portrait and landscape profiles. Letter and symbol pages have independent upper-key geometry, while shared bottom-row keys remain linked. Dragging moves keys on a grid and can exchange positions; a lower-right handle changes width and height. Overlapping layouts are rejected, and the same saved geometry drives drawing and touch hit testing.
 
 ## Completed in v0.3.2: candidate browser redesign
 
@@ -102,7 +103,7 @@ Candidate actions live in an overlay inside the IME key area. Copy, Back, and ou
 - Portrait and landscape profiles are saved separately. Letter and symbol page keys have separate placement; the shared bottom row follows the same placement in both.
 - The real IME uses the same layout cells for drawing and touch hit testing. Device checks exercise move, resize, position exchange after resize, profile persistence, and a real key tap at the edited bounds.
 
-Prediction quality and candidate-count tuning are postponed for now, per the project owner's direction.
+Prediction quality and candidate-count tuning are postponed for now, per the project owner's direction. The shipped layout editor remains available, but further customization work is not the next priority.
 
 ## Completed in v0.6.1: editable key contents and duplicate glyph warnings
 
@@ -111,11 +112,15 @@ Prediction quality and candidate-count tuning are postponed for now, per the pro
 - Save, per-key content restore, and restore defaults are available. An empty corner hint hides it; an empty main character cannot be saved. Draft content survives Activity recreation. Xiaohe mapping hints continue to follow the selected input mode and the existing mapping switch.
 - Tests cover independent conflict detection, changed output and stable geometry, saved contents, empty hints, and pixel-level verification of the original A label and W corner hint colors.
 
-## Later: grow the shared toolbar
+## Next: finish the normal daily typing experience
 
-Add future keyboard tools in the existing top-bar region shared with candidates. Keep composition text in its separate floating popup; showing tools or candidates must not move or resize the keys or the host app.
+Validate the complete everyday workflow on the owner's realme GT Neo6 before adding more optional features. Exercise ordinary English input, full pinyin, Xiaohe double pinyin, switching languages, selecting and committing candidates, expanded candidates, punctuation, Shift, Backspace, Enter, and portrait/landscape use. Record concrete friction from real typing, then fix those core-flow issues and recheck the complete path.
 
-Specific tools and their priority have not yet been decided.
+The next feature is chosen from problems found in normal use, not from the customization backlog. Consider the everyday typing experience complete only after the owner has exercised it on the phone and confirms the core flow feels right.
+
+## Later: more customization and shared-toolbar tools
+
+Resume additional key appearance/layout options and add future keyboard tools in the existing top-bar region shared with candidates. Keep composition text in its separate floating popup; showing tools or candidates must not move or resize the keys or the host app. Specific tools and their priority have not yet been decided.
 
 ## Release readiness
 
@@ -141,4 +146,4 @@ The Android benchmark is complete; see the [method](docs/prediction-evaluation/A
 
 The [Android format comparison](docs/prediction-evaluation/ANDROID-INDEX-COMPARISON.md) is complete. The full AIXPRED1 binary index is 19,392,150 bytes versus SQLite's 28,741,632 bytes. A production Android 23 compatible reader now maps it read-only and returns ordered candidates with two-character lookup and one-character fallback. The complete model passed 8,192 candidate and order checks on Android 35.
 
-Next, review the editor's key sizing and drag behavior on the owner's realme GT Neo6. Prediction quality and candidate-count tuning remain postponed until the keyboard layout work is settled.
+Next, validate everyday typing on the owner's realme GT Neo6 and fix issues found in normal use before extending customization. Prediction quality and candidate-count tuning remain postponed until the owner is ready to return to them.
