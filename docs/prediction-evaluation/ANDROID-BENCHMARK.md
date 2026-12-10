@@ -5,9 +5,11 @@
 ## 测量方法
 
 - 在 Android 35 x86_64 模拟器上，关闭网络，独立运行 PredictionIndexBenchmarkTest。
-- 使用 GZIPInputStream 和 JsonReader 逐项读取，以事务写入 SQLite WITHOUT ROWID 表；不把约 129 万条记录整体放入 Java Map。
-- 记录首次导入的时间、最终数据库字节数、进程 PSS 和 Java 堆采样值；每 20,000 条记录采样一次，采样峰值不代表精确瞬时峰值。
-- 关闭数据库后重新只读打开，单独计时。用固定种子的蓄水池抽样覆盖整份索引，执行两轮各 4,096 次查询，分别报告中位数、p95 和最大耗时。
+- SQLite 路径用 GZIPInputStream 和 JsonReader 逐项读取，以事务写入 SQLite WITHOUT ROWID 表；不把约 129 万条记录整体放入 Java Map。
+- 固定二进制路径先在构建机上把 Unicode 标量映射为 16-bit ID，再写入固定长度、按上下文排序的记录。Python 构建步骤逐条校验全部记录及每个索引 4,096 个查询样本的候选顺序。
+- Android 测试 APK 将 .aixp 文件作为不压缩资源，通过 AssetFileDescriptor 内存映射只读查询；普通应用 APK 不包含这些文件。
+- 分别记录 SQLite 导入/重开和二进制映射时间、文件大小、进程 PSS、Java 堆采样值及查询延迟。
+- 两种查询都在各自模型文件中抽取 4,096 个 bigram 和 4,096 个 trigram 上下文，各执行两轮。报告中位数、p95 和最大耗时。
 - 另测 4,096 次不存在的键查询。字符联想查询先查最后两个连续汉字，缺失时回退到最后一个汉字；候选顺序必须与原始模型一致。
 - 检查“我”“你好”的候选、二字到一字回退、标点清空、空上下文，以及汉字扩展区字符不会被 UTF-16 拆开。
 
@@ -15,10 +17,10 @@
 
 ## 复现
 
-在 GitHub Actions 手动运行 Android prediction index benchmark 工作流。它下载合并评估运行 48497988263 的固定产物，在构建前检查两份模型哈希，再在模拟器中执行 ci/prediction-benchmark.sh。
+在 GitHub Actions 手动运行 Android prediction index benchmark 工作流。它下载合并评估运行 48497988263 的固定产物，先校验两份 gzip 模型 SHA-256，再生成二进制文件及查询样本，最后在模拟器中执行 ci/prediction-benchmark.sh。
 
 结果产物 android-prediction-benchmark 保存机器可读测量、原始模型来源报告、instrumentation 输出和运行日志。普通 Android CI 没有注入该模型时会跳过此项可选测试。上游 Actions 研究产物有保留期限；过期后须重新生成并核对固定索引哈希。
 
 ## 当前状态
 
-完整模型的 Android 基准已经完成，具体数值见[实测结果](ANDROID-BENCHMARK-RESULT.md)。查询速度满足后台候选查询，但现场导入约需 29 秒，正式实现不能在首次显示输入法时建库。下一步比较预构建 SQLite 与内存映射二进制索引，再在 realme GT Neo6 上复测。
+SQLite 基准已经完成，具体数值见[实测结果](ANDROID-BENCHMARK-RESULT.md)。查询速度满足后台候选查询，但现场导入约需 29 秒，正式实现不能在首次显示输入法时建库。当前正在比较预构建 SQLite 与内存映射二进制索引；随后需在 realme GT Neo6 上复测。

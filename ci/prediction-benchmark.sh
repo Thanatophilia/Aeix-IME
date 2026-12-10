@@ -11,19 +11,24 @@ adb shell settings get global airplane_mode_on > prediction-benchmark-results/of
 if ! grep -q '^1' prediction-benchmark-results/offline-mode.txt; then exit 1; fi
 adb shell am force-stop org.aeix.ime
 adb shell am instrument -w -r \
-  -e class org.aeix.ime.PredictionIndexBenchmarkTest \
+  -e class org.aeix.ime.PredictionIndexBenchmarkTest,org.aeix.ime.FixedMappedIndexBenchmarkTest \
   -e prediction_benchmark true \
   org.aeix.ime.test/androidx.test.runner.AndroidJUnitRunner \
   | tee prediction-benchmark-results/instrumentation.txt
-if ! grep -Eq '^OK \(1 test\)' prediction-benchmark-results/instrumentation.txt; then exit 1; fi
+if ! grep -Eq '^OK \(2 tests\)' prediction-benchmark-results/instrumentation.txt; then exit 1; fi
 adb pull /sdcard/Android/data/org.aeix.ime/files/aeix-tests/prediction-index-benchmark.json prediction-benchmark-results/
+adb pull /sdcard/Android/data/org.aeix.ime/files/aeix-tests/prediction-fixed-binary-benchmark.json prediction-benchmark-results/
 adb logcat -d > prediction-benchmark-results/runtime.log
 python - <<'PY'
 import json
 from pathlib import Path
-path = Path('prediction-benchmark-results/prediction-index-benchmark.json')
-result = json.loads(path.read_text())
-assert result['contexts'] == 1290461
-assert result['queries_per_pass'] == 4096
+root = Path('prediction-benchmark-results')
+sqlite = json.loads((root / 'prediction-index-benchmark.json').read_text())
+binary = json.loads((root / 'prediction-fixed-binary-benchmark.json').read_text())
+assert sqlite['contexts'] == binary['contexts'] == 1290461
+assert sqlite['queries_per_pass'] == 8192
+assert binary['random_queries_per_pass'] == 8192
+result = {'sqlite': sqlite, 'fixed_binary_mmap': binary}
+(root / 'prediction-index-comparison.json').write_text(json.dumps(result, ensure_ascii=False, indent=2) + '\n')
 print(json.dumps(result, ensure_ascii=False, indent=2))
 PY

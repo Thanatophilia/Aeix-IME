@@ -8,6 +8,10 @@ android {
     compileSdk = 35
     ndkVersion = "28.2.13676358"
 
+    androidResources {
+        noCompress += listOf("aixp")
+    }
+
     defaultConfig {
         applicationId = "org.aeix.ime"
         minSdk = 23

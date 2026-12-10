@@ -7,6 +7,7 @@ import android.util.JsonReader
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import org.json.JSONObject
+import org.json.JSONArray
 import org.junit.Assert.*
 import org.junit.Assume.assumeTrue
 import org.junit.Test
@@ -98,9 +99,16 @@ class PredictionIndexBenchmarkTest {
         val openStart = SystemClock.elapsedRealtimeNanos()
         val database = SQLiteDatabase.openDatabase(databaseFile.path, null, SQLiteDatabase.OPEN_READONLY)
         val openMs = (SystemClock.elapsedRealtimeNanos() - openStart) / 1_000_000.0
-        val firstPass = LongArray(QUERY_COUNT)
-        val warmPass = LongArray(QUERY_COUNT)
-        val misses = LongArray(QUERY_COUNT)
+        val fixtures = if ("fixed-query-fixtures.json" in assets.list("prediction").orEmpty()) {
+            JSONArray(assets.open("prediction/fixed-query-fixtures.json").bufferedReader().use { it.readText() })
+        } else null
+        if (fixtures != null) {
+            sampledContexts.clear()
+            for (index in 0 until fixtures.length()) sampledContexts.add(fixtures.getJSONObject(index).getString("context"))
+        }
+        val firstPass = LongArray(sampledContexts.size)
+        val warmPass = LongArray(sampledContexts.size)
+        val misses = LongArray(sampledContexts.size)
         var afterQueriesPss = 0L
         try {
             // Exact data round trips, including order; not just timing empty lookups.
@@ -127,6 +135,14 @@ class PredictionIndexBenchmarkTest {
                 assertTrue(result.isEmpty())
             }
             afterQueriesPss = pssKb()
+            if (fixtures != null) {
+                for (index in 0 until fixtures.length()) {
+                    val fixture = fixtures.getJSONObject(index)
+                    val candidates = fixture.getJSONArray("candidates")
+                    val expected = List(candidates.length()) { candidates.getString(it) }
+                    assertEquals(expected, query(database, fixture.getString("context")))
+                }
+            }
         } finally { database.close() }
         val report = JSONObject().apply {
             put("format", "SQLite WITHOUT ROWID, streamed from gzipped JSON")
@@ -141,7 +157,7 @@ class PredictionIndexBenchmarkTest {
             put("pss_peak_delta_kb", (peakPss - baselinePss).coerceAtLeast(0))
             put("java_baseline_bytes", baselineJava)
             put("java_peak_sampled_bytes", peakJava)
-            put("queries_per_pass", QUERY_COUNT)
+            put("queries_per_pass", sampledContexts.size)
             put("first_pass", timings(firstPass))
             put("warm_pass", timings(warmPass))
             put("missing_key", timings(misses))
