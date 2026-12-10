@@ -1,6 +1,6 @@
 # Android 字符联想索引验证
 
-本轮测试使用[全局合并评估](WIKIMEDIA-MERGED-REPORT.md)的两份 gzip JSON 索引，SHA-256 在工作流中固定校验。模型只注入 instrumentation 测试 APK 的 assets；普通应用 APK 不包含模型，也没有新增设置或候选栏交互。
+本轮测试使用[全局合并评估](WIKIMEDIA-MERGED-REPORT.md)的两份 gzip JSON 索引，SHA-256 在工作流中固定校验。工作流校验后把文件改名为 .bin，避免 Android 构建工具根据 .gz 后缀自动展开文件。模型只注入 instrumentation 测试 APK 的 assets；普通应用 APK 不包含模型，也没有新增设置或候选栏交互。
 
 ## 测量方法
 
@@ -21,4 +21,4 @@
 
 ## 当前状态
 
-完整模型的 Android 基准已提交并启动。测量完成后在此归档结果，并依据实测选择正式索引格式和初始化方式。
+完整模型的 Android 基准工作流已在 GitHub Actions 运行。结果尚未成功生成；测量完成后会在此归档，并依据实测选择正式索引格式和初始化方式。

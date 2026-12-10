@@ -24,7 +24,7 @@ class PredictionIndexBenchmarkTest {
 
     @Test fun streamCompressedIndexesIntoSqliteAndMeasureLookup() {
         val assets = instrumentation.context.assets
-        val names = listOf("merged-bigram-top5.json.gz", "merged-trigram-top5.json.gz")
+        val names = listOf("merged-bigram-top5.json.bin", "merged-trigram-top5.json.bin")
         val available = names.all { it in assets.list("prediction").orEmpty() }
         val required = InstrumentationRegistry.getArguments().getBoolean("prediction_benchmark", false)
         if (required) {
