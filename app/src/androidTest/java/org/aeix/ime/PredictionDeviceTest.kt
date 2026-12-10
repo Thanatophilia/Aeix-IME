@@ -1,0 +1,258 @@
+package org.aeix.ime
+
+import android.app.Activity
+import android.content.Context
+import android.graphics.Rect
+import android.os.SystemClock
+import android.view.View
+import android.view.ViewGroup
+import android.view.inputmethod.InputMethodManager
+import android.view.inspector.WindowInspector
+import android.widget.EditText
+import android.widget.Switch
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.uiautomator.By
+import androidx.test.uiautomator.UiDevice
+import androidx.test.uiautomator.Until
+import org.junit.Assert.*
+import org.junit.Assume.assumeTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import java.io.File
+
+@RunWith(AndroidJUnit4::class)
+class PredictionDeviceTest {
+    private val instrumentation = InstrumentationRegistry.getInstrumentation()
+    private val device = UiDevice.getInstance(instrumentation)
+    private val target = instrumentation.targetContext
+
+    private fun find(root: View, predicate: (View) -> Boolean): View? {
+        if (predicate(root)) return root
+        if (root is ViewGroup) for (index in 0 until root.childCount) {
+            find(root.getChildAt(index), predicate)?.let { return it }
+        }
+        return null
+    }
+
+    private fun editor(): EditText = WindowInspector.getGlobalWindowViews().firstNotNullOfOrNull {
+        find(it) { view -> view is EditText && view.contentDescription == "Aeix test editor" }
+    } as? EditText ?: error("Missing prediction test editor")
+
+    private fun text(): String {
+        var result = ""
+        instrumentation.runOnMainSync { result = editor().text.toString() }
+        return result
+    }
+
+    private fun await(message: String, timeout: Long = 10000, predicate: () -> Boolean) {
+        val deadline = SystemClock.uptimeMillis() + timeout
+        while (SystemClock.uptimeMillis() < deadline) {
+            if (predicate()) return
+            SystemClock.sleep(75)
+        }
+        assertTrue(message + "; editor=" + text(), predicate())
+    }
+
+    private fun awaitText(expected: String) = await("Expected committed text: " + expected) { text() == expected }
+
+    private fun focusEditor() {
+        instrumentation.runOnMainSync {
+            val view = editor()
+            view.requestFocus()
+            val manager = view.context.getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
+            manager.restartInput(view)
+            view.post { manager.showSoftInput(view, InputMethodManager.SHOW_IMPLICIT) }
+        }
+        assertNotNull(device.wait(Until.findObject(By.desc("Aeix keyboard")), 10000))
+    }
+
+    private fun setText(value: String) {
+        instrumentation.runOnMainSync {
+            editor().setText(value)
+            editor().setSelection(value.length)
+        }
+        device.waitForIdle()
+    }
+
+    private fun type(text: String) {
+        for (letter in text) {
+            val keys = device.wait(Until.findObject(By.desc("Aeix keyboard")), 10000)!!.visibleBounds
+            val row: Int
+            val fraction: Float
+            when {
+                letter in "qwertyuiop" -> {
+                    row = 0
+                    fraction = ("qwertyuiop".indexOf(letter) + .5f) / 10
+                }
+                letter in "asdfghjkl" -> {
+                    row = 1
+                    fraction = ("asdfghjkl".indexOf(letter) + 1f) / 10
+                }
+                else -> {
+                    row = 2
+                    fraction = ("zxcvbnm".indexOf(letter) + 2f) / 10
+                }
+            }
+            device.click((keys.left + keys.width() * fraction).toInt(),
+                (keys.top + keys.height() * (row + .5f) / 4).toInt())
+        }
+    }
+
+    private fun tapBottom(fraction: Float) {
+        val keys = device.wait(Until.findObject(By.desc("Aeix keyboard")), 10000)!!.visibleBounds
+        device.click((keys.left + keys.width() * fraction).toInt(),
+            (keys.top + keys.height() * .875f).toInt())
+    }
+
+    private fun chooseFirst(text: String) {
+        val candidate = device.wait(Until.findObject(By.desc("候选 1 " + text)), 90000)
+        assertNotNull("Missing pinyin candidate " + text, candidate)
+        candidate!!.click()
+    }
+
+    private fun prediction(candidate: String) =
+        device.wait(Until.findObject(By.desc("联想候选 1 " + candidate)), 10000)
+
+    private fun noPredictions() {
+        await("Old predictions must be cleared") {
+            !device.hasObject(By.desc("Aeix next-character predictions"))
+        }
+    }
+
+    private fun toggleSetting(enabled: Boolean) {
+        instrumentation.runOnMainSync {
+            val view = WindowInspector.getGlobalWindowViews().firstNotNullOfOrNull {
+                find(it) { candidate -> candidate is Switch && candidate.contentDescription == "上屏后联想下一字" }
+            } as? Switch ?: error("Missing persistent prediction switch")
+            assertTrue("Bundled model must enable the switch", view.isEnabled)
+            if (view.isChecked != enabled) view.performClick()
+            assertEquals(enabled, view.isChecked)
+        }
+        await("Setting must persist") { PredictionPrefs.isEnabled(target) == enabled }
+    }
+
+    private fun screenshot(name: String) {
+        val root = File(target.getExternalFilesDir(null), "aeix-tests").apply { mkdirs() }
+        device.takeScreenshot(File(root, name + ".png"))
+    }
+
+    @Test fun postCommitPredictionsPreserveGeometryAndFollowEditorState() {
+        assumeTrue("This suite requires the application prediction assets", PredictionPrefs.isIndexAvailable(target))
+        try {
+            device.setOrientationNatural()
+            instrumentation.runOnMainSync {
+                PredictionPrefs.setEnabled(target, true)
+                InputModePrefs.setSchema(target, InputModePrefs.FULL_PINYIN_SCHEMA)
+                target.getSharedPreferences("input-language", Context.MODE_PRIVATE).edit()
+                    .putBoolean("chinese", true).commit()
+            }
+            device.executeShellCommand("ime enable org.aeix.ime/.AeixInputMethodService")
+            device.executeShellCommand("ime set org.aeix.ime/.AeixInputMethodService")
+            device.executeShellCommand("am start -W -n org.aeix.ime/.KeyboardPreviewActivity")
+            assertNotNull(device.wait(Until.findObject(By.desc("Aeix test editor")), 15000))
+            focusEditor()
+            setText("")
+            val idleKeys = Rect(device.findObject(By.desc("Aeix keyboard")).visibleBounds)
+            val idleBar = Rect(device.findObject(By.desc("Aeix top bar")).visibleBounds)
+
+            type("wo")
+            chooseFirst("我")
+            awaitText("我")
+            assertNotNull("Commit 我 must offer 们", prediction("们"))
+            assertEquals(idleKeys, device.findObject(By.desc("Aeix keyboard")).visibleBounds)
+            assertEquals(idleBar, device.findObject(By.desc("Aeix top bar")).visibleBounds)
+            assertFalse("Predictions must not display a pinyin rail", device.hasObject(By.desc("候选拼音选项")))
+            assertFalse("Five predictions do not open the pinyin candidate drawer", device.hasObject(By.desc("展开候选页")))
+            screenshot("prediction-after-wo")
+
+            device.findObject(By.desc("联想候选 1 们")).click()
+            awaitText("我们")
+            assertNotNull("Selecting 们 must continue using 我们", prediction("的"))
+            screenshot("prediction-continuous-chain")
+            toggleSetting(false)
+            noPredictions()
+            assertTrue(device.hasObject(By.desc("Aeix toolbar")))
+            toggleSetting(true)
+            assertNotNull(prediction("的"))
+
+            type("nihao")
+            chooseFirst("你好")
+            awaitText("我们你好")
+            assertNotNull(prediction("吗"))
+            screenshot("prediction-after-nihao")
+            // Typing resumes pinyin; delayed prediction callbacks must not replace it.
+            type("n")
+            awaitText("我们你好n")
+            noPredictions()
+            SystemClock.sleep(250)
+            assertNotNull(device.wait(Until.findObject(By.descStartsWith("候选 1 ")), 5000))
+            noPredictions()
+
+            // New editor state discards the old composition and prediction context.
+            setText("")
+            focusEditor()
+            type("wo")
+            chooseFirst("我")
+            assertNotNull(prediction("们"))
+            instrumentation.runOnMainSync { editor().setSelection(0) }
+            noPredictions()
+            assertTrue(device.hasObject(By.desc("Aeix toolbar")))
+
+            setText("")
+            type("wo")
+            chooseFirst("我")
+            assertNotNull(prediction("们"))
+            tapBottom(.5f)
+            awaitText("我 ")
+            noPredictions()
+
+            setText("")
+            InputModePrefs.setSchema(target, InputModePrefs.FLYPY_SCHEMA)
+            type("nihc")
+            chooseFirst("你好")
+            awaitText("你好")
+            assertNotNull("Xiaohe must share the same prediction model", prediction("吗"))
+            screenshot("prediction-xiaohe")
+            tapBottom(.28f)
+            noPredictions()
+            tapBottom(.28f)
+            noPredictions()
+
+            setText("")
+            device.setOrientationLeft()
+            focusEditor()
+            await("Wait for landscape layout") {
+                device.findObject(By.desc("Aeix keyboard")).visibleBounds.width() > idleKeys.width()
+            }
+            val landscapeKeys = Rect(device.findObject(By.desc("Aeix keyboard")).visibleBounds)
+            type("wo")
+            chooseFirst("我")
+            assertNotNull(prediction("们"))
+            assertEquals(landscapeKeys, device.findObject(By.desc("Aeix keyboard")).visibleBounds)
+            screenshot("prediction-landscape")
+            tapBottom(.2f)
+            awaitText("我，")
+            noPredictions()
+
+            // The persistent switch survives a settings Activity recreation.
+            toggleSetting(false)
+            instrumentation.runOnMainSync { (editor().context as Activity).recreate() }
+            await("Prediction switch must persist after Activity recreation") {
+                var checked: Boolean? = null
+                instrumentation.runOnMainSync {
+                    checked = WindowInspector.getGlobalWindowViews().firstNotNullOfOrNull {
+                        find(it) { view -> view is Switch && view.contentDescription == "上屏后联想下一字" }
+                    }?.let { (it as Switch).isChecked }
+                }
+                checked == false
+            }
+        } finally {
+            instrumentation.runOnMainSync {
+                PredictionPrefs.setEnabled(target, false)
+                InputModePrefs.setSchema(target, InputModePrefs.FULL_PINYIN_SCHEMA)
+            }
+            device.setOrientationNatural()
+        }
+    }
+}

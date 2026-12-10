@@ -14,11 +14,13 @@ import android.widget.LinearLayout
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
 import android.view.inputmethod.InputConnection
+import android.view.inputmethod.ExtractedTextRequest
 import android.text.InputType
 import android.os.Handler
 import android.os.Looper
 import android.util.Log
 import java.util.ArrayDeque
+import java.util.concurrent.Executors
 
 class AeixInputMethodService : InputMethodService() {
     private var keyboard: AeixKeyboardView? = null
@@ -26,6 +28,8 @@ class AeixInputMethodService : InputMethodService() {
     private var spacingListener: SharedPreferences.OnSharedPreferenceChangeListener? = null
     private var inputModePreferences: SharedPreferences? = null
     private var inputModeListener: SharedPreferences.OnSharedPreferenceChangeListener? = null
+    private var predictionPreferences: SharedPreferences? = null
+    private var predictionListener: SharedPreferences.OnSharedPreferenceChangeListener? = null
     private var topBar: KeyboardTopBar? = null
     private var expandedCandidates: ExpandedCandidateView? = null
     private var inputArea: InputAreaView? = null
@@ -39,6 +43,17 @@ class AeixInputMethodService : InputMethodService() {
     private var chineseMode = false
     private var asciiEditor = false
     private var state: RimeState? = null
+    @Volatile private var predictionIndex: CharacterPredictionIndex? = null
+    private var predictionContext = ""
+    private var predictionCandidates: List<String> = emptyList()
+    private var predictionResultFor = ""
+    private var predictionRequestedFor: String? = null
+    private var predictionGeneration = 0
+    private var predictionLoadStarted = false
+    private var predictionClosed = false
+    private var predictionKnownSelection: Int? = null
+    private var expectedPredictionSelection: Int? = null
+    private val predictionWorker = Executors.newSingleThreadExecutor { task -> Thread(task, "Aeix-Prediction") }
     private var pinyinOptionsRequestedFor: RimeState? = null
     private var inputGeneration = 0
     private var processing = false
@@ -50,6 +65,7 @@ class AeixInputMethodService : InputMethodService() {
         data class SelectExpanded(val displayed: RimeState, val index: Int) : Command
         data class SelectPinyin(val displayed: RimeState, val choice: RimePinyinChoice) : Command
         data class LoadCandidates(val displayed: RimeState, val offset: Int, val limit: Int) : Command
+        data class SelectPrediction(val context: String, val candidate: String) : Command
     }
     private val pending = ArrayDeque<Command>()
 
@@ -66,6 +82,17 @@ class AeixInputMethodService : InputMethodService() {
                 InputModePrefs.FLYPY_HINTS_KEY -> updateKeyboardKeyHints()
             }
         }.also { inputModePreferences?.registerOnSharedPreferenceChangeListener(it) }
+        predictionPreferences = getSharedPreferences(PredictionPrefs.FILE, MODE_PRIVATE)
+        predictionListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+            if (key == PredictionPrefs.ENABLED_KEY) {
+                predictionGeneration++
+                predictionCandidates = emptyList()
+                predictionResultFor = ""
+                predictionRequestedFor = null
+                renderComposition()
+            }
+        }.also { predictionPreferences?.registerOnSharedPreferenceChangeListener(it) }
+        loadPredictionIndex()
     }
 
     private fun updateKeyboardKeyHints() {
@@ -139,6 +166,7 @@ class AeixInputMethodService : InputMethodService() {
         val bar = KeyboardTopBar(this).also {
             topBar = it
             it.onCandidate = { displayed, index -> enqueue(Command.Select(displayed, index)) }
+            it.onPrediction = { context, candidate -> enqueue(Command.SelectPrediction(context, candidate)) }
             it.onPage = { displayed, next -> enqueue(Command.Page(displayed, next)) }
             it.onExpandCandidates = {
                 if (state?.input?.isNotEmpty() == true && state?.candidates?.isNotEmpty() == true) {
@@ -276,6 +304,8 @@ class AeixInputMethodService : InputMethodService() {
 
     override fun onWindowHidden() {
         candidatePageExpanded = false
+        predictionContext = ""
+        invalidatePredictions()
         renderComposition(animateCandidatePage = false)
         preeditPopup?.setActive(false)
         super.onWindowHidden()
@@ -292,6 +322,10 @@ class AeixInputMethodService : InputMethodService() {
             InputType.TYPE_TEXT_VARIATION_WEB_EMAIL_ADDRESS, InputType.TYPE_TEXT_VARIATION_URI
         )
         chineseMode = !asciiEditor && getSharedPreferences("input-language", MODE_PRIVATE).getBoolean("chinese", false)
+        predictionKnownSelection = attribute.initialSelStart.takeIf { it >= 0 }
+        expectedPredictionSelection = null
+        predictionContext = ""
+        invalidatePredictions()
         renderComposition()
     }
 
@@ -304,6 +338,20 @@ class AeixInputMethodService : InputMethodService() {
         super.onUpdateSelection(oldSelStart, oldSelEnd, newSelStart, newSelEnd, candidatesStart, candidatesEnd)
         if (state?.input?.isNotEmpty() == true && candidatesStart >= 0 &&
             (newSelStart != candidatesEnd || newSelEnd != candidatesEnd)) resetComposition()
+        if (state?.input.isNullOrEmpty() && predictionContext.isNotEmpty()) {
+            val expected = expectedPredictionSelection ?: predictionKnownSelection
+            if (expected != null && (newSelStart != expected || newSelEnd != expected)) {
+                // Batch-edit notifications can arrive after a newer commit. Compare the editor's
+                // current caret before treating an older callback as an actual cursor move.
+                if (currentCaret(currentInputConnection) != expected) {
+                    predictionContext = ""
+                    invalidatePredictions()
+                    renderComposition()
+                }
+            }
+        }
+        predictionKnownSelection = newSelStart.takeIf { it >= 0 }
+
     }
 
     private fun resetComposition() {
@@ -312,6 +360,10 @@ class AeixInputMethodService : InputMethodService() {
         processing = false
         candidatePageExpanded = false
         state = null
+        predictionContext = ""
+        predictionKnownSelection = null
+        expectedPredictionSelection = null
+        invalidatePredictions()
         currentInputConnection?.finishComposingText()
         engine?.clear { }
         renderComposition(animateCandidatePage = false)
@@ -323,6 +375,10 @@ class AeixInputMethodService : InputMethodService() {
         spacingPreferences = null
         spacingListener = null
         inputModePreferences?.let { prefs -> inputModeListener?.let(prefs::unregisterOnSharedPreferenceChangeListener) }
+        predictionPreferences?.let { prefs -> predictionListener?.let(prefs::unregisterOnSharedPreferenceChangeListener) }
+        predictionClosed = true
+        invalidatePredictions()
+        predictionWorker.shutdownNow()
         inputModePreferences = null
         inputModeListener = null
         inputGeneration++
@@ -365,7 +421,14 @@ class AeixInputMethodService : InputMethodService() {
     }
 
     private fun enqueue(command: Command) {
+        if (command is Command.Key && command.action != KeyAction.SHIFT) {
+            invalidatePredictions()
+            if (command.action in setOf(KeyAction.DELETE, KeyAction.ENTER, KeyAction.SYMBOLS, KeyAction.LANGUAGE)) {
+                predictionContext = ""
+            }
+        }
         pending.addLast(command)
+        if (command is Command.Key && command.action != KeyAction.SHIFT) renderComposition()
         drain()
     }
 
@@ -390,10 +453,99 @@ class AeixInputMethodService : InputMethodService() {
         } else {
             pinyinOptionsRequestedFor = null
         }
+        val predictionAvailable = inputViewActive && !predictionClosed && !processing && pending.isEmpty() &&
+            chineseMode && !asciiEditor && PredictionPrefs.isEnabled(this) &&
+            displayedState?.input.isNullOrEmpty()
+        if (predictionAvailable) requestPredictions()
+        else invalidatePredictions()
         inputArea?.showCandidates(candidatePageExpanded, animateCandidatePage) {
             expandedCandidates?.render(null)
         }
-        topBar?.render(displayedState, candidatePageExpanded)
+        topBar?.render(
+            displayedState,
+            candidatePageExpanded,
+            if (predictionAvailable && predictionResultFor == predictionContext) predictionCandidates else emptyList(),
+            predictionContext
+        )
+    }
+
+    private fun loadPredictionIndex() {
+        if (predictionLoadStarted) return
+        predictionLoadStarted = true
+        if (!PredictionPrefs.isIndexAvailable(this)) return
+        predictionWorker.execute {
+            val loaded = runCatching { CharacterPredictionIndex.open(assets) }
+            main.post {
+                if (predictionClosed) return@post
+                loaded.fold(
+                    onSuccess = { predictionIndex = it; renderComposition() },
+                    onFailure = { Log.e("Aeix-Prediction", "Cannot open offline prediction index", it) }
+                )
+            }
+        }
+    }
+
+    private fun requestPredictions() {
+        if (predictionContext.isEmpty()) {
+            predictionGeneration++
+            predictionRequestedFor = null
+            predictionCandidates = emptyList()
+            predictionResultFor = ""
+            return
+        }
+        if (predictionResultFor == predictionContext || predictionRequestedFor == predictionContext) return
+        val index = predictionIndex ?: run {
+            loadPredictionIndex()
+            return
+        }
+        val context = predictionContext
+        val generation = ++predictionGeneration
+        predictionRequestedFor = context
+        predictionWorker.execute {
+            val result = runCatching { index.nextCharacters(context) }
+            main.post {
+                if (predictionClosed || generation != predictionGeneration || context != predictionContext ||
+                    !inputViewActive || processing || pending.isNotEmpty() ||
+                    !PredictionPrefs.isEnabled(this) || !chineseMode || asciiEditor ||
+                    !state?.input.isNullOrEmpty()) return@post
+                predictionRequestedFor = null
+                result.fold(
+                    onSuccess = { candidates ->
+                        predictionCandidates = candidates
+                        predictionResultFor = context
+                        renderComposition()
+                    },
+                    onFailure = {
+                        predictionCandidates = emptyList()
+                        predictionResultFor = context
+                        Log.e("Aeix-Prediction", "Cannot query offline predictions", it)
+                        renderComposition()
+                    }
+                )
+            }
+        }
+    }
+
+    private fun invalidatePredictions() {
+        predictionGeneration++
+        predictionRequestedFor = null
+        predictionCandidates = emptyList()
+        predictionResultFor = ""
+    }
+
+    private fun recordCommittedText(text: CharSequence) {
+        if (text.isEmpty()) return
+        predictionContext = PredictionContext.append(predictionContext, text)
+        val caret = currentCaret(currentInputConnection)
+        predictionKnownSelection = caret
+        expectedPredictionSelection = caret
+        invalidatePredictions()
+    }
+
+    private fun currentCaret(connection: InputConnection?): Int? {
+        val text = connection?.getExtractedText(ExtractedTextRequest(), 0) ?: return null
+        if (text.selectionStart < 0 || text.selectionStart != text.selectionEnd) return null
+        return text.startOffset + text.selectionStart
     }
 
     private fun requestPinyinChoices(displayed: RimeState) {
@@ -413,7 +565,8 @@ class AeixInputMethodService : InputMethodService() {
     private fun drain() {
         if (processing || pending.isEmpty()) return
         val command = pending.peekFirst()
-        if (chineseMode && !engineReady && !(command is Command.Key && command.action == KeyAction.LANGUAGE)) {
+        if (chineseMode && !engineReady && !(command is Command.Key && command.action == KeyAction.LANGUAGE) &&
+            command !is Command.SelectPrediction) {
             if (engineError) pending.clear()
             return
         }
@@ -424,6 +577,7 @@ class AeixInputMethodService : InputMethodService() {
         fun complete() {
             if (generation != inputGeneration) return
             processing = false
+            renderComposition()
             main.post { drain() }
         }
         fun accept(result: Result<RimeState>, after: (RimeState) -> Unit = {}) {
@@ -438,15 +592,20 @@ class AeixInputMethodService : InputMethodService() {
                 engineReady = false
                 engineError = true
                 pending.clear()
+                predictionContext = ""
+                invalidatePredictions()
                 renderComposition()
             })
             complete()
         }
         fun literal(text: String) {
             if (chineseMode && state?.input?.isNotEmpty() == true) {
-                engine!!.finish(true) { result -> accept(result) { connection.commitText(text, 1) } }
+                engine!!.finish(true) { result -> accept(result) {
+                    if (connection.commitText(text, 1)) recordCommittedText(text)
+                } }
             } else {
-                connection.commitText(text, 1)
+                if (connection.commitText(text, 1)) recordCommittedText(text)
+                renderComposition()
                 complete()
             }
         }
@@ -466,6 +625,18 @@ class AeixInputMethodService : InputMethodService() {
             is Command.SelectPinyin -> {
                 if (command.displayed !== state) complete()
                 else engine!!.selectPinyinChoice(command.displayed.input, command.choice) { accept(it) }
+            }
+            is Command.SelectPrediction -> {
+                if (!inputViewActive || !chineseMode || asciiEditor ||
+                    !PredictionPrefs.isEnabled(this) || command.context != predictionContext ||
+                    predictionResultFor != command.context || command.candidate !in predictionCandidates ||
+                    state?.input?.isNotEmpty() == true) {
+                    complete()
+                } else {
+                    if (connection.commitText(command.candidate, 1)) recordCommittedText(command.candidate)
+                    renderComposition()
+                    complete()
+                }
             }
             is Command.LoadCandidates -> {
                 if (command.displayed !== state || !candidatePageExpanded) complete()
@@ -494,7 +665,9 @@ class AeixInputMethodService : InputMethodService() {
                     if (chineseMode && command.text.length == 1 && (command.text[0] in 'a'..'z' || command.text == "'")) {
                         engine!!.key(command.text[0].code) { result ->
                             accept(result) { updated ->
-                                if (!updated.consumed) connection.commitText(command.text, 1)
+                                if (!updated.consumed && connection.commitText(command.text, 1)) {
+                                    recordCommittedText(command.text)
+                                }
                             }
                         }
                     } else literal(command.text)
@@ -527,6 +700,8 @@ class AeixInputMethodService : InputMethodService() {
     private fun switchLanguage() {
         chineseMode = !chineseMode
         candidatePageExpanded = false
+        predictionContext = ""
+        invalidatePredictions()
         getSharedPreferences("input-language", MODE_PRIVATE).edit().putBoolean("chinese", chineseMode).apply()
         renderComposition()
     }
@@ -536,7 +711,9 @@ class AeixInputMethodService : InputMethodService() {
         state = updated
         connection.beginBatchEdit()
         try {
-            if (updated.commit.isNotEmpty()) connection.commitText(updated.commit, 1)
+            if (updated.commit.isNotEmpty()) {
+                connection.commitText(updated.commit, 1)
+            }
             val composingText = updated.displayInput
             if (composingText.isNotEmpty()) connection.setComposingText(composingText, 1)
             else {
@@ -544,6 +721,7 @@ class AeixInputMethodService : InputMethodService() {
                 connection.finishComposingText()
             }
         } finally { connection.endBatchEdit() }
+        if (updated.commit.isNotEmpty()) recordCommittedText(updated.commit)
         renderComposition()
     }
 

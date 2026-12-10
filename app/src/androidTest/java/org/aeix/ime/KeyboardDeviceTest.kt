@@ -1087,6 +1087,8 @@ class KeyboardDeviceTest {
 
     @Test fun realImePortraitAndLandscape() {
         try {
+            // The baseline UI suite retains its idle toolbar expectations.
+            PredictionPrefs.setEnabled(instrumentation.targetContext, false)
             InputModePrefs.setSchema(instrumentation.targetContext, InputModePrefs.FULL_PINYIN_SCHEMA)
             InputModePrefs.setFlypyHintsEnabled(instrumentation.targetContext, true)
             device.setOrientationNatural()

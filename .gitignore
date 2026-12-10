@@ -9,3 +9,5 @@ app/src/main/assets/licenses/
 
 app/src/androidTest/assets/prediction/
 prediction-benchmark-results/
+
+app/src/main/assets/prediction/

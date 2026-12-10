@@ -7,6 +7,7 @@ on:
 
 permissions:
   contents: read
+  actions: read
 
 jobs:
   build:
@@ -28,6 +29,18 @@ jobs:
           key: rime-1.18.0-boost-1.88.0-v1
       - name: Prepare pinned librime sources and offline dictionary
         run: bash ci/prepare-rime.sh
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Download pinned offline prediction inputs
+        uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 48497988263
+          name: wikimedia-merged-character-model
+          path: /tmp/aeix-prediction-source
+      - name: Generate verified offline prediction assets
+        run: bash ci/prepare-prediction.sh /tmp/aeix-prediction-source
       - name: Build APK and run geometry checks
         run: gradle testDebugUnitTest assembleDebug assembleDebugAndroidTest
       - uses: actions/upload-artifact@v4

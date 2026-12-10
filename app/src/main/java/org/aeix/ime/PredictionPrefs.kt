@@ -1,0 +1,77 @@
+package org.aeix.ime
+
+import android.content.Context
+
+internal object PredictionPrefs {
+    const val FILE = "prediction-settings"
+    const val ENABLED_KEY = "next_character_enabled"
+
+    fun isEnabled(context: Context): Boolean = context.getSharedPreferences(FILE, Context.MODE_PRIVATE)
+        .getBoolean(ENABLED_KEY, true)
+
+    fun setEnabled(context: Context, enabled: Boolean) {
+        context.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit()
+            .putBoolean(ENABLED_KEY, enabled).apply()
+    }
+
+    fun isIndexAvailable(context: Context): Boolean =
+        context.assets.list("prediction").orEmpty().toList().containsAll(
+            listOf("merged-bigram-top5.aixp", "merged-trigram-top5.aixp")
+        )
+}
+
+/** Holds at most two trailing adjacent Han code points. Non-Han input clears the chain. */
+internal object PredictionContext {
+    fun append(previous: String, committed: CharSequence): String {
+        var context = previous
+        var offset = 0
+        while (offset < committed.length) {
+            val first = committed[offset]
+            val codePoint: Int
+            val end: Int
+            if (Character.isHighSurrogate(first)) {
+                if (offset + 1 >= committed.length || !Character.isLowSurrogate(committed[offset + 1])) {
+                    context = ""
+                    offset++
+                    continue
+                }
+                codePoint = Character.toCodePoint(first, committed[offset + 1])
+                end = offset + 2
+            } else if (Character.isLowSurrogate(first)) {
+                context = ""
+                offset++
+                continue
+            } else {
+                codePoint = first.code
+                end = offset + 1
+            }
+            if (isHan(codePoint)) {
+                context += committed.subSequence(offset, end)
+                context = lastTwo(context)
+            } else {
+                context = ""
+            }
+            offset = end
+        }
+        return context
+    }
+
+    fun fromBeforeCursor(text: CharSequence?): String =
+        if (text == null) "" else append("", text)
+
+    private fun lastTwo(text: String): String {
+        var end = text.length
+        var count = 0
+        var start = end
+        while (start > 0 && count < 2) {
+            val last = text[start - 1]
+            start = if (Character.isLowSurrogate(last) && start >= 2 &&
+                Character.isHighSurrogate(text[start - 2])) start - 2 else start - 1
+            count++
+        }
+        return text.substring(start, end)
+    }
+
+    private fun isHan(codePoint: Int): Boolean =
+        codePoint in 0x3400..0x9fff || codePoint in 0x20000..0x2fa1f
+}

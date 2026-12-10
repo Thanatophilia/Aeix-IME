@@ -62,7 +62,7 @@ class KeyboardPreviewActivity : Activity() {
             }
         }
         settings.addView(TextView(this).apply {
-            text = if (landscape) "Aeix IME · 0.4.6" else "Aeix IME · 0.4.6\n离线全拼、小鹤双拼、中英文与符号输入测试"
+            text = if (landscape) "Aeix IME · 0.5.0" else "Aeix IME · 0.5.0\n离线全拼、小鹤双拼、中英文与符号输入测试"
             textSize = 18f
             setTextColor(Color.DKGRAY)
         })
@@ -121,6 +121,24 @@ class KeyboardPreviewActivity : Activity() {
             settings.addView(flypyHintsSwitch)
             settings.addView(TextView(this).apply {
                 text = "开启后，小鹤双拼键帽显示映射；关闭后显示数字与符号。全拼始终显示数字与符号。"
+                textSize = 12f
+                setTextColor(Color.DKGRAY)
+            })
+        }
+        val predictionSwitch = Switch(this).apply {
+            text = "上屏后联想下一字"
+            contentDescription = "上屏后联想下一字"
+            isChecked = PredictionPrefs.isEnabled(this@KeyboardPreviewActivity)
+            isEnabled = PredictionPrefs.isIndexAvailable(this@KeyboardPreviewActivity)
+            setOnCheckedChangeListener { _, checked ->
+                PredictionPrefs.setEnabled(this@KeyboardPreviewActivity, checked)
+            }
+        }
+        settings.addView(predictionSwitch)
+        if (!PredictionPrefs.isIndexAvailable(this)) {
+            settings.addView(TextView(this).apply {
+                text = "尚未安装联想数据"
+                contentDescription = "联想数据不可用"
                 textSize = 12f
                 setTextColor(Color.DKGRAY)
             })

@@ -16,6 +16,7 @@ import android.widget.TextView
 /** A permanent slot shared by idle tools and candidates, independent of language. */
 internal class KeyboardTopBar(context: Context) : FrameLayout(context) {
     var onCandidate: (RimeState, Int) -> Unit = { _, _ -> }
+    var onPrediction: (String, String) -> Unit = { _, _ -> }
     var onPage: (RimeState, Boolean) -> Unit = { _, _ -> }
     var onExpandCandidates: () -> Unit = {}
     var onCollapseCandidates: () -> Unit = {}
@@ -53,6 +54,8 @@ internal class KeyboardTopBar(context: Context) : FrameLayout(context) {
             LinearLayout.LayoutParams(dp(44), LayoutParams.MATCH_PARENT))
     }
     private var displayedState: RimeState? = null
+    private var displayedPredictions: List<String> = emptyList()
+    private var predictionContext = ""
 
     init {
         isFocusable = false
@@ -63,28 +66,52 @@ internal class KeyboardTopBar(context: Context) : FrameLayout(context) {
         render(null, false)
     }
 
-    fun render(state: RimeState?, candidatePageExpanded: Boolean) {
+    fun render(
+        state: RimeState?,
+        candidatePageExpanded: Boolean,
+        predictions: List<String> = emptyList(),
+        predictionContext: String = ""
+    ) {
         val composing = state != null && (state.input.isNotEmpty() || state.candidates.isNotEmpty())
+        val showingPredictions = !composing && predictions.isNotEmpty()
         expanded = composing && candidatePageExpanded
-        toolbar.visibility = if (composing) GONE else VISIBLE
-        candidateRow.visibility = if (composing) VISIBLE else GONE
-        if (state !== displayedState) {
+        toolbar.visibility = if (composing || showingPredictions) GONE else VISIBLE
+        candidateRow.visibility = if (composing || showingPredictions) VISIBLE else GONE
+        candidateRow.contentDescription = if (showingPredictions) "Aeix next-character predictions" else "Aeix candidates"
+        val visibleValues = if (composing) state!!.candidates else if (showingPredictions) predictions else emptyList()
+        val contentChanged = if (composing) {
+            displayedState !== state || displayedPredictions.isNotEmpty()
+        } else {
+            displayedState !== state || displayedPredictions != visibleValues || this.predictionContext != predictionContext
+        }
+        if (contentChanged) {
             displayedState = state
+            displayedPredictions = if (showingPredictions) visibleValues.toList() else emptyList()
+            this.predictionContext = if (showingPredictions) predictionContext else ""
             words.removeAllViews()
-            if (state != null) state.candidates.forEachIndexed { index, candidate ->
+            visibleValues.forEachIndexed { index, candidate ->
                 words.addView(word(candidate).apply {
-                    contentDescription = "候选 ${index + 1} $candidate"
+                    contentDescription = if (showingPredictions) {
+                        "联想候选 ${index + 1} $candidate"
+                    } else {
+                        "候选 ${index + 1} $candidate"
+                    }
                     setTextColor(if (index == 0) 0xFF24578C.toInt() else 0xFF20242A.toInt())
-                    setOnClickListener { onCandidate(state, index) }
+                    if (showingPredictions) {
+                        val context = predictionContext
+                        setOnClickListener { onPrediction(context, candidate) }
+                    } else if (state != null) {
+                        setOnClickListener { onCandidate(state, index) }
+                    }
                 }, LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.MATCH_PARENT))
             }
             scroller.scrollTo(0, 0)
         }
         previous.visibility = if (composing && !expanded && state!!.page > 0) VISIBLE else GONE
         next.visibility = if (composing && !expanded && state!!.candidates.isNotEmpty() && !state.lastPage) VISIBLE else GONE
-        previous.setOnClickListener { if (state != null) onPage(state, false) }
-        next.setOnClickListener { if (state != null) onPage(state, true) }
-        expand.visibility = if (expanded || (composing && state!!.input.isNotEmpty() && state.candidates.isNotEmpty())) VISIBLE else GONE
+        previous.setOnClickListener { if (composing && state != null) onPage(state, false) }
+        next.setOnClickListener { if (composing && state != null) onPage(state, true) }
+        expand.visibility = if (composing && (expanded || (state!!.input.isNotEmpty() && state.candidates.isNotEmpty()))) VISIBLE else GONE
         expand.contentDescription = if (expanded) "收起候选页" else "展开候选页"
         if (!arrowInitialized) {
             arrowInitialized = true
