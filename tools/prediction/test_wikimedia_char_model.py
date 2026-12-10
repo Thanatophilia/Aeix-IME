@@ -1,7 +1,7 @@
 import collections
 import unittest
 
-from evaluate_wikimedia_char_model import add_training, evaluate, han_runs, page_partition
+from evaluate_wikimedia_char_model import add_training, han_runs, page_partition, score
 
 
 class IdentityConverter:
@@ -40,14 +40,19 @@ class CharacterModelTest(unittest.TestCase):
     def test_unseen_trigram_uses_bigram_backoff(self):
         bigrams = {'爱': ('你', '好')}
         trigrams = {('我', '爱'): ('你', '他')}
-        stats = {name: collections.Counter() for name in ('bigram', 'trigram', 'trigram_backoff')}
+        truth = {('我', '爱'): collections.Counter({'你': 1})}
 
-        evaluate('我爱你', IdentityConverter(), bigrams, trigrams, stats)
+        self.assertEqual(score(truth, trigrams)['top_k_hits_over_all_positions']['1'], 1)
+        self.assertEqual(score(truth, {})['covered_positions'], 0)
+        self.assertEqual(score(truth, {}, bigrams)['top_k_hits_over_all_positions']['1'], 1)
 
-        self.assertEqual(stats['bigram']['hit_1'], 1)
-        self.assertEqual(stats['trigram']['hit_1'], 1)
-        self.assertEqual(stats['trigram_backoff']['hit_1'], 1)
-        self.assertEqual(stats['trigram_backoff']['positions'], 2)
+
+    def test_frequency_pruning_removes_rare_candidates_without_changing_order(self):
+        from evaluate_wikimedia_char_model import candidate_map
+
+        counts = {'我': collections.Counter({'们': 9, '的': 3, '国': 1})}
+        self.assertEqual(candidate_map(counts, 1)['我'], ('们', '的', '国'))
+        self.assertEqual(candidate_map(counts, 3)['我'], ('们', '的'))
 
 
 if __name__ == '__main__':
