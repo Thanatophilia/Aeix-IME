@@ -158,6 +158,7 @@ class AeixInputMethodService : InputMethodService() {
 
     override fun onCreateInputView(): View {
         preeditPopup?.close()
+        inputArea?.closeKeyPreviewPopup()
         candidatePageExpanded = false
         val view = AeixKeyboardView(this).also {
             keyboard = it
@@ -453,6 +454,7 @@ class AeixInputMethodService : InputMethodService() {
         pending.clear()
         preeditPopup?.close()
         preeditPopup = null
+        inputArea?.closeKeyPreviewPopup()
         engine?.close()
         engine = null
         keyboard = null

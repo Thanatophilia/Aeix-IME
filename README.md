@@ -14,7 +14,9 @@ Tap the globe to switch English/Chinese and hold it to open Android's input-meth
 
 The engine and its full dictionary ship in the APK. The first launch deploys the dictionary on a worker thread; Chinese key input waits for readiness, while English input remains available. Subsequent engine calls are serialized on that worker. When the expanded-page pinyin rail has manual syllable choices, Backspace first undoes those choices from the last one back while preserving the raw pinyin; only then does it delete pinyin letters or committed text. Repeat events waiting for the worker are removed when the finger releases. Ending input clears the session, and callbacks from an old editor cannot write into a newly focused editor.
 
-## Tools, keyboard and pinyin (0.8.0)
+## Tools, keyboard and pinyin (0.8.1)
+
+Pressed-key previews use a separate touch-through IME popup instead of the keyboard Canvas. The complete bubble can extend above the keyboard window without changing keyboard height or editor geometry. Its body avoids screen edges while the pointer remains centered over the pressed key.
 
 Text editing follows Gboard's panel arrangement: a large left direction area has tall Left/Right targets around an Up/Select/Down column; the right column contains Select All (Cut when text is selected), Copy and Paste. The bottom row contains document start/end and Backspace. Copy is disabled without a selection. Selection mode, long-press cursor movement, repeating Backspace and the existing tool-drawer animation remain available.
 

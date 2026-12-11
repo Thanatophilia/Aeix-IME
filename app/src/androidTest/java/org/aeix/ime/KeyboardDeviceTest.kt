@@ -898,6 +898,7 @@ class KeyboardDeviceTest {
         }
         dispatch(MotionEvent.ACTION_DOWN)
         assertPreview("q")
+        assertPreviewPopupAboveKeyboard(keyboardBounds, keyboardBounds.left + localX.toInt())
         assertEditor(before) // A preview must not commit before release.
         screenshot(name)
         assertPreview("q")
@@ -921,6 +922,7 @@ class KeyboardDeviceTest {
         tapShift()
         dispatch(MotionEvent.ACTION_DOWN)
         assertPreview("Q")
+        assertPreviewPopupAboveKeyboard(keyboardBounds, keyboardBounds.left + localX.toInt())
         screenshot("$name-uppercase")
         dispatch(MotionEvent.ACTION_CANCEL)
         assertPreview(null)
@@ -930,6 +932,7 @@ class KeyboardDeviceTest {
         val rightX = keyboardBounds.width() * .95f
         dispatch(MotionEvent.ACTION_DOWN, rightX)
         assertPreview("p")
+        assertPreviewPopupAboveKeyboard(keyboardBounds, keyboardBounds.left + rightX.toInt())
         screenshot("$name-right-edge")
         dispatch(MotionEvent.ACTION_UP, rightX)
         assertPreview(null)
@@ -938,6 +941,20 @@ class KeyboardDeviceTest {
         assertSameBarBounds(stable, "Pressed-key preview")
         val directory = File(instrumentation.targetContext.getExternalFilesDir(null), "aeix-tests").apply { mkdirs() }
         File(directory, "key-preview-geometry.txt").appendText("$name bounds=$keyboardBounds localTouch=($localX,$localY)\n")
+    }
+
+    private fun assertPreviewPopupAboveKeyboard(keyboardBounds: Rect, expectedTipX: Int) {
+        instrumentation.runOnMainSync {
+            val area = WindowInspector.getGlobalWindowViews().firstNotNullOfOrNull { root ->
+                findView(root) { it is InputAreaView && it.isShown }
+            } as? InputAreaView ?: error("The IME input area is missing")
+            val preview = area.keyPreviewGeometry ?: error("The floating key preview is missing")
+            assertTrue("The full preview bubble must extend above the keyboard window", preview.bounds.top < keyboardBounds.top)
+            assertTrue("The preview should retain its full body and pointer", preview.bounds.height() >=
+                (52 * instrumentation.targetContext.resources.displayMetrics.density).toInt())
+            assertTrue("The pointer should stay centered over the pressed key",
+                kotlin.math.abs(preview.tipX - expectedTipX) <= 1)
+        }
     }
     private fun editorText(): String {
         var text = ""

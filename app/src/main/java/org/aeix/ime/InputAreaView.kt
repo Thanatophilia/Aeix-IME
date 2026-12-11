@@ -4,7 +4,6 @@ import android.animation.Animator
 import android.animation.AnimatorListenerAdapter
 import android.animation.ValueAnimator
 import android.content.Context
-import android.graphics.Canvas
 import android.view.View
 import android.view.animation.AccelerateDecelerateInterpolator
 import android.widget.FrameLayout
@@ -22,6 +21,8 @@ internal class InputAreaView(context: Context, private val keyboard: AeixKeyboar
     private var toolPanelOpen = false
     private var candidatePageExpanded = false
     private val candidateActions = CandidateActionMenu(context)
+    private val keyPreviewPopup = KeyPreviewPopup(this)
+    internal val keyPreviewGeometry get() = keyPreviewPopup.screenGeometry
     internal val isCandidateMenuShown get() = candidateActions.visibility == View.VISIBLE
     internal val isToolPanelShown get() = tools.visibility == View.VISIBLE
     internal fun isShowingToolPage(page: KeyboardToolPage) = toolPanelOpen && tools.isShowing(page)
@@ -33,6 +34,8 @@ internal class InputAreaView(context: Context, private val keyboard: AeixKeyboar
     internal val isToolPanelAnimating get() = toolTransition?.isRunning == true
     internal val toolPanelTranslationY get() = tools.translationY
     internal var onToolDrawerTranslation: ((Float) -> Unit)? = null
+
+    internal fun closeKeyPreviewPopup() = keyPreviewPopup.close()
 
     internal val headerArea = LinearLayout(context).apply {
         orientation = VERTICAL
@@ -222,7 +225,9 @@ internal class InputAreaView(context: Context, private val keyboard: AeixKeyboar
     init {
         orientation = VERTICAL
         contentDescription = "Aeix input area"
-        keyboard.onKeyPreviewChanged = { invalidate() }
+        keyboard.onKeyPreviewChanged = {
+            keyboard.keyPreviewAnchor()?.let { keyPreviewPopup.show(keyboard, it) } ?: keyPreviewPopup.dismiss()
+        }
         candidates.onShowCandidateActions = { anchor, text, onCopy -> candidateActions.show(anchor, text, onCopy) }
         candidates.onDismissCandidateActions = { candidateActions.dismiss() }
         candidateActions.onVisibilityChanged = { shown ->
@@ -231,17 +236,6 @@ internal class InputAreaView(context: Context, private val keyboard: AeixKeyboar
         }
         addView(headerArea, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
         addView(keyboardArea, LayoutParams(LayoutParams.MATCH_PARENT, 0, 1f))
-    }
-
-    override fun dispatchDraw(canvas: Canvas) {
-        super.dispatchDraw(canvas)
-        if (keyboard.visibility != View.VISIBLE) return
-        val keyboardLeft = keyboardArea.left + keyboard.left
-        val keyboardTop = keyboardArea.top + keyboard.top
-        val saved = canvas.save()
-        canvas.translate(keyboardLeft.toFloat(), keyboardTop.toFloat())
-        keyboard.drawKeyPreview(canvas, -keyboardTop.toFloat())
-        canvas.restoreToCount(saved)
     }
 
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
@@ -269,6 +263,7 @@ internal class InputAreaView(context: Context, private val keyboard: AeixKeyboar
         tools.visibility = View.GONE
         tools.translationY = 0f
         tools.setInputEnabled(false)
+        keyPreviewPopup.dismiss()
         keyboard.visibility = View.VISIBLE
         keyboard.setInputEnabled(true)
         candidates.setInputEnabled(true)

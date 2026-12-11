@@ -15,7 +15,7 @@ Build an Android input method with an independent, customizable keyboard fronten
 - Keep the idle toolbar and active candidate row in the same permanent top-bar slot. The preedit remains a separate floating popup above that area.
 - Validate behavior on real Android IME windows, in portrait and landscape, with gesture and three-button navigation.
 
-## Current baseline: v0.8.0
+## Current baseline: v0.8.1
 
 The previous tagged release is v0.2.3. The current implementation redesigns the expanded candidate page as a scrollable browser over Rime's full candidate sequence.
 
@@ -163,6 +163,10 @@ The owner supplied a heavier four-square menu SVG after finding the previous ico
 ## Completed in v0.8.0: categorized clipboard grid
 
 Clipboard history keeps its session-only storage and password-field restrictions. A compact category strip filters All, Text, Links, Phone, Email, and Address. Items are classified locally from their text format, and unmatched content stays in Text. The history is presented as a vertically scrolling two-column grid; insertion, pinning, deletion, and clearing remain available. Device checks cover category filtering, grid columns, and the compact rail.
+
+## Completed in v0.8.1: floating pressed-key previews
+
+Pressed-key previews use a touch-through IME popup, so the complete bubble and pointer can extend above the keyboard window. The bubble avoids physical screen edges while its pointer stays centered over the pressed key. Preview display does not change keyboard or editor geometry; device checks cover the top row and both horizontal edges in portrait and landscape.
 
 ## Next: validate the everyday typing experience
 

@@ -3,7 +3,6 @@ package org.aeix.ime
 import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Paint
-import android.graphics.Path
 import android.graphics.RectF
 import android.graphics.drawable.Drawable
 import android.view.MotionEvent
@@ -41,24 +40,7 @@ class AeixKeyboardView(context: Context) : View(context) {
         textAlign = Paint.Align.RIGHT
         typeface = android.graphics.Typeface.create("sans-serif", android.graphics.Typeface.NORMAL)
     }
-    private val previewFillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = 0xFFFDFEFF.toInt()
-        style = Paint.Style.FILL
-    }
-    private val previewOutlinePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = 0xFFB7C2D0.toInt()
-        style = Paint.Style.STROKE
-        strokeWidth = dp(1f)
-    }
-    private val previewTextPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = 0xFF20242A.toInt()
-        textAlign = Paint.Align.CENTER
-        typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL)
-        textSize = dp(27f)
-    }
-    private val previewPath = Path()
     private val rect = RectF()
-    private val previewRect = RectF()
     // Load once; draw vector paths at the key size without rasterising assets.
     private val shiftLowercaseIcon = requireNotNull(context.getDrawable(R.drawable.ic_key_shift))
     private val shiftUppercaseIcon = requireNotNull(context.getDrawable(R.drawable.ic_key_shift_filled))
@@ -203,39 +185,13 @@ class AeixKeyboardView(context: Context) : View(context) {
             return if (caps && !symbols) touch.cell.key.label.uppercase() else touch.cell.key.label
         }
 
-    /** Drawn by InputAreaView after its children, so the first row can use the header above it. */
-    internal fun drawKeyPreview(canvas: Canvas, topLimit: Float) {
-        val touch = previewPointerId?.let(touches::get) ?: return
+    internal fun keyPreviewAnchor(): KeyPreviewAnchor? {
+        val touch = previewPointerId?.let(touches::get) ?: return null
         val cell = touch.cell
-        val label = keyPreviewLabel ?: return
-        val bubbleHeight = minOf(dp(44f), height - topLimit - dp(9f))
-        if (bubbleHeight <= 0f) return
-        val tailHeight = dp(9f)
-        val edge = dp(3f)
-        val maxWidth = minOf(dp(64f), this.width.toFloat() - edge * 2)
-        if (maxWidth <= 0f) return
-        val width = (previewTextPaint.measureText(label) + dp(22f))
-            .coerceIn(minOf(dp(44f), maxWidth), maxWidth)
+        val label = keyPreviewLabel ?: return null
         val centerX = (cell.left + cell.right) / 2f
-        val bubbleCenterX = centerX.coerceIn(edge + width / 2f, this.width - edge - width / 2f)
         val tailTipY = cell.top + minOf(dp(12f), (cell.bottom - cell.top) * .25f)
-        val top = maxOf(topLimit + edge, tailTipY - bubbleHeight - tailHeight)
-        previewRect.set(bubbleCenterX - width / 2f, top, bubbleCenterX + width / 2f, top + bubbleHeight)
-
-        val tailHalfWidth = dp(7f)
-        // Only the bubble body moves away from an edge; its tail stays over the key.
-        previewPath.reset()
-        previewPath.moveTo(centerX - tailHalfWidth, previewRect.bottom - dp(2f))
-        previewPath.lineTo(centerX, tailTipY)
-        previewPath.lineTo(centerX + tailHalfWidth, previewRect.bottom - dp(2f))
-        previewPath.close()
-        canvas.drawPath(previewPath, previewFillPaint)
-        canvas.drawPath(previewPath, previewOutlinePaint)
-        canvas.drawRoundRect(previewRect, dp(8f), dp(8f), previewFillPaint)
-        canvas.drawRoundRect(previewRect, dp(8f), dp(8f), previewOutlinePaint)
-
-        val baseline = previewRect.centerY() - (previewTextPaint.ascent() + previewTextPaint.descent()) / 2f
-        canvas.drawText(label, previewRect.centerX(), baseline, previewTextPaint)
+        return KeyPreviewAnchor(label, centerX, tailTipY)
     }
     private fun drawIcon(canvas: Canvas, icon: Drawable, bounds: RectF, locked: Boolean) {
         val size = minOf(dp(24f), bounds.width() * .7f, bounds.height() * .65f)
