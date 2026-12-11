@@ -125,6 +125,50 @@ class KeyboardToolsDeviceTest {
         return found
     }
 
+    private fun clipboardGridSpanCount(): Int {
+        var spanCount = 0
+        instrumentation.runOnMainSync {
+            val panel = WindowInspector.getGlobalWindowViews().firstNotNullOfOrNull {
+                find(it) { view -> view is KeyboardToolsPanel && view.isShown }
+            } as? KeyboardToolsPanel ?: error("Missing tools panel")
+            val grid = find(panel) { it is RecyclerView && it.contentDescription == "Clipboard grid" }
+                as? RecyclerView ?: error("Missing clipboard grid")
+            spanCount = (grid.layoutManager as? androidx.recyclerview.widget.GridLayoutManager)?.spanCount ?: 0
+        }
+        return spanCount
+    }
+
+    private fun clipboardCategoryHeightDp(): Int {
+        var height = 0
+        instrumentation.runOnMainSync {
+            val panel = WindowInspector.getGlobalWindowViews().firstNotNullOfOrNull {
+                find(it) { view -> view is KeyboardToolsPanel && view.isShown }
+            } as? KeyboardToolsPanel ?: error("Missing tools panel")
+            val rail = find(panel) { it.contentDescription == "剪贴板分组" }
+                ?: error("Missing clipboard category rail")
+            height = (rail.height / target.resources.displayMetrics.density).toInt()
+        }
+        return height
+    }
+
+    private fun clipboardGridCanScrollDown(): Boolean {
+        var canScroll = false
+        instrumentation.runOnMainSync {
+            val panel = WindowInspector.getGlobalWindowViews().firstNotNullOfOrNull {
+                find(it) { view -> view is KeyboardToolsPanel && view.isShown }
+            } as? KeyboardToolsPanel ?: error("Missing tools panel")
+            val grid = find(panel) { it is RecyclerView && it.contentDescription == "Clipboard grid" }
+                as? RecyclerView ?: error("Missing clipboard grid")
+            canScroll = grid.canScrollVertically(1)
+        }
+        return canScroll
+    }
+
+    private fun setSystemClipboard(value: String) {
+        val clipboard = target.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+        instrumentation.runOnMainSync { clipboard.setPrimaryClip(ClipData.newPlainText("tools-test", value)) }
+    }
+
     private fun assertGeometry(expected: List<Rect>) {
         device.waitForIdle()
         assertEquals("Tools must retain key area, top bar and app geometry", expected, geometry())
@@ -265,11 +309,16 @@ class KeyboardToolsDeviceTest {
             tap("剪贴板")
             if (device.hasObject(By.desc("清空剪贴板历史"))) tap("清空剪贴板历史")
             tap("剪贴板")
-            val clipboard = target.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-            instrumentation.runOnMainSync { clipboard.setPrimaryClip(ClipData.newPlainText("tools-test", "剪贴板测试")) }
+            setSystemClipboard("剪贴板测试")
             device.waitForIdle()
             tap("剪贴板")
             assertGeometry(portrait)
+            assertEquals("Clipboard items should use two scrollable columns", 2, clipboardGridSpanCount())
+            assertTrue("Clipboard group bar should stay compact", clipboardCategoryHeightDp() in 30..36)
+            for (category in listOf("全部", "文本", "链接", "电话", "邮箱", "地址")) {
+                assertTrue("Clipboard group should be available: " + category,
+                    hasPanelAction("剪贴板分类 " + category))
+            }
             tap("固定剪贴板 1")
             screenshot("clipboard-portrait")
             tap("剪贴板内容 1")
@@ -277,6 +326,39 @@ class KeyboardToolsDeviceTest {
             tap("剪贴板")
             tap("删除剪贴板 1")
             assertNotNull(device.wait(Until.findObject(By.text("复制的文本会显示在这里")), 5000))
+
+            val categorizedSamples = listOf(
+                "分类普通文本" to "文本",
+                "https://example.com/path" to "链接",
+                "+1 (415) 555-2671" to "电话",
+                "person@example.com" to "邮箱",
+                "北京市朝阳区建国路88号" to "地址",
+            )
+            categorizedSamples.forEach { (value, _) ->
+                setSystemClipboard(value)
+                await("Copied text should appear in clipboard history: " + value) {
+                    device.hasObject(By.text(value))
+                }
+            }
+            assertTrue("Clipboard grid should scroll vertically when history exceeds the viewport",
+                clipboardGridCanScrollDown())
+            screenshot("clipboard-categories-portrait")
+            for ((value, category) in categorizedSamples) {
+                tap("剪贴板分类 " + category)
+                assertNotNull("The " + category + " group should show its matching clipboard item",
+                    device.wait(Until.findObject(By.text(value)), 5000))
+                for ((otherValue, otherCategory) in categorizedSamples) {
+                    if (otherCategory != category) {
+                        assertFalse("The " + category + " group should hide unrelated entries",
+                            device.hasObject(By.text(otherValue)))
+                    }
+                }
+            }
+            tap("剪贴板分类 全部")
+            tap("剪贴板分类 地址")
+            assertEquals("Address filtering retains the two-column grid", 2, clipboardGridSpanCount())
+            screenshot("clipboard-address-filter-portrait")
+            tap("剪贴板分类 全部")
             tap("剪贴板")
 
             setText("编辑测试")

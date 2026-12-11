@@ -1,8 +1,11 @@
 package org.aeix.ime
 
 import android.content.Context
+import android.content.res.ColorStateList
 import android.graphics.Color
 import android.graphics.drawable.ColorDrawable
+import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.RippleDrawable
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.MotionEvent
@@ -45,6 +48,7 @@ internal class KeyboardToolsPanel(context: Context) : FrameLayout(context) {
     private var restrictedEditor = false
     private var directInputOnly = false
     private var emojiCategory = "最近使用"
+    private var clipboardCategory = ClipboardCategory.ALL
     private var textEditing: TextEditingPanel? = null
     private var selectionMode = false
     private var selectionActive = false
@@ -178,50 +182,131 @@ internal class KeyboardToolsPanel(context: Context) : FrameLayout(context) {
     }
 
     private fun renderClipboard() {
-        val scroll = ScrollView(context)
-        val list = LinearLayout(context).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(8), dp(4), dp(8), dp(8))
+        body.removeAllViews()
+        val header = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(4), 0, dp(4), 0)
         }
+        val categoryScroll = HorizontalScrollView(context).apply {
+            isHorizontalScrollBarEnabled = false
+            isFillViewport = true
+            contentDescription = "剪贴板分组"
+        }
+        val tabs = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL }
+        ClipboardCategory.values().forEach { category ->
+            tabs.addView(action(category.label, "剪贴板分类 ${category.label}") {
+                clipboardCategory = category
+                renderClipboard()
+            }.apply {
+                textSize = 12f
+                minWidth = dp(42)
+                setPadding(dp(7), 0, dp(7), 0)
+                isSelected = category == clipboardCategory
+                background = if (isSelected) ColorDrawable(0xFFD2E1F1.toInt()) else selectable()
+                setTextColor(if (isSelected) 0xFF174F7F.toInt() else 0xFF424B57.toInt())
+            }, LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.MATCH_PARENT))
+        }
+        categoryScroll.addView(tabs)
+        header.addView(categoryScroll, LinearLayout.LayoutParams(0, LayoutParams.MATCH_PARENT, 1f))
         if (clipboardEntries.isNotEmpty()) {
-            list.addView(LinearLayout(context).apply {
-                gravity = Gravity.END
-                addView(action("清空", "清空剪贴板历史") {
-                    clipboardEntries = emptyList()
-                    onEditorAction("clear_clipboard")
-                    render()
-                }, LinearLayout.LayoutParams(dp(64), dp(40)))
-            })
+            header.addView(action("清空", "清空剪贴板历史") {
+                clipboardCategory = ClipboardCategory.ALL
+                onEditorAction("clear_clipboard")
+            }.apply {
+                textSize = 12f
+                setPadding(dp(6), 0, dp(6), 0)
+            }, LinearLayout.LayoutParams(dp(44), LayoutParams.MATCH_PARENT))
         }
-        if (clipboardEntries.isEmpty()) {
-            list.addView(TextView(context).apply {
-                text = "复制的文本会显示在这里"
+        body.addView(header, LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, dp(34)))
+
+        val visibleEntries = if (clipboardCategory == ClipboardCategory.ALL) clipboardEntries else {
+            clipboardEntries.filter { ClipboardClassifier.classify(it.text) == clipboardCategory }
+        }
+        if (visibleEntries.isEmpty()) {
+            body.addView(TextView(context).apply {
+                text = if (clipboardEntries.isEmpty()) "复制的文本会显示在这里" else "此分组暂无内容"
+                contentDescription = if (clipboardEntries.isEmpty()) "Clipboard history empty" else "Clipboard category empty"
                 textSize = 14f
                 setTextColor(0xFF66707E.toInt())
                 gravity = Gravity.CENTER
-                setPadding(0, dp(24), 0, dp(24))
-            })
-        } else {
-            clipboardEntries.forEachIndexed { index, entry ->
-                val row = LinearLayout(context).apply {
-                    orientation = LinearLayout.HORIZONTAL
-                    gravity = Gravity.CENTER_VERTICAL
+                setPadding(dp(12), dp(20), dp(12), dp(20))
+            }, LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, 0, 1f))
+            return
+        }
+
+        val grid = RecyclerView(context).apply {
+            contentDescription = "Clipboard grid"
+            layoutManager = GridLayoutManager(context, 2)
+            isFocusable = false
+            clipToPadding = false
+            setPadding(dp(3), dp(2), dp(3), dp(4))
+            adapter = object : RecyclerView.Adapter<ClipboardHolder>() {
+                override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): ClipboardHolder {
+                    return ClipboardHolder(clipboardCard())
                 }
-                row.addView(menuAction(entry.text.replace('\n', ' ').take(120), if (entry.pinned) "●" else "▤") {
-                    onInsertText(entry.text); onClose()
-                }.apply { contentDescription = "剪贴板内容 ${index + 1}" },
-                    LinearLayout.LayoutParams(0, dp(56), 1f))
-                row.addView(action(if (entry.pinned) "取消固定" else "固定", "固定剪贴板 ${index + 1}") {
-                    onClipboardPin(entry.text)
-                }, LinearLayout.LayoutParams(dp(60), dp(56)))
-                row.addView(action("×", "删除剪贴板 ${index + 1}") {
-                    onClipboardDelete(entry.text)
-                }, LinearLayout.LayoutParams(dp(44), dp(56)))
-                list.addView(row)
+
+                override fun onBindViewHolder(holder: ClipboardHolder, position: Int) {
+                    bindClipboardCard(holder.view, visibleEntries[position], position)
+                }
+
+                override fun getItemCount(): Int = visibleEntries.size
             }
         }
-        scroll.addView(list)
-        body.addView(scroll, LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, 0, 1f))
+        body.addView(grid, LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, 0, 1f))
+    }
+
+    private fun clipboardCard() = LinearLayout(context).apply {
+        orientation = LinearLayout.VERTICAL
+        gravity = Gravity.CENTER_VERTICAL
+        setPadding(dp(7), dp(5), dp(7), dp(4))
+        background = clipboardCardBackground()
+    }
+
+    private fun bindClipboardCard(card: LinearLayout, entry: ClipboardEntry, index: Int) {
+        card.removeAllViews()
+        card.contentDescription = "剪贴板内容 ${index + 1}"
+        card.isClickable = true
+        card.isFocusable = false
+        card.background = RippleDrawable(ColorStateList.valueOf(0x263F688C), clipboardCardBackground(), null)
+        card.setOnClickListener { onInsertText(entry.text); onClose() }
+
+        val preview = TextView(context).apply {
+            text = entry.text.replace('\n', ' ').replace('\r', ' ')
+            textSize = 13f
+            setTextColor(0xFF202832.toInt())
+            gravity = Gravity.TOP or Gravity.START
+            maxLines = 3
+            ellipsize = android.text.TextUtils.TruncateAt.END
+            includeFontPadding = false
+            setPadding(dp(2), dp(2), dp(2), dp(4))
+            isClickable = false
+            isFocusable = false
+        }
+        card.addView(preview, LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, 0, 1f))
+
+        val actions = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        actions.addView(action(if (entry.pinned) "已置顶" else "置顶",
+            "固定剪贴板 ${index + 1}") { onClipboardPin(entry.text) },
+            LinearLayout.LayoutParams(0, dp(30), 1f))
+        actions.addView(action("×", "删除剪贴板 ${index + 1}") {
+            onClipboardDelete(entry.text)
+        }, LinearLayout.LayoutParams(dp(34), dp(30)))
+        card.addView(actions, LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, dp(30)))
+        card.layoutParams = RecyclerView.LayoutParams(LayoutParams.MATCH_PARENT, dp(112)).apply {
+            setMargins(dp(3), dp(3), dp(3), dp(3))
+        }
+    }
+
+    private class ClipboardHolder(val view: View) : RecyclerView.ViewHolder(view)
+
+    private fun clipboardCardBackground() = GradientDrawable().apply {
+        setColor(0xFFF0F2F5.toInt())
+        cornerRadius = dp(5).toFloat()
+        setStroke(dp(1), 0xFFD1D9E2.toInt())
     }
 
     private fun renderEmoji() {

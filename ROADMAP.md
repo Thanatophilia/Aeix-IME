@@ -15,7 +15,7 @@ Build an Android input method with an independent, customizable keyboard fronten
 - Keep the idle toolbar and active candidate row in the same permanent top-bar slot. The preedit remains a separate floating popup above that area.
 - Validate behavior on real Android IME windows, in portrait and landscape, with gesture and three-button navigation.
 
-## Current baseline: v0.7.9
+## Current baseline: v0.8.0
 
 The previous tagged release is v0.2.3. The current implementation redesigns the expanded candidate page as a scrollable browser over Rime's full candidate sequence.
 
@@ -119,7 +119,7 @@ Prediction quality and candidate-count tuning are postponed for now, per the pro
 
 - Main toolbar actions open Emoji, Clipboard, Input Mode, and Text Edit panels; settings and layout configuration live in the secondary menu. The set and arrangement follow Aeix's needs rather than mirroring another IME's complete toolbar.
 - Unicode 15.1 emoji data is bundled with its license. Category browsing, recent items, and insertion work offline.
-- Clipboard history is plain-text only, session-local, bounded, and supports insert, pin, delete, and clear. Password fields do not expose clipboard history or text editing.
+- Clipboard history is plain-text only, session-local, bounded, and supports insert, pin, delete, and clear. A compact category rail filters all, text, links, phone numbers, email addresses, and common street addresses; items appear in a two-column scrolling grid. Password fields do not expose clipboard history or text editing.
 - Text editing presents select all, cut, copy and paste above a cursor pad with horizontal and vertical movement, line/document positioning, selection mode and repeating forward/backward deletion.
 - Panels replace the key area while keeping the top-bar and editor geometry fixed. Rime composition stays active while browsing; inserted text or mode changes are ordered after its resolution.
 - Android device checks cover panel layout, emoji and clipboard insertion, text editing, input-mode changes, composition continuity, and portrait/landscape geometry.
@@ -159,6 +159,10 @@ The toolbar's secondary-menu button uses the owner's four-square SVG from the sh
 ## Completed in v0.7.9: stronger menu icon
 
 The owner supplied a heavier four-square menu SVG after finding the previous icon too faint. The toolbar now uses the new asset's black fill and thicker shape. The original source replaces `artwork/keyboard/menu.svg`; the Android vector retains its even-odd cutouts and combined group transforms.
+
+## Completed in v0.8.0: categorized clipboard grid
+
+Clipboard history keeps its session-only storage and password-field restrictions. A compact category strip filters All, Text, Links, Phone, Email, and Address. Items are classified locally from their text format, and unmatched content stays in Text. The history is presented as a vertically scrolling two-column grid; insertion, pinning, deletion, and clearing remain available. Device checks cover category filtering, grid columns, and the compact rail.
 
 ## Next: validate the everyday typing experience
 
