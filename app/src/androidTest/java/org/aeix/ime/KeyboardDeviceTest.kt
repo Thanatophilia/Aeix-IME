@@ -196,7 +196,8 @@ class KeyboardDeviceTest {
     private fun tapCandidatePageAction(description: String) {
         val button = device.wait(Until.findObject(By.desc(description)), 5000)
         assertNotNull("Candidate page action $description must be accessible", button)
-        val bounds = button!!.visibleBounds
+        assertTrue("Candidate page action $description must be enabled before tapping", button!!.isEnabled)
+        val bounds = button.visibleBounds
         assertTrue("Candidate page action $description must receive its tap", device.click(bounds.centerX(), bounds.centerY()))
     }
     private data class CandidateViewport(val first: Int, val last: Int, val count: Int, val bounds: Rect,

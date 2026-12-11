@@ -54,7 +54,17 @@ internal class ExpandedCandidateView(context: Context) : LinearLayout(context) {
         flexDirection = FlexDirection.ROW
         flexWrap = FlexWrap.WRAP
     }
-    internal val list = RecyclerView(context).apply {
+    internal val list = object : RecyclerView(context) {
+        override fun computeVerticalScrollOffset(): Int {
+            val reported = super.computeVerticalScrollOffset()
+            val layout = layoutManager ?: return reported
+            val first = layout.findViewByPosition(0) ?: return reported
+            // Flexbox 3.0 reports zero while the first flex line is still visible,
+            // even when that line is partly above the viewport. Keep scroll
+            // controls accurate when a tall keyboard leaves less than one row to scroll.
+            return max(reported, (paddingTop - layout.getDecoratedTop(first)).coerceAtLeast(0))
+        }
+    }.apply {
         contentDescription = "Aeix expanded candidates"
         layoutManager = flowLayout
         itemAnimator = null

@@ -15,7 +15,7 @@ Build an Android input method with an independent, customizable keyboard fronten
 - Keep the idle toolbar and active candidate row in the same permanent top-bar slot. The preedit remains a separate floating popup above that area.
 - Validate behavior on real Android IME windows, in portrait and landscape, with gesture and three-button navigation.
 
-## Current baseline: v0.7.4
+## Current baseline: v0.7.5
 
 The previous tagged release is v0.2.3. The current implementation redesigns the expanded candidate page as a scrollable browser over Rime's full candidate sequence.
 
@@ -138,7 +138,11 @@ The landscape slider, stored setting and rendered input area accept 20%–70%; p
 
 ## Completed in v0.7.4: landscape default selected on the phone
 
-The landscape default is 59%, selected by the owner after testing on the realme GT Neo6. Its adjustable range remains 20%–70%; portrait stays at a 34% default and a 20%–50% range. Existing saved height values are preserved. The original migration of untouched 34% landscape defaults remains in place; no second migration overwrites saved 49% or other custom values.
+The landscape default is 59%, selected by the owner after testing on the realme GT Neo6. Its adjustable range remains 20%–70%; portrait stays at a 34% default and a 20%–50% range. Existing saved height values are preserved. Untouched earlier defaults migrate to 59%; existing saved 49% or other custom values remain intact.
+
+## Completed in v0.7.5: candidate paging with a partially clipped first row
+
+At taller input-area heights, a partially clipped first candidate row could leave Flexbox's reported scroll offset at zero and disable Page Up. The candidate list now includes the first row's pixel offset when deciding whether it can scroll, so page controls remain enabled at the 59% landscape default. Device coverage verifies page-down, page-up, and row movement on screen.
 
 ## Next: validate the everyday typing experience
 
