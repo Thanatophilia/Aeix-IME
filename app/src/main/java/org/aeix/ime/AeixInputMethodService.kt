@@ -164,6 +164,7 @@ class AeixInputMethodService : InputMethodService() {
             keyboard = it
             it.setKeyHintMode(InputModePrefs.getSchema(this), InputModePrefs.getFlypyHintsEnabled(this))
             it.onKey = ::handleKey
+            it.onAlternateText = { text -> enqueue(Command.InsertText(text)) }
             it.onDeleteRepeatingStopped = {
                 pending.removeAll { command -> command is Command.Key && command.action == KeyAction.DELETE && command.text == "repeat" }
             }

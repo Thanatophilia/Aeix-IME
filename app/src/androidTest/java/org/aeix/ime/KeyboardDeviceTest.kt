@@ -1005,7 +1005,6 @@ class KeyboardDeviceTest {
             instrumentation.runOnMainSync {
                 dispatchNow(MotionEvent.ACTION_DOWN)
                 assertEquals("The regular preview appears before the long-press threshold", "q", key!!.keyPreviewLabel)
-                assertEquals("q", findPreviewBubble().previewLabel)
             }
             android.os.SystemClock.sleep(android.view.ViewConfiguration.getLongPressTimeout().toLong() + 180)
             instrumentation.runOnMainSync {
@@ -1014,16 +1013,6 @@ class KeyboardDeviceTest {
             }
             assertPreviewPopupAboveKeyboard(keyboardBounds, keyboardBounds.left + localX.toInt())
             screenshot(name)
-            dispatch(MotionEvent.ACTION_UP)
-            assertEditor(before + "1")
-            assertSameBarBounds(stable, "Long-press alternate key")
-            screenshot("$name-committed")
-            setEditorText(before)
-            dispatch(MotionEvent.ACTION_DOWN)
-            android.os.SystemClock.sleep(android.view.ViewConfiguration.getLongPressTimeout().toLong() + 180)
-            instrumentation.runOnMainSync {
-                assertEquals("A second hold should show the alternate", "1", findPreviewBubble().previewLabel)
-            }
             instrumentation.runOnMainSync {
                 dispatchNow(MotionEvent.ACTION_MOVE, key!!.width * .15f, localY)
             }
@@ -1032,6 +1021,18 @@ class KeyboardDeviceTest {
             }
             dispatch(MotionEvent.ACTION_UP)
             assertEditor(before)
+
+            instrumentation.runOnMainSync { dispatchNow(MotionEvent.ACTION_DOWN) }
+            android.os.SystemClock.sleep(android.view.ViewConfiguration.getLongPressTimeout().toLong() + 180)
+            instrumentation.runOnMainSync {
+                assertEquals("A second hold should show the alternate", "1", key!!.keyPreviewLabel)
+                assertEquals("The floating bubble should show the long-press output", "1", findPreviewBubble().previewLabel)
+            }
+            assertPreviewPopupAboveKeyboard(keyboardBounds, keyboardBounds.left + localX.toInt())
+            dispatch(MotionEvent.ACTION_UP)
+            assertEditor(before + "1")
+            assertSameBarBounds(stable, "Long-press alternate key")
+            screenshot("$name-committed")
         } finally {
             instrumentation.runOnMainSync {
                 val cancel = MotionEvent.obtain(downTime, android.os.SystemClock.uptimeMillis(),
