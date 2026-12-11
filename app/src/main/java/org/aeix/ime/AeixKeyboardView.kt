@@ -236,7 +236,6 @@ class AeixKeyboardView(context: Context) : View(context) {
                         previewPointerId = id
                         if (!it.key.symbolHint.isNullOrEmpty()) {
                             alternatePointerId = id
-                            postDelayed(longPressAlternate, ViewConfiguration.getLongPressTimeout().toLong())
                         }
                     }
                     when (it.key.action) {
@@ -299,6 +298,11 @@ class AeixKeyboardView(context: Context) : View(context) {
         }
         invalidate()
         onKeyPreviewChanged()
+        if (event.actionMasked == MotionEvent.ACTION_DOWN || event.actionMasked == MotionEvent.ACTION_POINTER_DOWN) {
+            if (alternatePointerId == id && touches[id]?.let { !it.consumed && !it.cell.key.symbolHint.isNullOrEmpty() } == true) {
+                postDelayed(longPressAlternate, ViewConfiguration.getLongPressTimeout().toLong())
+            }
+        }
         return true
     }
     private fun stopRepeatingDelete() {
