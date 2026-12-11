@@ -2,15 +2,12 @@ package org.aeix.ime
 
 import android.content.Context
 import android.content.res.ColorStateList
-import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.RippleDrawable
 import android.os.Handler
 import android.os.Looper
-import android.text.SpannableString
-import android.text.Spanned
-import android.text.style.RelativeSizeSpan
-import android.text.style.StyleSpan
+import android.os.Build
+import android.util.TypedValue
 import android.view.MotionEvent
 import android.view.View
 import android.widget.LinearLayout
@@ -28,8 +25,7 @@ internal class TextEditingPanel(context: Context) : LinearLayout(context) {
         orientation = VERTICAL
         contentDescription = "文本编辑面板"
         setPadding(dp(6), dp(4), dp(6), dp(6))
-        addView(actionRow(), LayoutParams(LayoutParams.MATCH_PARENT, dp(48)))
-        addView(View(context), LayoutParams(LayoutParams.MATCH_PARENT, dp(4)))
+        addView(actionRow(), LayoutParams(LayoutParams.MATCH_PARENT, 0, 1f))
         listOf(
             listOf(null, "全文首" to "cursor_home", "↑" to "cursor_up", "全文尾" to "cursor_end", null),
             listOf("行首" to "cursor_line_home", "←" to "cursor_left", "选择" to "selection_toggle",
@@ -126,7 +122,7 @@ internal class TextEditingPanel(context: Context) : LinearLayout(context) {
         controls["selection_toggle"]?.apply {
             val active = selectionMode || hasSelection
             isSelected = active
-            text = if (selectionMode) "取消\n选择" else "选择"
+            text = if (selectionMode) "取消选择" else "选择"
             contentDescription = if (selectionMode) "退出选择模式" else if (hasSelection) "结束文本选择" else "选择模式"
         }
         controls.values.filter { it.action != "selection_toggle" }.forEach { it.isSelected = false }
@@ -156,15 +152,20 @@ internal class TextEditingPanel(context: Context) : LinearLayout(context) {
         }
 
         init {
-            text = styledLabel(label)
+            text = label
             contentDescription = description
             gravity = android.view.Gravity.CENTER
             includeFontPadding = false
             setTextColor(0xFF263240.toInt())
-            textSize = if (label.length == 1 && label[0] in "↑↓←→⌫⌦") 16f else 13f
+            val maxTextSize = if (label.length == 1 && label[0] in "↑↓←→⌫⌦") 26 else 13
+            textSize = maxTextSize.toFloat()
+            maxLines = 1
+            if (Build.VERSION.SDK_INT >= 26) {
+                setAutoSizeTextTypeUniformWithConfiguration(10, maxTextSize, 1, TypedValue.COMPLEX_UNIT_SP)
+            }
             isClickable = true
             isFocusable = false
-            minHeight = dp(42)
+            minHeight = 0
             background = buttonBackground(selected = false)
         }
 
@@ -235,21 +236,6 @@ internal class TextEditingPanel(context: Context) : LinearLayout(context) {
                 setStroke(dp(1), if (selected) 0xFF80A9CE.toInt() else 0xFFD4DCE5.toInt())
             }, null,
         )
-
-        private fun styledLabel(value: String): CharSequence {
-            if (value.length != 1 || value[0] !in "↑↓←→⌫⌦") return value
-            return SpannableString("$value\n${when (value) {
-                "↑" -> "上移"
-                "↓" -> "下移"
-                "←" -> "左移"
-                "→" -> "右移"
-                "⌫" -> "退格"
-                else -> "后删"
-            }}").apply {
-                setSpan(RelativeSizeSpan(1.35f), 0, 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-                setSpan(StyleSpan(Typeface.BOLD), 0, 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-            }
-        }
 
         private fun dp(value: Int) = (value * resources.displayMetrics.density + .5f).toInt()
 
