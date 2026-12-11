@@ -27,9 +27,18 @@ internal object KeyboardLayoutPrefs {
                     val value = json.optJSONObject(id) ?: continue
                     val label = if (value.has("text")) value.getString("text") else null
                     val hint = if (value.has("hint")) value.getString("hint") else null
+                    val options = value.optJSONArray("longPressOptions")?.let { values ->
+                        if (values.length() > MAX_LONG_PRESS_OPTIONS) null else {
+                            val parsed = (0 until values.length()).mapNotNull { index ->
+                                values.optString(index).takeIf { it.isNotBlank() }
+                            }
+                            parsed.takeIf { parsed.size == values.length() &&
+                                parsed.all { it.length <= MAX_LONG_PRESS_OPTION_LENGTH } }
+                        }
+                    }
                     if (label != null && (label.isBlank() || label.length > 32)) continue
                     if (hint != null && hint.length > 32) continue
-                    put(id, KeyContent(label, hint))
+                    put(id, KeyContent(label, hint, options))
                 }
             }
         }.getOrDefault(emptyMap())
@@ -41,6 +50,7 @@ internal object KeyboardLayoutPrefs {
             json.put(id, JSONObject().apply {
                 content.text?.let { put("text", it) }
                 content.hint?.let { put("hint", it) }
+                content.longPressOptions?.let { put("longPressOptions", JSONArray(it)) }
             })
         }
         context.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit().putString(CONTENT_KEY, json.toString()).apply()
@@ -97,4 +107,7 @@ internal object KeyboardLayoutPrefs {
             .remove(if (landscape) LANDSCAPE_KEY else PORTRAIT_KEY)
             .apply()
     }
+
+    private const val MAX_LONG_PRESS_OPTIONS = 8
+    private const val MAX_LONG_PRESS_OPTION_LENGTH = 16
 }

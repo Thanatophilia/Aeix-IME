@@ -13,6 +13,7 @@ import android.view.ViewConfiguration
 class AeixKeyboardView(context: Context) : View(context) {
     internal var onKey: (KeyAction, String) -> Unit = { _, _ -> }
     internal var onAlternateText: (String) -> Unit = {}
+    internal var onAlternateSelectionAt: ((Float) -> Int?)? = null
     internal var onDeleteRepeatingStopped: () -> Unit = {}
     internal var onKeyPreviewChanged: () -> Unit = {}
     private var caps = false
@@ -27,7 +28,9 @@ class AeixKeyboardView(context: Context) : View(context) {
     private var cells = emptyList<KeyCell>()
     private var conflicts = KeyConflicts()
     private data class Touch(val cell: KeyCell, var consumed: Boolean = false,
-        var alternateShown: Boolean = false, var alternateCallback: Runnable? = null)
+        var alternateShown: Boolean = false, var alternateOptions: List<String> = emptyList(),
+        var alternateIndex: Int = 0, var alternateAnchorIndex: Int = 0,
+        var alternateCallback: Runnable? = null)
     private val touches = mutableMapOf<Int, Touch>()
     private var previewPointerId: Int? = null
     private var repeatingDeletePointerId: Int? = null
@@ -184,7 +187,7 @@ class AeixKeyboardView(context: Context) : View(context) {
         get() {
             val touch = previewPointerId?.let(touches::get) ?: return null
             if (touch.consumed || touch.cell.key.action != KeyAction.TEXT) return null
-            if (touch.alternateShown) return touch.cell.key.symbolHint
+            if (touch.alternateShown) return touch.alternateOptions.getOrNull(touch.alternateIndex)
             return if (caps && !symbols) touch.cell.key.label.uppercase() else touch.cell.key.label
         }
 
@@ -194,7 +197,9 @@ class AeixKeyboardView(context: Context) : View(context) {
         val label = keyPreviewLabel ?: return null
         val centerX = (cell.left + cell.right) / 2f
         val tailTipY = cell.top + minOf(dp(12f), (cell.bottom - cell.top) * .25f)
-        return KeyPreviewAnchor(label, centerX, tailTipY)
+        val choices = touch.alternateOptions.takeIf { touch.alternateShown }.orEmpty()
+        return KeyPreviewAnchor(label, centerX, tailTipY, choices, touch.alternateIndex,
+            touch.alternateAnchorIndex)
     }
     private fun drawIcon(canvas: Canvas, icon: Drawable, bounds: RectF, locked: Boolean) {
         val size = minOf(dp(24f), bounds.width() * .7f, bounds.height() * .65f)
@@ -224,6 +229,9 @@ class AeixKeyboardView(context: Context) : View(context) {
                     touches[id] = touch
                     if (it.key.action == KeyAction.TEXT) {
                         previewPointerId = id
+                        touch.alternateOptions = it.key.longPressChoices()
+                        val preferredIndex = it.key.symbolHint?.let(touch.alternateOptions::indexOf) ?: -1
+                        touch.alternateIndex = preferredIndex.takeIf { optionIndex -> optionIndex >= 0 } ?: 0
                     }
                     when (it.key.action) {
                         KeyAction.LANGUAGE -> postDelayed(longPress, ViewConfiguration.getLongPressTimeout().toLong())
@@ -242,7 +250,14 @@ class AeixKeyboardView(context: Context) : View(context) {
             MotionEvent.ACTION_MOVE -> {
                 for (i in 0 until event.pointerCount) {
                     touches[event.getPointerId(i)]?.let { touch ->
-                        if (!touch.cell.contains(event.getX(i), event.getY(i))) {
+                        if (touch.alternateShown && touch.alternateOptions.size > 1) {
+                            val selected = onAlternateSelectionAt?.invoke(event.getX(i))
+                            if (selected != null && selected != touch.alternateIndex) {
+                                touch.alternateIndex = selected
+                                invalidate()
+                                onKeyPreviewChanged()
+                            }
+                        } else if (!touch.cell.contains(event.getX(i), event.getY(i))) {
                             touch.consumed = true
                             if (previewPointerId == event.getPointerId(i)) previewPointerId = null
                             touch.alternateCallback?.let(::removeCallbacks)
@@ -266,11 +281,12 @@ class AeixKeyboardView(context: Context) : View(context) {
                     if (touch.cell.key.action == KeyAction.DELETE && repeatingDeletePointerId == id) {
                         stopRepeatingDelete()
                     }
-                    if (!touch.consumed && touch.cell.contains(event.getX(index), event.getY(index))) {
+                    val insideKey = touch.cell.contains(event.getX(index), event.getY(index))
+                    if (!touch.consumed && (insideKey || touch.alternateShown && touch.alternateOptions.size > 1)) {
                         if (touch.cell.key.action == KeyAction.TEXT && touch.alternateShown) {
                             shiftTapAt = 0
-                            touch.cell.key.symbolHint?.let(onAlternateText)
-                        } else if (touch.cell.key.action != KeyAction.DELETE) {
+                            touch.alternateOptions.getOrNull(touch.alternateIndex)?.let(onAlternateText)
+                        } else if (insideKey && touch.cell.key.action != KeyAction.DELETE) {
                             activate(touch.cell.key, event.eventTime)
                         }
                         performClick()
@@ -283,10 +299,11 @@ class AeixKeyboardView(context: Context) : View(context) {
         onKeyPreviewChanged()
         if (event.actionMasked == MotionEvent.ACTION_DOWN || event.actionMasked == MotionEvent.ACTION_POINTER_DOWN) {
             touches[id]?.takeIf { !it.consumed && it.cell.key.action == KeyAction.TEXT &&
-                !it.cell.key.symbolHint.isNullOrEmpty() }?.let { touch ->
+                it.alternateOptions.isNotEmpty() }?.let { touch ->
                 val callback = Runnable {
                     if (touches[id] === touch && !touch.consumed) {
                         touch.alternateShown = true
+                        touch.alternateAnchorIndex = touch.alternateIndex
                         touch.alternateCallback = null
                         invalidate()
                         onKeyPreviewChanged()

@@ -3,7 +3,11 @@ package org.aeix.ime
 import java.util.Locale
 
 /** A key's stable layout ID stays unchanged when its displayed/output text changes. */
-internal data class KeyContent(val text: String? = null, val hint: String? = null)
+internal data class KeyContent(
+    val text: String? = null,
+    val hint: String? = null,
+    val longPressOptions: List<String>? = null
+)
 
 /** Main labels and symbol hints are separate namespaces on the currently visible page. */
 internal data class KeyConflicts(val text: Set<String> = emptySet(), val hint: Set<String> = emptySet()) {

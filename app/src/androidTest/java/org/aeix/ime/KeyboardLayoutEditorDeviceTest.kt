@@ -37,13 +37,18 @@ class KeyboardLayoutEditorDeviceTest {
     private fun view(description: String): View = WindowInspector.getGlobalWindowViews()
         .firstNotNullOfOrNull { findView(it, description) } ?: error("Missing " + description)
 
-    private fun changeContent(text: String, hint: String) {
+    private fun changeContent(text: String, hint: String, options: String? = null) {
         instrumentation.runOnMainSync {
             (view("键帽主字符") as EditText).setText(text)
             (view("键帽角标") as EditText).setText(hint)
+            if (options != null) (view("长按选项") as EditText).setText(options)
             val selected = (view("自定义键盘布局预览") as KeyboardLayoutEditorView).selectedKey()
             assertEquals("The key content draft should reflect the main-text field", text, selected?.label)
             assertEquals("The key content draft should reflect the hint field", hint, selected?.symbolHint)
+            assertEquals("The long-press options draft should reflect its editor field",
+                options?.lineSequence()?.map(String::trim)?.filter(String::isNotEmpty)?.distinct()?.toList()
+                    ?.takeIf { it.isNotEmpty() } ?: selected?.longPressOptions,
+                selected?.longPressOptions)
         }
         device.waitForIdle()
     }
@@ -252,13 +257,13 @@ class KeyboardLayoutEditorDeviceTest {
             val preview = device.wait(Until.findObject(By.desc("自定义键盘布局预览")), 10000)!!.visibleBounds
             device.click((preview.left + preview.width() * .05f).toInt(),
                 (preview.top + preview.height() * .125f).toInt())
-            changeContent("a", "2")
+            changeContent("a", "2", "1\nq\nQ")
             assertOnlyDuplicateGlyphsAreRed()
             screenshot("editor-duplicate-content")
             assertTrue(device.findObject(By.desc("保存键盘布局")).isEnabled)
             saveContents()
             await("Duplicate contents must still save") {
-                KeyboardLayoutPrefs.loadContents(target)["letters:TEXT:q"] == KeyContent("a", "2")
+                KeyboardLayoutPrefs.loadContents(target)["letters:TEXT:q"] == KeyContent("a", "2", listOf("1", "q", "Q"))
             }
 
             // Selecting a different field value removes only the matching warnings.
@@ -291,10 +296,12 @@ class KeyboardLayoutEditorDeviceTest {
                 (reopened.top + reopened.height() * .125f).toInt())
             assertEquals("a", device.findObject(By.desc("键帽主字符")).text)
             assertEquals("2", device.findObject(By.desc("键帽角标")).text)
-            changeContent("a", "")
+            assertEquals("1\nq\nQ", device.findObject(By.desc("长按选项")).text)
+            changeContent("a", "", "")
             device.findObject(By.desc("保存键盘布局")).click()
             await("Clearing a hint must persist after the Save click is handled") {
-                KeyboardLayoutPrefs.loadContents(target)["letters:TEXT:q"] == KeyContent("a", "")
+                KeyboardLayoutPrefs.loadContents(target)["letters:TEXT:q"] ==
+                    KeyContent("a", "", listOf("1", "q", "Q"))
             }
             instrumentation.runOnMainSync {
                 (view("自定义键盘布局预览") as KeyboardLayoutEditorView).restoreSelectedContent()

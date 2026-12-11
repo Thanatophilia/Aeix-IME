@@ -111,6 +111,22 @@ class KeyboardLayoutTest {
         assertEquals("iu", hiddenHint.flypyHint)
     }
 
+    @Test fun longPressChoicesAreIndependentFromTheCornerHintAndXiaoheHint() {
+        val qId = "letters:TEXT:q"
+        val q = KeyboardLayout.cells(400f, 240f, false,
+            contents = mapOf(qId to KeyContent(hint = "1", longPressOptions = listOf("1", "q", "Q"))))
+            .single { it.key.id == qId }.key
+
+        assertEquals("1", q.symbolHint)
+        assertEquals("iu", q.flypyHint)
+        assertEquals(listOf("1", "q", "Q"), q.longPressOptions)
+        assertEquals(listOf("1", "q", "Q"), q.longPressChoices())
+
+        val legacyQ = KeyboardLayout.cells(400f, 240f, false).single { it.key.id == qId }.key
+        assertNull(legacyQ.longPressOptions)
+        assertEquals(listOf("1", "q", "Q"), legacyQ.longPressChoices())
+    }
+
     @Test fun qwertyHasAllLettersAndCentredSecondRow() {
         val keys = KeyboardLayout.cells(400f, 256f, false)
         assertEquals(('a'..'z').toSet(), keys.filter { it.key.action == KeyAction.TEXT }.map { it.key.label.single() }.toSet())

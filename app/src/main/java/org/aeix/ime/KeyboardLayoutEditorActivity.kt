@@ -27,6 +27,7 @@ class KeyboardLayoutEditorActivity : Activity() {
     private lateinit var selection: TextView
     private lateinit var keyTextInput: EditText
     private lateinit var keyHintInput: EditText
+    private lateinit var longPressOptionsInput: EditText
     private lateinit var duplicateStatus: TextView
     private lateinit var saveButton: Button
     private var bindingKeyContent = false
@@ -87,7 +88,8 @@ class KeyboardLayoutEditorActivity : Activity() {
         savedInstanceState?.getBundle("content_draft")?.let { draft ->
             preview.replaceContentDraft(draft.keySet().associateWith { id ->
                 val value = requireNotNull(draft.getBundle(id))
-                KeyContent(value.getString("text"), value.getString("hint"))
+                KeyContent(value.getString("text"), value.getString("hint"),
+                    value.getString("long_press_options")?.lineSequence()?.filter(String::isNotBlank)?.toList()?.takeIf { it.isNotEmpty() })
             })
         }
         preview.contentDescription = "自定义键盘布局预览"
@@ -122,6 +124,16 @@ class KeyboardLayoutEditorActivity : Activity() {
             textSize = 16f
             isEnabled = false
         }
+        longPressOptionsInput = EditText(this).apply {
+            hint = "每行一个；留空沿用角标"
+            contentDescription = "长按选项"
+            setSingleLine(false)
+            minLines = 2
+            maxLines = 4
+            filters = arrayOf(InputFilter.LengthFilter(160))
+            textSize = 15f
+            isEnabled = false
+        }
         fun contentField(title: String, input: EditText) = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             addView(TextView(this@KeyboardLayoutEditorActivity).apply {
@@ -138,8 +150,9 @@ class KeyboardLayoutEditorActivity : Activity() {
             addView(contentField("角标", keyHintInput), LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         }
         controls.addView(contentFields)
+        controls.addView(contentField("长按选项", longPressOptionsInput))
         duplicateStatus = TextView(this).apply {
-            text = "选择按键后可修改主字符和角标；重复内容会标红，但仍可保存。"
+            text = "选择按键后可编辑字符、角标和长按选项；重复主字符或角标仅标红，仍可保存。"
             contentDescription = "重复内容提示"
             textSize = 12f
             setTextColor(0xFF596474.toInt())
@@ -161,11 +174,13 @@ class KeyboardLayoutEditorActivity : Activity() {
             override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) = Unit
             override fun afterTextChanged(s: Editable?) {
                 if (bindingKeyContent) return
-                preview.updateSelectedContent(keyTextInput.text.toString(), keyHintInput.text.toString())
+                preview.updateSelectedContent(keyTextInput.text.toString(), keyHintInput.text.toString(),
+                    longPressOptionsInput.text.toString())
             }
         }
         keyTextInput.addTextChangedListener(contentWatcher)
         keyHintInput.addTextChangedListener(contentWatcher)
+        longPressOptionsInput.addTextChangedListener(contentWatcher)
 
         val buttons = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
         pageButton = Button(this).apply {
@@ -227,8 +242,10 @@ class KeyboardLayoutEditorActivity : Activity() {
         bindingKeyContent = true
         keyTextInput.setText(key?.label.orEmpty())
         keyHintInput.setText(key?.symbolHint.orEmpty())
+        longPressOptionsInput.setText(key?.longPressOptions.orEmpty().joinToString("\n"))
         keyTextInput.isEnabled = key != null
         keyHintInput.isEnabled = key != null
+        longPressOptionsInput.isEnabled = key != null
         bindingKeyContent = false
         updateContentStatus()
     }
@@ -241,11 +258,14 @@ class KeyboardLayoutEditorActivity : Activity() {
                 keys.filter { it.id in conflicts.text }.map { it.label }.distinct().joinToString("、"))
             if (conflicts.hint.isNotEmpty()) add("角标重复：" +
                 keys.filter { it.id in conflicts.hint }.mapNotNull { it.symbolHint }.distinct().joinToString("、"))
+            if (preview.contentSnapshot().values.any { content ->
+                    content.longPressOptions?.let { options -> options.size > 8 || options.any { it.isBlank() || it.length > 16 } } == true
+                }) add("长按选项最多 8 项，每项最多 16 个字符")
             if (!preview.canSave()) add("主字符不能为空")
         }
         duplicateStatus.text = messages.joinToString("；").ifEmpty {
             if (preview.selectedKey()?.action != KeyAction.TEXT) "选择字母或符号键可修改内容；功能键保持原有操作。"
-            else "主字符与角标分别编辑；重复内容会标红，但仍可保存。"
+            else "主字符、角标和长按选项分别编辑；重复字符或角标会标红。"
         }
         duplicateStatus.setTextColor(if (messages.isEmpty()) 0xFF596474.toInt() else 0xFFC62828.toInt())
         saveButton.isEnabled = preview.canSave()
@@ -264,6 +284,7 @@ class KeyboardLayoutEditorActivity : Activity() {
                 putBundle(id, Bundle().apply {
                     content.text?.let { putString("text", it) }
                     content.hint?.let { putString("hint", it) }
+                    content.longPressOptions?.let { putString("long_press_options", it.joinToString("\n")) }
                 })
             }
         })

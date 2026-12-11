@@ -228,6 +228,11 @@ internal class InputAreaView(context: Context, private val keyboard: AeixKeyboar
         keyboard.onKeyPreviewChanged = {
             keyboard.keyPreviewAnchor()?.let { keyPreviewPopup.show(keyboard, it) } ?: keyPreviewPopup.dismiss()
         }
+        keyboard.onAlternateSelectionAt = { localX ->
+            val location = IntArray(2)
+            keyboard.getLocationOnScreen(location)
+            keyPreviewPopup.choiceIndexAt(location[0] + localX)
+        }
         candidates.onShowCandidateActions = { anchor, text, onCopy -> candidateActions.show(anchor, text, onCopy) }
         candidates.onDismissCandidateActions = { candidateActions.dismiss() }
         candidateActions.onVisibilityChanged = { shown ->

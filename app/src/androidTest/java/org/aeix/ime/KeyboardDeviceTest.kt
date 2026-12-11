@@ -966,29 +966,41 @@ class KeyboardDeviceTest {
     }
 
     private fun captureLongPressAlternateEvidence(name: String, landscape: Boolean) {
+        val target = instrumentation.targetContext
         val before = editorText()
-        val stable = assertHeight(landscape)
+        val originalContents = KeyboardLayoutPrefs.loadContents(target)
+        val qId = "letters:TEXT:q"
+        val pId = "letters:TEXT:p"
         var keyboardBounds = Rect()
         var key: AeixKeyboardView? = null
         var area: InputAreaView? = null
         var localX = 0f
         var localY = 0f
+        var pX = 0f
+        var downTime = android.os.SystemClock.uptimeMillis()
+        try {
+        KeyboardLayoutPrefs.saveContents(target, originalContents + mapOf(
+            qId to (originalContents[qId] ?: KeyContent()).copy(longPressOptions = listOf("1", "q", "Q")),
+            pId to (originalContents[pId] ?: KeyContent()).copy(longPressOptions = listOf("0", "p", "P"))
+        ))
+        val stable = assertHeight(landscape)
         instrumentation.runOnMainSync {
             area = WindowInspector.getGlobalWindowViews().firstNotNullOfOrNull { root ->
                 findView(root) { it is InputAreaView && it.isShown }
             } as? InputAreaView ?: error("The IME input area is missing")
             key = findView(area!!) { it is AeixKeyboardView && it.isShown } as? AeixKeyboardView
                 ?: error("The Canvas keyboard is missing")
+            key!!.reloadCustomLayout()
             val location = IntArray(2)
             key!!.getLocationOnScreen(location)
             keyboardBounds = Rect(location[0], location[1], location[0] + key!!.width, location[1] + key!!.height)
             localX = key!!.width * .05f
             localY = key!!.height * .125f
+            pX = key!!.width * .95f
             key!!.setKeyHintMode(InputModePrefs.FLYPY_SCHEMA, true)
             assertEquals("The double-pinyin key hint should differ from its long-press output",
                 "iu", key!!.secondaryHintForLetter("q"))
         }
-        var downTime = android.os.SystemClock.uptimeMillis()
         fun dispatchNow(action: Int, x: Float = localX, y: Float = localY) {
             if (action == MotionEvent.ACTION_DOWN) downTime = android.os.SystemClock.uptimeMillis()
             val event = MotionEvent.obtain(downTime, android.os.SystemClock.uptimeMillis(), action, x, y, 0)
@@ -1001,36 +1013,77 @@ class KeyboardDeviceTest {
         }
         fun dispatch(action: Int, x: Float = localX, y: Float = localY) =
             instrumentation.runOnMainSync { dispatchNow(action, x, y) }
-        try {
+            instrumentation.runOnMainSync {
+                dispatchNow(MotionEvent.ACTION_DOWN)
+                dispatchNow(MotionEvent.ACTION_MOVE, key!!.width * .15f, localY)
+                assertNull("Sliding off before the long-press threshold cancels the preview", key!!.keyPreviewLabel)
+            }
+            dispatch(MotionEvent.ACTION_UP, key!!.width * .15f, localY)
+            assertEditor(before)
+
             instrumentation.runOnMainSync {
                 dispatchNow(MotionEvent.ACTION_DOWN)
                 assertEquals("The regular preview appears before the long-press threshold", "q", key!!.keyPreviewLabel)
             }
             android.os.SystemClock.sleep(android.view.ViewConfiguration.getLongPressTimeout().toLong() + 180)
+            var selectQX = localX
+            var selectQUpperX = localX
             instrumentation.runOnMainSync {
                 assertEquals("Holding q should show its configured symbol hint", "1", key!!.keyPreviewLabel)
                 assertEquals("The floating bubble should show the long-press output", "1", findPreviewBubble().previewLabel)
+                val choices = area!!.keyPreviewGeometry?.choiceBounds ?: error("The choice bubble geometry is missing")
+                assertEquals("The q key should expose its three configured long-press choices", 3, choices.size)
+                selectQX = choices[1].exactCenterX() - keyboardBounds.left
+                selectQUpperX = choices[2].exactCenterX() - keyboardBounds.left
             }
             assertPreviewPopupAboveKeyboard(keyboardBounds, keyboardBounds.left + localX.toInt())
             screenshot(name)
             instrumentation.runOnMainSync {
-                dispatchNow(MotionEvent.ACTION_MOVE, key!!.width * .15f, localY)
+                dispatchNow(MotionEvent.ACTION_MOVE, selectQUpperX, localY)
+                assertEquals("Moving to the Q cell updates the selected choice", "Q", key!!.keyPreviewLabel)
+                assertEquals("The displayed highlight follows the selected choice", "Q", findPreviewBubble().previewLabel)
             }
+            dispatch(MotionEvent.ACTION_UP, selectQUpperX, localY)
+            assertEditor(before + "Q")
+            assertSameBarBounds(stable, "Long-press choice selection")
+
+            instrumentation.runOnMainSync { dispatchNow(MotionEvent.ACTION_DOWN, pX, localY) }
+            android.os.SystemClock.sleep(android.view.ViewConfiguration.getLongPressTimeout().toLong() + 180)
+            var selectPUpperX = pX
             instrumentation.runOnMainSync {
-                assertNull("Sliding off must dismiss the alternate bubble", findVisiblePreviewBubble())
+                assertEquals("The right edge key starts with its corner-symbol choice", "0", key!!.keyPreviewLabel)
+                val geometry = area!!.keyPreviewGeometry ?: error("The right-edge choice bubble is missing")
+                assertEquals(3, geometry.choiceBounds.size)
+                assertEquals("Right-edge choices should mirror toward the keyboard interior", listOf(1, 2, 0),
+                    geometry.choiceIndices)
+                val tipX = keyboardBounds.left + pX.toInt()
+                assertTrue("The default option should remain aligned with the key pointer",
+                    geometry.choiceBounds[2].contains(tipX, geometry.choiceBounds[2].centerY()))
+                selectPUpperX = geometry.choiceBounds[1].exactCenterX() - keyboardBounds.left
             }
-            dispatch(MotionEvent.ACTION_UP)
-            assertEditor(before)
+            assertPreviewPopupAboveKeyboard(keyboardBounds, keyboardBounds.left + pX.toInt())
+            instrumentation.runOnMainSync {
+                dispatchNow(MotionEvent.ACTION_MOVE, selectPUpperX, localY)
+                assertEquals("The mirrored right-side option remains selectable", "P", key!!.keyPreviewLabel)
+            }
+            dispatch(MotionEvent.ACTION_UP, selectPUpperX, localY)
+            assertEditor(before + "QP")
 
             instrumentation.runOnMainSync { dispatchNow(MotionEvent.ACTION_DOWN) }
             android.os.SystemClock.sleep(android.view.ViewConfiguration.getLongPressTimeout().toLong() + 180)
             instrumentation.runOnMainSync {
                 assertEquals("A second hold should show the alternate", "1", key!!.keyPreviewLabel)
                 assertEquals("The floating bubble should show the long-press output", "1", findPreviewBubble().previewLabel)
+                val choices = area!!.keyPreviewGeometry?.choiceBounds ?: error("The choice bubble geometry is missing")
+                selectQX = choices[1].exactCenterX() - keyboardBounds.left
             }
             assertPreviewPopupAboveKeyboard(keyboardBounds, keyboardBounds.left + localX.toInt())
-            dispatch(MotionEvent.ACTION_UP)
-            assertEditor(before + "1")
+            instrumentation.runOnMainSync {
+                dispatchNow(MotionEvent.ACTION_MOVE, selectQX, localY)
+                assertEquals("A choice can be highlighted before cancellation", "q", key!!.keyPreviewLabel)
+                dispatchNow(MotionEvent.ACTION_CANCEL, selectQX, localY)
+            }
+            assertEditor(before + "QP")
             assertSameBarBounds(stable, "Long-press alternate key")
             screenshot("$name-committed")
         } finally {
@@ -1045,6 +1098,8 @@ class KeyboardDeviceTest {
                 }
                 key?.setKeyHintMode(InputModePrefs.getSchema(instrumentation.targetContext),
                     InputModePrefs.getFlypyHintsEnabled(instrumentation.targetContext))
+                KeyboardLayoutPrefs.saveContents(target, originalContents)
+                key?.reloadCustomLayout()
             }
             setEditorText(before)
         }

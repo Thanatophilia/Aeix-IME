@@ -69,7 +69,8 @@ internal class KeyboardLayoutEditorView(context: Context) : View(context) {
     fun selectedKey(): KeySpec? = pageKeys().firstOrNull { it.id == selectedId }
     fun conflicts(): KeyConflicts = KeyConflicts.find(pageKeys())
     fun canSave(): Boolean = contents.values.none {
-        it.text?.let { text -> text.isBlank() || text.length > 32 } == true || (it.hint?.length ?: 0) > 32
+        it.text?.let { text -> text.isBlank() || text.length > 32 } == true || (it.hint?.length ?: 0) > 32 ||
+            it.longPressOptions?.let { options -> options.size > 8 || options.any { it.isBlank() || it.length > 16 } } == true
     }
 
     fun selectKey(id: String?) {
@@ -80,12 +81,16 @@ internal class KeyboardLayoutEditorView(context: Context) : View(context) {
 
     private fun currentCells() = KeyboardLayout.cells(width.toFloat(), height.toFloat(), symbols, placements, contents)
 
-    fun updateSelectedContent(text: String, hint: String) {
+    fun updateSelectedContent(text: String, hint: String, longPressOptionsText: String) {
         val key = selectedKey()?.takeIf { it.action == KeyAction.TEXT } ?: return
         val original = KeyboardLayout.cells(1f, 1f, symbols).single { it.key.id == key.id }.key
+        val longPressOptions = longPressOptionsText.lineSequence().map(String::trim).filter(String::isNotEmpty)
+            .distinct().toList().takeIf { it.isNotEmpty() }
         val content = KeyContent(text.takeUnless { it == original.label },
-            hint.takeUnless { it == original.symbolHint.orEmpty() })
-        if (content.text == null && content.hint == null) contents.remove(key.id) else contents[key.id] = content
+            hint.takeUnless { it == original.symbolHint.orEmpty() },
+            longPressOptions)
+        if (content.text == null && content.hint == null && content.longPressOptions == null) contents.remove(key.id)
+        else contents[key.id] = content
         onLayoutChanged()
         invalidate()
     }

@@ -1,5 +1,7 @@
 package org.aeix.ime
 
+import java.util.Locale
+
 /** Layout units are relative to the whole keyboard, independent of display density. */
 internal enum class KeyAction { TEXT, SHIFT, DELETE, SYMBOLS, COMMA, LANGUAGE, SPACE, PERIOD, ENTER }
 internal data class KeySpec(
@@ -8,6 +10,7 @@ internal data class KeySpec(
     val weight: Float = 1f,
     val symbolHint: String? = null,
     val flypyHint: String? = null,
+    val longPressOptions: List<String>? = null,
     val layoutId: String? = null
 ) {
     val id: String get() = layoutId ?: action.name + ":" + label
@@ -15,6 +18,14 @@ internal data class KeySpec(
 internal data class KeyRow(val keys: List<KeySpec>, val leading: Float = 0f, val trailing: Float = 0f)
 internal data class KeyCell(val key: KeySpec, val left: Float, val top: Float, val right: Float, val bottom: Float) {
     fun contains(x: Float, y: Float) = x >= left && x < right && y >= top && y < bottom
+}
+
+internal fun KeySpec.longPressChoices(): List<String> {
+    longPressOptions?.let { return it }
+    val hint = symbolHint?.takeIf(String::isNotEmpty) ?: return emptyList()
+    val alternateLabel = label.takeIf { it.isNotEmpty() && it.length <= 16 } ?: return listOf(hint)
+    return listOf(hint, alternateLabel, alternateLabel.uppercase(Locale.ROOT).takeIf { it.length <= 16 })
+        .filterNotNull().distinct()
 }
 
 /** Key bounds as fractions of the editable key area. */
@@ -78,7 +89,7 @@ internal object KeyboardLayout {
             val cell = if (content != null && base.key.action == KeyAction.TEXT) {
                 val label = content.text ?: base.key.label
                 base.copy(key = base.key.copy(label = label, symbolHint = content.hint ?: base.key.symbolHint,
-                    flypyHint = flypyHints[label]))
+                    flypyHint = flypyHints[label], longPressOptions = content.longPressOptions))
             } else base
             val placement = placements[cell.key.id] ?: return@map cell
             val x = placement.x.coerceIn(0f, .95f)
