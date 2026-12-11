@@ -823,7 +823,13 @@ class AeixInputMethodService : InputMethodService() {
                         }
                         "selection_toggle" -> {
                             val currentSelection = connection.getSelectedText(0)
-                            val hasSelectionNow = currentSelection?.isNotEmpty() ?: editorHasSelection
+                            val extracted = connection.getExtractedText(ExtractedTextRequest(), 0)
+                            val currentSelectionStart = extracted?.selectionStart ?: -1
+                            val currentSelectionEnd = extracted?.selectionEnd ?: -1
+                            val hasSelectionNow = if (currentSelectionStart >= 0 && currentSelectionEnd >= 0) {
+                                currentSelectionStart != currentSelectionEnd
+                            } else currentSelection?.isNotEmpty() ?: editorHasSelection
+                            editorHasSelection = hasSelectionNow
                             if (hasSelectionNow) {
                                 editorSelectionMode = false
                                 if (editorSelectionEnd >= 0) connection.setSelection(editorSelectionEnd, editorSelectionEnd)
