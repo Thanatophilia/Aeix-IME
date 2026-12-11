@@ -62,7 +62,8 @@ class KeyboardPreviewActivity : Activity() {
             }
         }
         settings.addView(TextView(this).apply {
-            text = if (landscape) "Aeix IME · 0.7.5" else "Aeix IME · 0.7.5\n离线全拼、小鹤双拼、中英文与符号输入测试"
+            val version = packageManager.getPackageInfo(packageName, 0).versionName
+            text = if (landscape) "Aeix IME · $version" else "Aeix IME · $version\n离线全拼、小鹤双拼、中英文与符号输入测试"
             textSize = 18f
             setTextColor(Color.DKGRAY)
         })

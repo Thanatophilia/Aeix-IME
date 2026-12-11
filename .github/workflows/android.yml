@@ -4,6 +4,12 @@ on:
   push:
     branches: [main, master]
   workflow_dispatch:
+    inputs:
+      test_class:
+        description: Optional instrumentation class for a focused device check
+        type: string
+        required: false
+        default: ''
 
 permissions:
   contents: read
@@ -50,6 +56,8 @@ jobs:
           ls -l /dev/kvm
       - name: Exercise real IME on Android 35
         uses: reactivecircus/android-emulator-runner@v2
+        env:
+          AEIX_TEST_CLASS: ${{ inputs.test_class }}
         with:
           api-level: 35
           target: google_apis

@@ -13,6 +13,8 @@ adb shell svc data disable || exit 1
 adb shell settings get global airplane_mode_on > screenshots/offline-mode.txt
 if ! grep -q '^1' screenshots/offline-mode.txt; then exit 1; fi
 check_status=0
+instrumentation_args=()
+if [ -n "${AEIX_TEST_CLASS:-}" ]; then instrumentation_args=(-e class "$AEIX_TEST_CLASS"); fi
 for navigation in gestural threebutton; do
     output="screenshots/$navigation"
     mkdir -p "$output"
@@ -31,7 +33,7 @@ for navigation in gestural threebutton; do
     adb shell pm clear org.aeix.ime || exit 1
     adb shell ime enable org.aeix.ime/.AeixInputMethodService || exit 1
     # Direct instrumentation preserves the app and its screenshots after the test.
-    adb shell am instrument -w -r org.aeix.ime.test/androidx.test.runner.AndroidJUnitRunner | tee "$output/instrumentation.txt"
+    adb shell am instrument -w -r "${instrumentation_args[@]}" org.aeix.ime.test/androidx.test.runner.AndroidJUnitRunner | tee "$output/instrumentation.txt"
     if [ "${PIPESTATUS[0]}" -ne 0 ]; then check_status=1; fi
     if ! grep -Eq '^OK \([0-9]+ tests?\)' "$output/instrumentation.txt"; then check_status=1; fi
     adb pull /sdcard/Android/data/org.aeix.ime/files/aeix-tests/. "$output/" || true
