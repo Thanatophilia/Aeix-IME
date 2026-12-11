@@ -1212,9 +1212,9 @@ class KeyboardDeviceTest {
             focusEditor()
             keyboard()
             captureKeyPreviewEvidence("landscape-key-preview", landscape = true)
-            assertEquals("A legacy landscape default must migrate to 49%", 49,
+            assertEquals("A legacy landscape default must migrate to 59%", 59,
                 KeyboardHeightPrefs.get(instrumentation.targetContext))
-            assertEquals(49, KeyboardHeightPrefs.getLandscape(instrumentation.targetContext))
+            assertEquals(59, KeyboardHeightPrefs.getLandscape(instrumentation.targetContext))
             assertBottomSpacing(0, landscape = true)
             device.waitForIdle()
             assertHeight(true)

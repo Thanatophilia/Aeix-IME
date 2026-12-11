@@ -15,7 +15,7 @@ Build an Android input method with an independent, customizable keyboard fronten
 - Keep the idle toolbar and active candidate row in the same permanent top-bar slot. The preedit remains a separate floating popup above that area.
 - Validate behavior on real Android IME windows, in portrait and landscape, with gesture and three-button navigation.
 
-## Current baseline: v0.7.3
+## Current baseline: v0.7.4
 
 The previous tagged release is v0.2.3. The current implementation redesigns the expanded candidate page as a scrollable browser over Rime's full candidate sequence.
 
@@ -24,7 +24,7 @@ The previous tagged release is v0.2.3. The current implementation redesigns the 
 - Tap the language key to switch English/Chinese; long-press it to open Android's input-method picker.
 - Offline full pinyin and Xiaohe double pinyin through bundled librime and a simplified-Chinese dictionary, with a shared candidate/toolbar slot, candidate paging, and a floating pinyin preedit.
 - The preedit popup grows with typed letters, shrinks when deleted, and is capped at the available keyboard width. It does not contribute to keyboard height or resize the app.
-- Keyboard height defaults to 34% in portrait and 49% in landscape. The separate launcher sliders allow 20%–50% in portrait and 20%–70% in landscape; the wider landscape range is for real-device testing before choosing a new default. Portrait and landscape heights are stored separately. System navigation insets and adjustable bottom spacing are handled outside the keyboard-height budget.
+- Keyboard height defaults to 34% in portrait and 59% in landscape, following the owner's real-device testing. The separate launcher sliders allow 20%–50% in portrait and 20%–70% in landscape. Portrait and landscape heights are stored separately. System navigation insets and adjustable bottom spacing are handled outside the keyboard-height budget.
 - Android 35 emulator checks cover offline operation, portrait/landscape, gesture/three-button navigation, keyboard geometry, and preedit resizing.
 - After a Chinese commit, an optional offline next-character row occupies the permanent candidate slot. Selecting predictions continues the session-local context; new composition, punctuation, deletion, cursor movement, or switching editors clears or updates it. Full pinyin and Xiaohe share the model, and a launcher switch disables it.
 - The experimental prediction model ships with attribution and its source data. It was evaluated on held-out Wikipedia articles; the reported 52.38% top-5 accuracy does not measure conversational quality.
@@ -135,6 +135,10 @@ Tools open by sliding down into the existing key area and close by sliding up, u
 ## Completed in v0.7.3: wider landscape height range
 
 The landscape slider, stored setting and rendered input area accept 20%–70%; portrait remains 20%–50%. The measurement still covers keys plus the fixed toolbar/candidate slot and excludes the floating encoding popup, navigation insets and extra bottom spacing. The landscape default stays at 49% until the owner selects a new value through real-device testing. Existing saved values are retained.
+
+## Completed in v0.7.4: landscape default selected on the phone
+
+The landscape default is 59%, selected by the owner after testing on the realme GT Neo6. Its adjustable range remains 20%–70%; portrait stays at a 34% default and a 20%–50% range. Existing saved height values are preserved. The original migration of untouched 34% landscape defaults remains in place; no second migration overwrites saved 49% or other custom values.
 
 ## Next: validate the everyday typing experience
 

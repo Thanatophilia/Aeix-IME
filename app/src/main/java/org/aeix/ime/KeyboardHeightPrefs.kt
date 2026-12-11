@@ -12,7 +12,7 @@ internal object KeyboardHeightPrefs {
     const val MAX_PERCENT = 50
     const val MAX_LANDSCAPE_PERCENT = 70
     const val DEFAULT_PORTRAIT_PERCENT = 34
-    const val DEFAULT_LANDSCAPE_PERCENT = 49
+    const val DEFAULT_LANDSCAPE_PERCENT = 59
 
     private const val PORTRAIT_KEY = "height_percent_portrait"
     private const val LANDSCAPE_KEY = "height_percent_landscape"
