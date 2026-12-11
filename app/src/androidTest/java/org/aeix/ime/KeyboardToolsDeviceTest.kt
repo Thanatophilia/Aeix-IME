@@ -10,6 +10,7 @@ import android.view.ViewGroup
 import android.view.inputmethod.InputMethodManager
 import android.view.inspector.WindowInspector
 import android.widget.EditText
+import android.widget.TextView
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.recyclerview.widget.RecyclerView
 import androidx.test.platform.app.InstrumentationRegistry
@@ -178,6 +179,21 @@ class KeyboardToolsDeviceTest {
             state = (grid.adapter?.itemCount ?: 0) to tab.isSelected
         }
         return state
+    }
+
+    private fun clipboardGridVisibleTexts(): List<String> {
+        var texts = emptyList<String>()
+        instrumentation.runOnMainSync {
+            val panel = WindowInspector.getGlobalWindowViews().firstNotNullOfOrNull {
+                find(it) { view -> view is KeyboardToolsPanel && view.isShown }
+            } as? KeyboardToolsPanel ?: error("Missing tools panel")
+            val grid = find(panel) { it is RecyclerView && it.contentDescription == "Clipboard grid" }
+                as? RecyclerView ?: error("Missing clipboard grid")
+            texts = (0 until grid.childCount).mapNotNull { index ->
+                (find(grid.getChildAt(index)) { it is TextView } as? TextView)?.text?.toString()
+            }
+        }
+        return texts
     }
 
     private fun setSystemClipboard(value: String) {
@@ -359,20 +375,23 @@ class KeyboardToolsDeviceTest {
             assertTrue("Clipboard grid should scroll vertically when history exceeds the viewport",
                 clipboardGridCanScrollDown())
             screenshot("clipboard-categories-portrait")
-            for ((_, category) in categorizedSamples) {
+            for ((value, category) in categorizedSamples) {
                 tap("剪贴板分类 " + category)
-                await("The " + category + " group should filter to one entry and show itself selected") {
-                    clipboardGridState(category) == (1 to true)
+                await("The " + category + " group should render only its matching clipboard card") {
+                    clipboardGridState(category) == (1 to true) && clipboardGridVisibleTexts() == listOf(value)
                 }
             }
             tap("剪贴板分类 全部")
             await("All should restore the full clipboard history") {
-                clipboardGridState("全部") == (categorizedSamples.size to true)
+                clipboardGridState("全部") == (categorizedSamples.size to true) &&
+                    clipboardGridVisibleTexts().take(2) == categorizedSamples.takeLast(2).asReversed().map { it.first }
             }
             tap("剪贴板分类 地址")
             await("The address group should contain only the address") {
-                clipboardGridState("地址") == (1 to true)
+                clipboardGridState("地址") == (1 to true) &&
+                    clipboardGridVisibleTexts() == listOf("北京市朝阳区建国路88号")
             }
+            device.waitForIdle()
             screenshot("clipboard-address-filter-portrait")
             tap("剪贴板分类 全部")
             tap("剪贴板")
