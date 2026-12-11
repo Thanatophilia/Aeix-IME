@@ -171,7 +171,7 @@ internal class KeyPreviewBubbleView(context: Context) : View(context) {
     private val choiceHighlight = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = 0xFFDCEBFA.toInt()
     }
-    private val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+    private val textPaint = android.text.TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
         color = 0xFF20242A.toInt()
         textAlign = Paint.Align.CENTER
         typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL)
