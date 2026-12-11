@@ -304,7 +304,7 @@ class AeixInputMethodService : InputMethodService() {
         preeditPopup?.setActive(false)
         keyboard?.cancelPendingInputEvents()
         expandedCandidates?.cancelPendingInputEvents()
-        inputArea?.hideTools()
+        inputArea?.hideTools(animate = false)
         stopClipboardTracking(clearHistory = false)
         resetComposition()
         super.onFinishInputView(finishingInput)
@@ -339,7 +339,7 @@ class AeixInputMethodService : InputMethodService() {
     }
 
     override fun onWindowHidden() {
-        inputArea?.hideTools()
+        inputArea?.hideTools(animate = false)
         stopClipboardTracking(clearHistory = false)
         candidatePageExpanded = false
         predictionContext = ""
@@ -477,6 +477,7 @@ class AeixInputMethodService : InputMethodService() {
     }
 
     private fun showToolPage(page: KeyboardToolPage) {
+        if (chineseMode && !state?.input.isNullOrEmpty()) return
         val safePage = if (passwordEditor && page in setOf(KeyboardToolPage.CLIPBOARD, KeyboardToolPage.TEXT_EDIT)) {
             KeyboardToolPage.MORE
         } else page
@@ -598,6 +599,7 @@ class AeixInputMethodService : InputMethodService() {
             else -> ""
         }
         val displayedState = state.takeIf { chineseMode }
+        if (!displayedState?.input.isNullOrEmpty()) inputArea?.hideTools(animate = false)
         if (candidatePageExpanded && displayedState?.candidates.isNullOrEmpty()) candidatePageExpanded = false
         preeditPopup?.render(
             displayedState?.preedit?.ifEmpty { displayedState.input }.orEmpty().replace("'", ""),

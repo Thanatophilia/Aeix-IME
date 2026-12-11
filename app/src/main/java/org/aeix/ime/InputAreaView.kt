@@ -17,16 +17,22 @@ internal class InputAreaView(context: Context, private val keyboard: AeixKeyboar
     private val tools: KeyboardToolsPanel) : LinearLayout(context) {
     private var candidateTransition: ValueAnimator? = null
     private var candidateTransitionGeneration = 0
+    private var toolTransition: ValueAnimator? = null
+    private var toolTransitionGeneration = 0
+    private var toolPanelOpen = false
     private var candidatePageExpanded = false
     private val candidateActions = CandidateActionMenu(context)
     internal val isCandidateMenuShown get() = candidateActions.visibility == View.VISIBLE
     internal val isToolPanelShown get() = tools.visibility == View.VISIBLE
-    internal fun isShowingToolPage(page: KeyboardToolPage) = tools.isShowing(page)
+    internal fun isShowingToolPage(page: KeyboardToolPage) = toolPanelOpen && tools.isShowing(page)
     internal fun dismissCandidateMenu() = candidateActions.dismiss()
 
     internal var onCandidateDrawerTranslation: ((Float) -> Unit)? = null
     internal val isCandidatePageExpanded get() = candidatePageExpanded
     internal val isCandidatePageAnimating get() = candidateTransition?.isRunning == true
+    internal val isToolPanelAnimating get() = toolTransition?.isRunning == true
+    internal val toolPanelTranslationY get() = tools.translationY
+    internal var onToolDrawerTranslation: ((Float) -> Unit)? = null
 
     internal val headerArea = LinearLayout(context).apply {
         orientation = VERTICAL
@@ -106,6 +112,12 @@ internal class InputAreaView(context: Context, private val keyboard: AeixKeyboar
 
     fun showTools(page: KeyboardToolPage, clipboard: List<ClipboardEntry>, chinese: Boolean, schema: String,
         restrictClipboardAndEditing: Boolean, directInputOnly: Boolean) {
+        val wasVisible = isToolPanelShown
+        val from = if (wasVisible) tools.translationY else -maxOf(keyboardArea.height, tools.height).toFloat()
+        val generation = ++toolTransitionGeneration
+        toolTransition?.cancel()
+        toolTransition = null
+        toolPanelOpen = true
         candidateTransitionGeneration++
         candidateTransition?.cancel()
         candidateTransition = null
@@ -115,18 +127,76 @@ internal class InputAreaView(context: Context, private val keyboard: AeixKeyboar
         candidates.visibility = View.GONE
         candidates.translationY = 0f
         onCandidateDrawerTranslation?.invoke(0f)
-        keyboard.visibility = View.GONE
+        keyboard.visibility = View.VISIBLE
         keyboard.setInputEnabled(false)
         candidates.setInputEnabled(false)
         tools.show(page, clipboard, chinese, schema, restrictClipboardAndEditing, directInputOnly)
+        tools.setInputEnabled(false)
         tools.bringToFront()
-        topBar.setToolsShown(true)
+        tools.translationY = from
+        onToolDrawerTranslation?.invoke(from)
+        animateToolDrawer(from, 0f, generation) {
+            tools.translationY = 0f
+            tools.setInputEnabled(true)
+            keyboard.visibility = View.GONE
+            onToolDrawerTranslation?.invoke(0f)
+        }
     }
 
-    fun hideTools() {
+    fun hideTools(animate: Boolean = true) {
         if (!isToolPanelShown) return
+        if (!toolPanelOpen && toolTransition?.isRunning == true && animate) return
+        toolPanelOpen = false
+        val from = tools.translationY
+        val to = -maxOf(keyboardArea.height, tools.height).toFloat()
+        val generation = ++toolTransitionGeneration
+        toolTransition?.cancel()
+        toolTransition = null
+        if (!animate || from <= to + 1f || keyboardArea.height <= 0 || !keyboardArea.isLaidOut) {
+            finishToolPanelClose(generation)
+            return
+        }
+        tools.setInputEnabled(false)
+        keyboard.visibility = if (candidatePageExpanded) View.GONE else View.VISIBLE
+        candidates.visibility = if (candidatePageExpanded) View.VISIBLE else View.GONE
+        animateToolDrawer(from, to, generation) { finishToolPanelClose(generation) }
+    }
+
+    private fun animateToolDrawer(from: Float, to: Float, generation: Int, onEnd: () -> Unit) {
+        if (from == to || keyboardArea.height <= 0 || !keyboardArea.isLaidOut) {
+            onEnd()
+            return
+        }
+        toolTransition = ValueAnimator.ofFloat(from, to).apply {
+            duration = DRAWER_DURATION_MS
+            interpolator = AccelerateDecelerateInterpolator()
+            addUpdateListener { animator ->
+                if (generation == toolTransitionGeneration) {
+                    val translation = animator.animatedValue as Float
+                    tools.translationY = translation
+                    onToolDrawerTranslation?.invoke(translation)
+                }
+            }
+            addListener(object : AnimatorListenerAdapter() {
+                private var cancelled = false
+                override fun onAnimationCancel(animation: Animator) { cancelled = true }
+                override fun onAnimationEnd(animation: Animator) {
+                    if (cancelled || generation != toolTransitionGeneration) return
+                    toolTransition = null
+                    onEnd()
+                }
+            })
+            start()
+        }
+    }
+
+    private fun finishToolPanelClose(generation: Int) {
+        if (generation != toolTransitionGeneration) return
+        toolTransition = null
+        toolPanelOpen = false
+        tools.translationY = 0f
         tools.visibility = View.GONE
-        topBar.setToolsShown(false)
+        tools.setInputEnabled(false)
         candidates.translationY = 0f
         keyboard.visibility = if (candidatePageExpanded) View.GONE else View.VISIBLE
         candidates.visibility = if (candidatePageExpanded) View.VISIBLE else View.GONE
@@ -185,12 +255,17 @@ internal class InputAreaView(context: Context, private val keyboard: AeixKeyboar
         candidateTransitionGeneration++
         candidateTransition?.cancel()
         candidateTransition = null
+        toolTransitionGeneration++
+        toolTransition?.cancel()
+        toolTransition = null
+        toolPanelOpen = false
         candidatePageExpanded = false
         candidateActions.dismiss()
         candidates.translationY = 0f
         candidates.visibility = View.GONE
         tools.visibility = View.GONE
-        topBar.setToolsShown(false)
+        tools.translationY = 0f
+        tools.setInputEnabled(false)
         keyboard.visibility = View.VISIBLE
         keyboard.setInputEnabled(true)
         candidates.setInputEnabled(true)

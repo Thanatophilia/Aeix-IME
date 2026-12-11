@@ -138,6 +138,52 @@ class KeyboardToolsDeviceTest {
         assertTrue(device.wait(Until.gone(By.desc("Aeix tools panel")), 10000))
     }
 
+    private fun assertCandidatesOnly() {
+        assertNotNull(device.wait(Until.findObject(By.desc("Aeix candidates")), 5000))
+        assertFalse("The toolbar must be absent during pinyin composition", device.hasObject(By.desc("Aeix toolbar")))
+        for (description in listOf("更多工具", "表情", "剪贴板", "输入方式", "文本编辑", "收起键盘")) {
+            assertFalse("Candidates must not contain a toolbar action: " + description, device.hasObject(By.desc(description)))
+        }
+    }
+
+    private fun inputArea(): InputAreaView = WindowInspector.getGlobalWindowViews().firstNotNullOfOrNull {
+        find(it) { view -> view is InputAreaView && view.isShown }
+    } as? InputAreaView ?: error("Missing input area")
+
+    private fun verifyToolDrawer(name: String) {
+        val stable = geometry()
+        for (opening in listOf(true, false)) {
+            val translations = mutableListOf<Float>()
+            var height = 0f
+            instrumentation.runOnMainSync {
+                val area = inputArea()
+                height = area.keyboardArea.height.toFloat()
+                area.onToolDrawerTranslation = { translations.add(it) }
+                val control = find(area.headerArea) { it.contentDescription == "更多工具" && it.isClickable }!!
+                assertTrue(control.performClick())
+                assertTrue("Tool drawer should animate", area.isToolPanelAnimating)
+                assertEquals("Drawer should start at the correct edge", if (opening) -height else 0f, area.toolPanelTranslationY, 1f)
+            }
+            await("Drawer should reach its requested state") {
+                var finished = false
+                instrumentation.runOnMainSync {
+                    finished = inputArea().let { !it.isToolPanelAnimating && it.isToolPanelShown == opening }
+                }
+                finished
+            }
+            instrumentation.runOnMainSync { inputArea().onToolDrawerTranslation = null }
+            assertTrue("Drawer should emit intermediate positions", translations.size > 2)
+            assertTrue("Drawer should move in the requested direction", translations.zipWithNext().any { (from, to) ->
+                if (opening) to > from else to < from
+            })
+            assertEquals(if (opening) 0f else -height, translations.last(), 1f)
+            assertGeometry(stable)
+            screenshot(name + if (opening) "-drawer-open" else "-drawer-closed")
+            File(target.getExternalFilesDir(null), "aeix-tests/tools-drawer-animation.txt")
+                .appendText(name + " opening=" + opening + " height=" + height + " positions=" + translations + "\n")
+        }
+    }
+
     @Test fun toolsOperateInCurrentEditorWithoutChangingInputGeometry() {
         EmulatorUi.prepare(device)
         PredictionPrefs.setEnabled(target, false)
@@ -152,6 +198,7 @@ class KeyboardToolsDeviceTest {
             focus()
             setText("")
             val portrait = geometry()
+            verifyToolDrawer("portrait")
             assertFalse("Settings belong in the secondary menu", device.hasObject(By.desc("输入法设置")))
             tap("更多工具")
             assertNotNull(device.wait(Until.findObject(By.desc("输入法设置")), 5000))
@@ -221,20 +268,11 @@ class KeyboardToolsDeviceTest {
             setText("")
             type("nihc")
             assertNotNull(device.wait(Until.findObject(By.desc("候选 1 你好")), 90000))
-            tap("更多工具")
+            assertCandidatesOnly()
             assertGeometry(portrait)
-            tap("更多工具")
-            assertTrue("More should close its own page during composition",
-                device.wait(Until.gone(By.desc("Aeix tools panel")), 5000))
-            tap("更多工具")
-            assertNotNull("The toolbar should be restored while a tool panel overlays composition",
-                device.wait(Until.findObject(By.desc("Aeix toolbar")), 5000))
-            tap("表情")
-            assertNotNull("The Emoji icon should switch from the secondary menu to its tool panel",
-                device.wait(Until.findObject(By.desc("表情分类 最近使用")), 5000))
-            tap("表情")
-            assertNotNull("The candidate row should return after closing a tool panel",
-                device.wait(Until.findObject(By.desc("候选 1 你好")), 5000))
+            tap("展开候选页")
+            assertCandidatesOnly()
+            tap("收起候选页")
             tap("候选 1 你好")
             await("Xiaohe should work after a tool closes") { text() == "你好" }
             chooseMode("全拼")
@@ -242,10 +280,13 @@ class KeyboardToolsDeviceTest {
             setText("")
             type("nihao")
             assertNotNull(device.wait(Until.findObject(By.desc("候选 1 你好")), 10000))
-            tap("更多工具")
+            assertCandidatesOnly()
+            tap("候选 1 你好")
+            assertNotNull("Tools should return after committing the composition",
+                device.wait(Until.findObject(By.desc("Aeix toolbar")), 5000))
             tap("表情")
             tap("表情 😀 grinning face")
-            await("Emoji insertion must preserve and commit active Chinese composition first") { text() == "你好😀" }
+            await("Emoji should follow the committed Chinese text") { text() == "你好😀" }
             chooseMode("英文")
             setText("")
             type("abc")
@@ -287,6 +328,7 @@ class KeyboardToolsDeviceTest {
             device.waitForIdle()
             focus()
             val landscape = geometry()
+            verifyToolDrawer("landscape")
             for ((description, name) in listOf("更多工具" to "menu", "表情" to "emoji", "剪贴板" to "clipboard",
                 "输入方式" to "input-mode", "文本编辑" to "text-edit")) {
                 tap(description)

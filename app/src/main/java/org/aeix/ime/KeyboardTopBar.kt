@@ -38,11 +38,9 @@ internal class KeyboardTopBar(context: Context) : FrameLayout(context) {
     private val expand = toolButton(R.drawable.ic_toolbar_hide, "展开候选页") {
         if (expanded) onCollapseCandidates() else onExpandCandidates()
     }
-    private val more = toolButton(R.drawable.ic_toolbar_more, "更多工具") { onTool(KeyboardToolPage.MORE) }
     private val candidateRow = LinearLayout(context).apply {
         orientation = LinearLayout.HORIZONTAL
         contentDescription = "Aeix candidates"
-        addView(more, LinearLayout.LayoutParams(dp(40), LayoutParams.MATCH_PARENT))
         addView(previous, LinearLayout.LayoutParams(dp(36), LayoutParams.MATCH_PARENT))
         addView(scroller, LinearLayout.LayoutParams(0, LayoutParams.MATCH_PARENT, 1f))
         addView(next, LinearLayout.LayoutParams(dp(36), LayoutParams.MATCH_PARENT))
@@ -65,17 +63,11 @@ internal class KeyboardTopBar(context: Context) : FrameLayout(context) {
     private var displayedState: RimeState? = null
     private var displayedPredictions: List<String> = emptyList()
     private var predictionContext = ""
-    private var toolsShown = false
     private var showingCandidates = false
 
-    fun setToolsShown(shown: Boolean) {
-        toolsShown = shown
-        updateRowVisibility()
-    }
-
     private fun updateRowVisibility() {
-        toolbar.visibility = if (toolsShown || !showingCandidates) VISIBLE else GONE
-        candidateRow.visibility = if (!toolsShown && showingCandidates) VISIBLE else GONE
+        toolbar.visibility = if (showingCandidates) GONE else VISIBLE
+        candidateRow.visibility = if (showingCandidates) VISIBLE else GONE
     }
 
     init {

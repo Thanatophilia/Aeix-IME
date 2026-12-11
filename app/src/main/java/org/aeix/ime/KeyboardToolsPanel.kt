@@ -5,6 +5,7 @@ import android.graphics.Color
 import android.graphics.drawable.ColorDrawable
 import android.util.TypedValue
 import android.view.Gravity
+import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.widget.FrameLayout
@@ -34,6 +35,7 @@ internal class KeyboardToolsPanel(context: Context) : FrameLayout(context) {
     var onClipboardDelete: (String) -> Unit = {}
     private val body = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
     private var currentPage = KeyboardToolPage.MORE
+    private var inputEnabled = false
     private var clipboardEntries: List<ClipboardEntry> = emptyList()
     private var chineseMode = false
     private var schema = InputModePrefs.FULL_PINYIN_SCHEMA
@@ -69,6 +71,20 @@ internal class KeyboardToolsPanel(context: Context) : FrameLayout(context) {
     }
 
     fun isShowing(page: KeyboardToolPage): Boolean = visibility == VISIBLE && currentPage == page
+
+    fun setInputEnabled(enabled: Boolean) {
+        if (!enabled && inputEnabled) {
+            val now = android.os.SystemClock.uptimeMillis()
+            val cancel = MotionEvent.obtain(now, now, MotionEvent.ACTION_CANCEL, 0f, 0f, 0)
+            try { super.dispatchTouchEvent(cancel) } finally { cancel.recycle() }
+        }
+        inputEnabled = enabled
+        importantForAccessibility = if (enabled) View.IMPORTANT_FOR_ACCESSIBILITY_AUTO
+            else View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
+    }
+
+    override fun dispatchTouchEvent(event: MotionEvent): Boolean =
+        if (inputEnabled) super.dispatchTouchEvent(event) else true
 
     private fun render() {
         emojiGrid = null
