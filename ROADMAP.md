@@ -15,7 +15,7 @@ Build an Android input method with an independent, customizable keyboard fronten
 - Keep the idle toolbar and active candidate row in the same permanent top-bar slot. The preedit remains a separate floating popup above that area.
 - Validate behavior on real Android IME windows, in portrait and landscape, with gesture and three-button navigation.
 
-## Current baseline: v0.7.6
+## Current baseline: v0.7.7
 
 The previous tagged release is v0.2.3. The current implementation redesigns the expanded candidate page as a scrollable browser over Rime's full candidate sequence.
 
@@ -147,6 +147,10 @@ At taller input-area heights, a partially clipped first candidate row could leav
 ## Completed in v0.7.6: text editing pad redesign
 
 The text editor panel places select all, cut, copy and paste in a compact action row above a cursor pad. The pad puts up/down/left/right around a selection toggle, with separate controls for line and document ends and forward/backward deletion. Arrow movement extends a selection while selection mode is active. Direction and delete keys repeat while held and stop cleanly when the touch ends or leaves a key. Selection status from the active editor is reflected by the selection control.
+
+## Completed in v0.7.7: Gboard-style text editing layout
+
+The owner chose Gboard's text-editing arrangement. Tall Left and Right targets surround an Up/Select/Down column on the left, while Select All, Copy and Paste form the right action column. Cut replaces Select All when a text selection exists, and Copy is disabled without a selection. Document start/end and Backspace occupy the bottom row. The previous top action row, individual line-end controls and forward-delete key are replaced by this layout. The existing height budget, drawer transition, selection behavior and held-key repetition remain in place.
 
 ## Next: validate the everyday typing experience
 

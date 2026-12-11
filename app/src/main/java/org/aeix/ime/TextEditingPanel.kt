@@ -4,16 +4,20 @@ import android.content.Context
 import android.content.res.ColorStateList
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.RippleDrawable
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Paint
 import android.os.Handler
 import android.os.Looper
 import android.os.Build
 import android.util.TypedValue
 import android.view.MotionEvent
 import android.view.View
+import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.TextView
 
-/** Compact editor pad: clipboard actions above a cursor/select pad. */
+/** Gboard-style editor: a large direction area, a right action column and a bottom row. */
 internal class TextEditingPanel(context: Context) : LinearLayout(context) {
     var onAction: (String, Boolean) -> Unit = { _, _ -> }
     var onRepeatStopped: () -> Unit = {}
@@ -25,35 +29,42 @@ internal class TextEditingPanel(context: Context) : LinearLayout(context) {
         orientation = VERTICAL
         contentDescription = "文本编辑面板"
         setPadding(dp(6), dp(4), dp(6), dp(6))
-        addView(actionRow(), LayoutParams(LayoutParams.MATCH_PARENT, 0, 1f))
-        listOf(
-            listOf(null, "全文首" to "cursor_home", "↑" to "cursor_up", "全文尾" to "cursor_end", null),
-            listOf("行首" to "cursor_line_home", "←" to "cursor_left", "选择" to "selection_toggle",
-                "→" to "cursor_right", "行尾" to "cursor_line_end"),
-            listOf(null, "⌫" to "delete_backward", "↓" to "cursor_down", "⌦" to "delete_forward", null),
-        ).forEachIndexed { rowIndex, row ->
-            val line = LinearLayout(context).apply {
-                orientation = HORIZONTAL
-                gravity = android.view.Gravity.CENTER
-            }
-            row.forEachIndexed { columnIndex, cell ->
-                if (cell == null) {
-                    line.addView(View(context), LayoutParams(0, LayoutParams.MATCH_PARENT, 1f))
-                } else {
-                    val (label, action) = cell
-                    val repeating = action.startsWith("cursor_") || action.startsWith("delete_")
-                    val key = key(label, action, repeating)
-                    line.addView(key, LayoutParams(0, LayoutParams.MATCH_PARENT, 1f).apply {
-                        val left = if (columnIndex == 0) 0 else 1
-                        val right = if (columnIndex == row.lastIndex) 0 else 1
-                        setMargins(dp(left), dp(2), dp(right), dp(2))
-                    })
-                }
-            }
-            addView(line, LayoutParams(LayoutParams.MATCH_PARENT, 0, 1f).apply {
-                if (rowIndex == 2) topMargin = dp(1)
-            })
+
+        val upper = LinearLayout(context).apply { orientation = HORIZONTAL }
+        val directions = LinearLayout(context).apply { orientation = HORIZONTAL }
+        directions.addView(key("‹", "cursor_left", true), cellParams(3f))
+        val middle = LinearLayout(context).apply {
+            orientation = VERTICAL
+            addView(key("⌃", "cursor_up", true), rowParams())
+            addView(key("选择", "selection_toggle", false), rowParams())
+            addView(key("⌄", "cursor_down", true), rowParams())
         }
+        directions.addView(middle, LayoutParams(0, LayoutParams.MATCH_PARENT, 4f))
+        directions.addView(key("›", "cursor_right", true), cellParams(3f))
+        upper.addView(directions, LayoutParams(0, LayoutParams.MATCH_PARENT, 7f))
+
+        val actions = LinearLayout(context).apply {
+            orientation = VERTICAL
+            val selectionAction = FrameLayout(context).apply {
+                addView(key("全选", "select_all", false), FrameLayout.LayoutParams(
+                    LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
+                addView(key("剪切", "cut", false), FrameLayout.LayoutParams(
+                    LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
+            }
+            addView(selectionAction, rowParams())
+            addView(key("复制", "copy", false), rowParams())
+            addView(key("粘贴", "paste", false), rowParams())
+        }
+        upper.addView(actions, LayoutParams(0, LayoutParams.MATCH_PARENT, 3f))
+        addView(upper, LayoutParams(LayoutParams.MATCH_PARENT, 0, 3f))
+
+        val bottom = LinearLayout(context).apply {
+            orientation = HORIZONTAL
+            addView(key("首", "cursor_home", false), cellParams(3.5f))
+            addView(key("尾", "cursor_end", false), cellParams(3.5f))
+            addView(key("退格", "delete_backward", true), cellParams(3f))
+        }
+        addView(bottom, LayoutParams(LayoutParams.MATCH_PARENT, 0, 1f))
         updateSelectionAppearance()
     }
 
@@ -72,19 +83,8 @@ internal class TextEditingPanel(context: Context) : LinearLayout(context) {
         super.onDetachedFromWindow()
     }
 
-    private fun actionRow() = LinearLayout(context).apply {
-        orientation = HORIZONTAL
-        gravity = android.view.Gravity.CENTER
-        listOf("全选" to "select_all", "剪切" to "cut", "复制" to "copy", "粘贴" to "paste")
-            .forEachIndexed { index, (label, action) ->
-                addView(key(label, action, repeatable = false),
-                    LayoutParams(0, LayoutParams.MATCH_PARENT, 1f).apply {
-                        val left = if (index == 0) 0 else 2
-                        val right = if (index == 3) 0 else 2
-                        setMargins(dp(left), dp(2), dp(right), dp(2))
-                    })
-            }
-    }
+    private fun cellParams(weight: Float) = LayoutParams(0, LayoutParams.MATCH_PARENT, weight)
+    private fun rowParams() = LayoutParams(LayoutParams.MATCH_PARENT, 0, 1f)
 
     private fun key(label: String, action: String, repeatable: Boolean): EditorActionKey {
         val description = when (action) {
@@ -129,7 +129,9 @@ internal class TextEditingPanel(context: Context) : LinearLayout(context) {
             }
             contentDescription = if (selectionMode) "退出选择模式" else if (hasSelection) "结束文本选择" else "选择模式"
         }
-        controls.values.filter { it.action != "selection_toggle" }.forEach { it.isSelected = false }
+        controls["select_all"]?.visibility = if (hasSelection) GONE else VISIBLE
+        controls["cut"]?.visibility = if (hasSelection) VISIBLE else GONE
+        controls["copy"]?.isEnabled = hasSelection
     }
 
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density + .5f).toInt()
@@ -154,14 +156,23 @@ internal class TextEditingPanel(context: Context) : LinearLayout(context) {
                 handler.postDelayed(this, REPEAT_INTERVAL_MS)
             }
         }
+        private val iconPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            strokeCap = Paint.Cap.ROUND
+            strokeJoin = Paint.Join.ROUND
+        }
+        private val drawsIcon = action.startsWith("cursor_") || action == "delete_backward"
 
         init {
-            text = label
+            text = if (drawsIcon) "" else label
             contentDescription = description
             gravity = android.view.Gravity.CENTER
             includeFontPadding = false
-            setTextColor(0xFF263240.toInt())
-            val maxTextSize = if (label.length == 1 && label[0] in "↑↓←→⌫⌦") 26 else 13
+            setTextColor(ColorStateList(
+                arrayOf(intArrayOf(-android.R.attr.state_enabled), intArrayOf(android.R.attr.state_selected), intArrayOf()),
+                intArrayOf(0xFF9CA5B0.toInt(), 0xFF174F7F.toInt(), 0xFF263240.toInt())
+            ))
+            val maxTextSize = 14
             textSize = maxTextSize.toFloat()
             maxLines = 1
             if (Build.VERSION.SDK_INT >= 26) {
@@ -170,16 +181,18 @@ internal class TextEditingPanel(context: Context) : LinearLayout(context) {
             isClickable = true
             isFocusable = false
             minHeight = 0
+            setPadding(dp(2), dp(2), dp(2), dp(2))
             background = buttonBackground(selected = false)
         }
 
         override fun setSelected(selected: Boolean) {
+            if (isSelected == selected && background != null) return
             super.setSelected(selected)
             background = buttonBackground(selected)
-            setTextColor(if (selected) 0xFF174F7F.toInt() else 0xFF263240.toInt())
         }
 
         override fun onTouchEvent(event: MotionEvent): Boolean {
+            if (!isEnabled) return false
             when (event.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
                     isPressed = true
@@ -217,8 +230,51 @@ internal class TextEditingPanel(context: Context) : LinearLayout(context) {
         }
 
         override fun performClick(): Boolean {
+            if (!isEnabled) return false
             super.performClick()
             return true
+        }
+
+        override fun onDraw(canvas: Canvas) {
+            super.onDraw(canvas)
+            if (!drawsIcon) return
+            val side = minOf(dp(28).toFloat(), width * .5f, height * .5f)
+            val saved = canvas.save()
+            canvas.translate((width - side) / 2, (height - side) / 2)
+            canvas.scale(side / 24f, side / 24f)
+            iconPaint.color = if (isEnabled) 0xFF404958.toInt() else 0xFF9CA5B0.toInt()
+            iconPaint.strokeWidth = 2f
+            fun line(x1: Float, y1: Float, x2: Float, y2: Float) = canvas.drawLine(x1, y1, x2, y2, iconPaint)
+            when (action) {
+                "cursor_up", "cursor_down", "cursor_left", "cursor_right" -> {
+                    canvas.save()
+                    canvas.rotate(when (action) {
+                        "cursor_right" -> 90f
+                        "cursor_down" -> 180f
+                        "cursor_left" -> 270f
+                        else -> 0f
+                    }, 12f, 12f)
+                    line(6f, 15f, 12f, 9f)
+                    line(12f, 9f, 18f, 15f)
+                    canvas.restore()
+                }
+                "cursor_home", "cursor_end" -> {
+                    if (action == "cursor_end") { canvas.translate(24f, 0f); canvas.scale(-1f, 1f) }
+                    line(5f, 5f, 5f, 19f)
+                    line(17f, 6f, 11f, 12f)
+                    line(11f, 12f, 17f, 18f)
+                }
+                "delete_backward" -> {
+                    val path = android.graphics.Path().apply {
+                        moveTo(9f, 5f); lineTo(21f, 5f); lineTo(21f, 19f)
+                        lineTo(9f, 19f); lineTo(3f, 12f); close()
+                    }
+                    canvas.drawPath(path, iconPaint)
+                    line(12f, 9f, 18f, 15f)
+                    line(18f, 9f, 12f, 15f)
+                }
+            }
+            canvas.restoreToCount(saved)
         }
 
         fun setRepeatListener(listener: () -> Unit) { repeatListener = listener }
@@ -235,9 +291,9 @@ internal class TextEditingPanel(context: Context) : LinearLayout(context) {
         private fun buttonBackground(selected: Boolean) = RippleDrawable(
             ColorStateList.valueOf(0x263F688C),
             GradientDrawable().apply {
-                setColor(if (selected) 0xFFD1E2F4.toInt() else 0xFFF7F8FA.toInt())
-                cornerRadius = dp(9).toFloat()
-                setStroke(dp(1), if (selected) 0xFF80A9CE.toInt() else 0xFFD4DCE5.toInt())
+                setColor(if (selected) 0xFFD1E2F4.toInt() else Color.TRANSPARENT)
+                cornerRadius = dp(3).toFloat()
+                setStroke(dp(1), 0xFFD4DCE5.toInt())
             }, null,
         )
 

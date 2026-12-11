@@ -131,6 +131,33 @@ class KeyboardToolsDeviceTest {
         instrumentation.runOnMainSync { assertTrue("Tools must retain editor focus", editor().hasFocus()) }
     }
 
+    private fun assertTextEditorLayout() {
+        fun control(description: String) = device.wait(Until.findObject(By.desc(description)), 5000)
+            ?: error("Missing editor control: $description")
+        val left = control("光标向左").visibleBounds
+        val right = control("光标向右").visibleBounds
+        val up = control("光标向上").visibleBounds
+        val down = control("光标向下").visibleBounds
+        val select = control("选择模式").visibleBounds
+        val all = control("全选").visibleBounds
+        val copy = control("复制").visibleBounds
+        val paste = control("粘贴").visibleBounds
+        val delete = control("退格").visibleBounds
+        val home = control("移到全文开头").visibleBounds
+        val end = control("移到全文末尾").visibleBounds
+        assertEquals("Left fills the direction area's height", up.top, left.top)
+        assertEquals("Left fills the direction area's height", down.bottom, left.bottom)
+        assertEquals("Right fills the direction area's height", left.height(), right.height())
+        assertTrue("Up, Select and Down form the middle column",
+            up.bottom <= select.top && select.bottom <= down.top && up.left == select.left && select.left == down.left)
+        assertTrue("Selection, copy and paste form a right column",
+            all.left == copy.left && copy.left == paste.left && all.bottom <= copy.top && copy.bottom <= paste.top)
+        assertTrue("Document controls form the bottom row", home.top >= left.bottom && end.top == home.top)
+        assertTrue("Backspace sits below the right action column", kotlin.math.abs(paste.left - delete.left) <= 1)
+        assertFalse("Copy is disabled without a selection", control("复制").isEnabled)
+        assertFalse("Cut replaces Select All only when there is a selection", device.hasObject(By.desc("剪切")))
+    }
+
     private fun screenshot(name: String) {
         val dir = File(target.getExternalFilesDir(null), "aeix-tests").apply { mkdirs() }
         device.takeScreenshot(File(dir, "tools-" + name + ".png"))
@@ -254,7 +281,12 @@ class KeyboardToolsDeviceTest {
 
             setText("编辑测试")
             tap("文本编辑")
+            assertTextEditorLayout()
             tap("全选")
+            assertNotNull("Selected text exposes Cut in the top-right slot",
+                device.wait(Until.findObject(By.desc("剪切")), 5000))
+            assertFalse("Cut replaces Select All without adding a row", device.hasObject(By.desc("全选")))
+            screenshot("text-edit-selection-portrait")
             tap("复制")
             tap("剪切")
             await("Cut should remove selected text") { text().isEmpty() }
@@ -278,10 +310,8 @@ class KeyboardToolsDeviceTest {
             }
             tap("移到全文末尾")
             tap("光标向左")
-            tap("删除光标后的字符")
-            await("Forward deletion follows cursor movement") { text() == "编辑测" }
             tap("退格")
-            await("Backward deletion acts on current editor") { text() == "编辑" }
+            await("Backward deletion follows the current cursor") { text() == "编辑试" }
             assertGeometry(portrait)
             screenshot("text-edit-portrait")
             setText("abcdef")
@@ -297,10 +327,6 @@ class KeyboardToolsDeviceTest {
             await("Document start should reach the beginning") { selection() == (0 to 0) }
             tap("移到全文末尾")
             await("Document end should reach the end") { selection() == (11 to 11) }
-            tap("移到行首")
-            await("Line start should retain the current line") { selection() == (8 to 8) }
-            tap("移到行尾")
-            await("Line end should retain the current line") { selection() == (11 to 11) }
             tap("光标向上")
             await("Up should move to the previous text line") { selection().second in 4..7 }
             tap("光标向下")
@@ -378,6 +404,7 @@ class KeyboardToolsDeviceTest {
                 "输入方式" to "input-mode", "文本编辑" to "text-edit")) {
                 tap(description)
                 assertGeometry(landscape)
+                if (name == "text-edit") assertTextEditorLayout()
                 screenshot(name + "-landscape")
                 tap(description)
                 assertTrue("Tapping the same toolbar icon should close " + name,
