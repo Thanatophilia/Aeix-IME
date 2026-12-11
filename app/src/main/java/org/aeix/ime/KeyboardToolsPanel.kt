@@ -247,7 +247,7 @@ internal class KeyboardToolsPanel(context: Context) : FrameLayout(context) {
                 }
 
                 override fun onBindViewHolder(holder: ClipboardHolder, position: Int) {
-                    bindClipboardCard(holder.view, visibleEntries[position], position)
+                    bindClipboardCard(holder.card, visibleEntries[position], position)
                 }
 
                 override fun getItemCount(): Int = visibleEntries.size
@@ -301,7 +301,7 @@ internal class KeyboardToolsPanel(context: Context) : FrameLayout(context) {
         }
     }
 
-    private class ClipboardHolder(val view: View) : RecyclerView.ViewHolder(view)
+    private class ClipboardHolder(val card: LinearLayout) : RecyclerView.ViewHolder(card)
 
     private fun clipboardCardBackground() = GradientDrawable().apply {
         setColor(0xFFF0F2F5.toInt())
