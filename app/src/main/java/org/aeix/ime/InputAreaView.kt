@@ -21,6 +21,7 @@ internal class InputAreaView(context: Context, private val keyboard: AeixKeyboar
     private val candidateActions = CandidateActionMenu(context)
     internal val isCandidateMenuShown get() = candidateActions.visibility == View.VISIBLE
     internal val isToolPanelShown get() = tools.visibility == View.VISIBLE
+    internal fun isShowingToolPage(page: KeyboardToolPage) = tools.isShowing(page)
     internal fun dismissCandidateMenu() = candidateActions.dismiss()
 
     internal var onCandidateDrawerTranslation: ((Float) -> Unit)? = null
@@ -119,11 +120,13 @@ internal class InputAreaView(context: Context, private val keyboard: AeixKeyboar
         candidates.setInputEnabled(false)
         tools.show(page, clipboard, chinese, schema, restrictClipboardAndEditing, directInputOnly)
         tools.bringToFront()
+        topBar.setToolsShown(true)
     }
 
     fun hideTools() {
         if (!isToolPanelShown) return
         tools.visibility = View.GONE
+        topBar.setToolsShown(false)
         candidates.translationY = 0f
         keyboard.visibility = if (candidatePageExpanded) View.GONE else View.VISIBLE
         candidates.visibility = if (candidatePageExpanded) View.VISIBLE else View.GONE
@@ -187,6 +190,7 @@ internal class InputAreaView(context: Context, private val keyboard: AeixKeyboar
         candidates.translationY = 0f
         candidates.visibility = View.GONE
         tools.visibility = View.GONE
+        topBar.setToolsShown(false)
         keyboard.visibility = View.VISIBLE
         keyboard.setInputEnabled(true)
         candidates.setInputEnabled(true)

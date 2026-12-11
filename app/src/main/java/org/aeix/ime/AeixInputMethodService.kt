@@ -189,7 +189,7 @@ class AeixInputMethodService : InputMethodService() {
                 candidatePageExpanded = false
                 renderComposition()
             }
-            it.onTool = ::showToolPage
+            it.onTool = ::toggleToolPage
             it.onHideKeyboard = {
                 keyboard?.cancelPendingInputEvents()
                 expandedCandidates?.cancelPendingInputEvents()
@@ -466,6 +466,14 @@ class AeixInputMethodService : InputMethodService() {
         if (action == KeyAction.DELETE && text == "repeat" &&
             pending.any { it is Command.Key && it.action == KeyAction.DELETE && it.text == "repeat" }) return
         enqueue(Command.Key(action, text))
+    }
+
+    private fun toggleToolPage(page: KeyboardToolPage) {
+        val area = inputArea ?: return
+        if (area.isShowingToolPage(page)) {
+            area.hideTools()
+            renderComposition()
+        } else showToolPage(page)
     }
 
     private fun showToolPage(page: KeyboardToolPage) {

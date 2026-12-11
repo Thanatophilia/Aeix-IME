@@ -68,42 +68,17 @@ internal class KeyboardToolsPanel(context: Context) : FrameLayout(context) {
         if (visibility == VISIBLE && currentPage == KeyboardToolPage.CLIPBOARD) render()
     }
 
+    fun isShowing(page: KeyboardToolPage): Boolean = visibility == VISIBLE && currentPage == page
+
     private fun render() {
         emojiGrid = null
         body.removeAllViews()
-        body.addView(header(), LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, dp(40)))
         when (currentPage) {
             KeyboardToolPage.MORE -> renderMore()
             KeyboardToolPage.EMOJI -> renderEmoji()
             KeyboardToolPage.CLIPBOARD -> renderClipboard()
             KeyboardToolPage.INPUT_MODE -> renderInputModes()
             KeyboardToolPage.TEXT_EDIT -> renderTextEditing()
-        }
-    }
-
-    private fun header(): View = LinearLayout(context).apply {
-        orientation = LinearLayout.HORIZONTAL
-        gravity = Gravity.CENTER_VERTICAL
-        setPadding(dp(4), 0, dp(8), 0)
-        addView(action("‹", "返回键盘") { onClose() }, LinearLayout.LayoutParams(dp(48), LayoutParams.MATCH_PARENT))
-        addView(TextView(context).apply {
-            text = when (currentPage) {
-                KeyboardToolPage.MORE -> "更多"
-                KeyboardToolPage.EMOJI -> "表情"
-                KeyboardToolPage.CLIPBOARD -> "剪贴板"
-                KeyboardToolPage.INPUT_MODE -> "输入方式"
-                KeyboardToolPage.TEXT_EDIT -> "文本编辑"
-            }
-            textSize = 16f
-            setTextColor(0xFF20242A.toInt())
-            gravity = Gravity.CENTER_VERTICAL
-        }, LinearLayout.LayoutParams(0, LayoutParams.MATCH_PARENT, 1f))
-        if (currentPage == KeyboardToolPage.CLIPBOARD && clipboardEntries.isNotEmpty()) {
-            addView(action("清空", "清空剪贴板历史") {
-                clipboardEntries = emptyList()
-                onEditorAction("clear_clipboard")
-                render()
-            }, LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.MATCH_PARENT))
         }
     }
 
@@ -183,6 +158,16 @@ internal class KeyboardToolsPanel(context: Context) : FrameLayout(context) {
         val list = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(8), dp(4), dp(8), dp(8))
+        }
+        if (clipboardEntries.isNotEmpty()) {
+            list.addView(LinearLayout(context).apply {
+                gravity = Gravity.END
+                addView(action("清空", "清空剪贴板历史") {
+                    clipboardEntries = emptyList()
+                    onEditorAction("clear_clipboard")
+                    render()
+                }, LinearLayout.LayoutParams(dp(64), dp(40)))
+            })
         }
         if (clipboardEntries.isEmpty()) {
             list.addView(TextView(context).apply {

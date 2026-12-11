@@ -15,7 +15,7 @@ Build an Android input method with an independent, customizable keyboard fronten
 - Keep the idle toolbar and active candidate row in the same permanent top-bar slot. The preedit remains a separate floating popup above that area.
 - Validate behavior on real Android IME windows, in portrait and landscape, with gesture and three-button navigation.
 
-## Current baseline: v0.7.0
+## Current baseline: v0.7.1
 
 The previous tagged release is v0.2.3. The current implementation redesigns the expanded candidate page as a scrollable browser over Rime's full candidate sequence.
 
@@ -123,6 +123,10 @@ Prediction quality and candidate-count tuning are postponed for now, per the pro
 - Text editing uses the focused editor connection for selection, copy, cut, paste, caret movement, and deletion.
 - Panels replace the key area while keeping the top-bar and editor geometry fixed. Rime composition stays active while browsing; inserted text or mode changes are ordered after its resolution.
 - Android device checks cover panel layout, emoji and clipboard insertion, text editing, input-mode changes, composition continuity, and portrait/landscape geometry.
+
+## Completed in v0.7.1: toggle panels from their toolbar icons
+
+The toolbar remains visible while tools are open, including during composition. Tapping the active tool icon closes its panel; tapping a different icon switches panels. The existing More icon toggles the secondary menu. The redundant panel title and return row are removed, preserving more room for content. Closing a panel restores the letter keys or expanded candidate page, without changing the pinyin or keyboard geometry.
 
 ## Next: validate the everyday typing experience
 

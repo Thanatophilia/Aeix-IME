@@ -65,6 +65,19 @@ internal class KeyboardTopBar(context: Context) : FrameLayout(context) {
     private var displayedState: RimeState? = null
     private var displayedPredictions: List<String> = emptyList()
     private var predictionContext = ""
+    private var toolsShown = false
+    private var showingCandidates = false
+
+    fun setToolsShown(shown: Boolean) {
+        toolsShown = shown
+        updateRowVisibility()
+    }
+
+    private fun updateRowVisibility() {
+        toolbar.visibility = if (toolsShown || !showingCandidates) VISIBLE else GONE
+        candidateRow.visibility = if (!toolsShown && showingCandidates) VISIBLE else GONE
+    }
+
     init {
         isFocusable = false
         contentDescription = "Aeix top bar"
@@ -88,8 +101,8 @@ internal class KeyboardTopBar(context: Context) : FrameLayout(context) {
         clipboardTool.alpha = if (sensitiveToolsAllowed) 1f else .4f
         textEditTool.isEnabled = sensitiveToolsAllowed
         textEditTool.alpha = if (sensitiveToolsAllowed) 1f else .4f
-        toolbar.visibility = if (composing || showingPredictions) GONE else VISIBLE
-        candidateRow.visibility = if (composing || showingPredictions) VISIBLE else GONE
+        showingCandidates = composing || showingPredictions
+        updateRowVisibility()
         candidateRow.contentDescription = if (showingPredictions) "Aeix next-character predictions" else "Aeix candidates"
         val visibleValues = if (composing) state!!.candidates else if (showingPredictions) predictions else emptyList()
         val contentChanged = if (composing) {

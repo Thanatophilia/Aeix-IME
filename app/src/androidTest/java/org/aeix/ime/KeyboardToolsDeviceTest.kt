@@ -155,25 +155,36 @@ class KeyboardToolsDeviceTest {
             assertFalse("Settings belong in the secondary menu", device.hasObject(By.desc("输入法设置")))
             tap("更多工具")
             assertNotNull(device.wait(Until.findObject(By.desc("输入法设置")), 5000))
+            assertFalse("Tool panels should not add a return-to-keyboard button",
+                device.hasObject(By.desc("返回键盘")))
+            assertFalse("The secondary menu should not add a redundant More title",
+                device.hasObject(By.text("更多")))
             assertGeometry(portrait)
             screenshot("secondary-menu-portrait")
-            device.pressBack()
+            tap("更多工具")
             assertNotNull(device.wait(Until.findObject(By.desc("Aeix keyboard")), 5000))
 
             tap("表情")
             assertGeometry(portrait)
+            assertNotNull("The active tool toolbar should stay available while a panel is open",
+                device.wait(Until.findObject(By.desc("Aeix toolbar")), 5000))
+            assertTrue("The candidate row should give way to the tool toolbar", device.wait(Until.gone(By.desc("Aeix candidates")), 5000))
             screenshot("emoji-portrait")
+            tap("表情")
+            assertTrue("Tapping the active toolbar icon should close its panel",
+                device.wait(Until.gone(By.desc("Aeix tools panel")), 5000))
+            tap("表情")
             tap("表情 😀 grinning face")
             await("Emoji must insert into the current editor") { text() == "😀" }
             assertGeometry(portrait)
             tap("表情")
             assertNotNull("Recently used emoji should remain available",
                 device.wait(Until.findObject(By.desc("表情 😀 grinning face")), 5000))
-            device.pressBack()
+            tap("表情")
 
             tap("剪贴板")
             if (device.hasObject(By.desc("清空剪贴板历史"))) tap("清空剪贴板历史")
-            device.pressBack()
+            tap("剪贴板")
             val clipboard = target.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
             instrumentation.runOnMainSync { clipboard.setPrimaryClip(ClipData.newPlainText("tools-test", "剪贴板测试")) }
             device.waitForIdle()
@@ -186,7 +197,7 @@ class KeyboardToolsDeviceTest {
             tap("剪贴板")
             tap("删除剪贴板 1")
             assertNotNull(device.wait(Until.findObject(By.text("复制的文本会显示在这里")), 5000))
-            device.pressBack()
+            tap("剪贴板")
 
             setText("编辑测试")
             tap("文本编辑")
@@ -203,7 +214,7 @@ class KeyboardToolsDeviceTest {
             await("Backward deletion acts on current editor") { text() == "编辑" }
             assertGeometry(portrait)
             screenshot("text-edit-portrait")
-            device.pressBack()
+            tap("文本编辑")
 
             chooseMode("小鹤双拼")
             await("Mode panel should update the active schema") { InputModePrefs.getSchema(target) == InputModePrefs.FLYPY_SCHEMA }
@@ -212,8 +223,18 @@ class KeyboardToolsDeviceTest {
             assertNotNull(device.wait(Until.findObject(By.desc("候选 1 你好")), 90000))
             tap("更多工具")
             assertGeometry(portrait)
-            device.pressBack()
-            assertNotNull("Browsing tools must preserve composition", device.wait(Until.findObject(By.desc("候选 1 你好")), 5000))
+            tap("更多工具")
+            assertTrue("More should close its own page during composition",
+                device.wait(Until.gone(By.desc("Aeix tools panel")), 5000))
+            tap("更多工具")
+            assertNotNull("The toolbar should be restored while a tool panel overlays composition",
+                device.wait(Until.findObject(By.desc("Aeix toolbar")), 5000))
+            tap("表情")
+            assertNotNull("The Emoji icon should switch from the secondary menu to its tool panel",
+                device.wait(Until.findObject(By.desc("表情分类 最近使用")), 5000))
+            tap("表情")
+            assertNotNull("The candidate row should return after closing a tool panel",
+                device.wait(Until.findObject(By.desc("候选 1 你好")), 5000))
             tap("候选 1 你好")
             await("Xiaohe should work after a tool closes") { text() == "你好" }
             chooseMode("全拼")
@@ -251,7 +272,7 @@ class KeyboardToolsDeviceTest {
             assertFalse("Password fields must hide clipboard history", hasPanelAction("剪贴板"))
             tap("输入方式")
             assertFalse("Password fields should not offer Chinese composition", device.hasObject(By.desc("小鹤双拼")))
-            device.pressBack()
+            tap("输入方式")
             instrumentation.runOnMainSync {
                 editor().apply {
                     inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE
@@ -271,7 +292,9 @@ class KeyboardToolsDeviceTest {
                 tap(description)
                 assertGeometry(landscape)
                 screenshot(name + "-landscape")
-                device.pressBack()
+                tap(description)
+                assertTrue("Tapping the same toolbar icon should close " + name,
+                    device.wait(Until.gone(By.desc("Aeix tools panel")), 5000))
                 assertNotNull(device.wait(Until.findObject(By.desc("Aeix keyboard")), 5000))
             }
             assertEquals("abc", text())
