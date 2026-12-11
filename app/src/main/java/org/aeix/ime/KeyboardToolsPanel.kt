@@ -46,6 +46,7 @@ internal class KeyboardToolsPanel(context: Context) : FrameLayout(context) {
     private var directInputOnly = false
     private var emojiCategory = "最近使用"
     private var textEditing: TextEditingPanel? = null
+    private var selectionMode = false
     private var selectionActive = false
     private val emoji = loadEmoji(context)
     private val emojiCategories = listOf("最近使用") + emoji.map { it.category }.distinct()
@@ -80,7 +81,7 @@ internal class KeyboardToolsPanel(context: Context) : FrameLayout(context) {
 
     fun setInputEnabled(enabled: Boolean) {
         if (!enabled) {
-            textEditing?.cancelPendingInputEvents()
+            textEditing?.cancelRepeatingInput()
             onTextEditingClosed()
         }
         if (!enabled && inputEnabled) {
@@ -98,7 +99,7 @@ internal class KeyboardToolsPanel(context: Context) : FrameLayout(context) {
 
     private fun render() {
         emojiGrid = null
-        textEditing?.cancelPendingInputEvents()
+        textEditing?.cancelRepeatingInput()
         textEditing = null
         body.removeAllViews()
         when (currentPage) {

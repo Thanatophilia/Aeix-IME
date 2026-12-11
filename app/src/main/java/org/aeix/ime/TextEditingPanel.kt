@@ -67,8 +67,12 @@ internal class TextEditingPanel(context: Context) : LinearLayout(context) {
         updateSelectionAppearance()
     }
 
+    fun cancelRepeatingInput() {
+        controls.values.forEach(EditorActionKey::cancelRepeat)
+    }
+
     override fun onDetachedFromWindow() {
-        cancelPendingInputEvents()
+        cancelRepeatingInput()
         super.onDetachedFromWindow()
     }
 
@@ -212,13 +216,9 @@ internal class TextEditingPanel(context: Context) : LinearLayout(context) {
             return true
         }
 
-        override fun cancelPendingInputEvents() {
-            stopRepeating()
-            super.cancelPendingInputEvents()
-        }
-
         fun setRepeatListener(listener: () -> Unit) { repeatListener = listener }
         fun setOnRepeatStoppedListener(listener: () -> Unit) { repeatStoppedListener = listener }
+        fun cancelRepeat() { stopRepeating() }
 
         private fun stopRepeating() {
             handler.removeCallbacks(repeatRunnable)
