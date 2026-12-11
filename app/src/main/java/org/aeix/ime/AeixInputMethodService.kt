@@ -848,8 +848,8 @@ class AeixInputMethodService : InputMethodService() {
                             (getSystemService(INPUT_METHOD_SERVICE) as InputMethodManager).showInputMethodPicker()
                         }
                     }
+                    inputArea?.setTextSelectionState(editorSelectionMode, editorHasSelection)
                 }
-                if (!command.repeat) inputArea?.setTextSelectionState(editorSelectionMode, editorHasSelection)
                 if (command.action == "input_method_picker" && chineseMode && state?.input?.isNotEmpty() == true) {
                     engine!!.finish(true) { result -> accept(result) { edit() } }
                 } else if (command.action == "input_method_picker") {

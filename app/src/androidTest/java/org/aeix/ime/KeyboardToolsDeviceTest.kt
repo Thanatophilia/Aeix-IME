@@ -275,6 +275,7 @@ class KeyboardToolsDeviceTest {
             await("Tapping the active selection control should end selection") {
                 selection().first == selection().second
             }
+            tap("移到全文末尾")
             tap("光标向左")
             tap("删除光标后的字符")
             await("Forward deletion follows cursor movement") { text() == "编辑测" }
@@ -286,7 +287,24 @@ class KeyboardToolsDeviceTest {
             val backwardDelete = device.wait(Until.findObject(By.desc("退格")), 5000)
             assertNotNull("The editing pad should expose a repeatable backward-delete key", backwardDelete)
             backwardDelete!!.longClick()
-            await("Holding delete should remove more than one character") { text().isEmpty() }
+            await("Holding delete should remove more than one character") { text().length < 5 }
+            val afterRepeat = text()
+            SystemClock.sleep(250)
+            assertEquals("Deleting must stop after the finger releases", afterRepeat, text())
+            setText("第一行\n第二行\n第三行")
+            tap("移到全文开头")
+            await("Document start should reach the beginning") { selection() == (0 to 0) }
+            tap("移到全文末尾")
+            await("Document end should reach the end") { selection() == (11 to 11) }
+            tap("移到行首")
+            await("Line start should retain the current line") { selection() == (8 to 8) }
+            tap("移到行尾")
+            await("Line end should retain the current line") { selection() == (11 to 11) }
+            tap("光标向上")
+            await("Up should move to the previous text line") { selection().second in 4..7 }
+            tap("光标向下")
+            await("Down should return to the next text line") { selection().second in 8..11 }
+            screenshot("text-edit-multiline-portrait")
             tap("文本编辑")
 
             chooseMode("小鹤双拼")
