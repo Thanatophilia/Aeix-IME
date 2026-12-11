@@ -822,7 +822,9 @@ class AeixInputMethodService : InputMethodService() {
                             connection.performContextMenuAction(android.R.id.paste)
                         }
                         "selection_toggle" -> {
-                            if (editorHasSelection) {
+                            val currentSelection = connection.getSelectedText(0)
+                            val hasSelectionNow = currentSelection?.isNotEmpty() ?: editorHasSelection
+                            if (hasSelectionNow) {
                                 editorSelectionMode = false
                                 if (editorSelectionEnd >= 0) connection.setSelection(editorSelectionEnd, editorSelectionEnd)
                             } else {

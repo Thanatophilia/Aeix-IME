@@ -260,6 +260,7 @@ class KeyboardToolsDeviceTest {
             await("Cut should remove selected text") { text().isEmpty() }
             tap("粘贴")
             await("Paste should restore copied text") { text() == "编辑测试" }
+            setText("编辑测试")
             assertNotNull("The editor pad should show vertical cursor movement",
                 device.wait(Until.findObject(By.desc("光标向上")), 5000))
             assertNotNull("The editor pad should offer line and document navigation",

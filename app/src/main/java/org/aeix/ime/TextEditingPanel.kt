@@ -122,7 +122,11 @@ internal class TextEditingPanel(context: Context) : LinearLayout(context) {
         controls["selection_toggle"]?.apply {
             val active = selectionMode || hasSelection
             isSelected = active
-            text = if (selectionMode) "取消选择" else "选择"
+            text = when {
+                selectionMode -> "取消选择"
+                hasSelection -> "取消选区"
+                else -> "选择"
+            }
             contentDescription = if (selectionMode) "退出选择模式" else if (hasSelection) "结束文本选择" else "选择模式"
         }
         controls.values.filter { it.action != "selection_toggle" }.forEach { it.isSelected = false }
