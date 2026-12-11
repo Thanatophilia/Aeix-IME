@@ -11,6 +11,7 @@ import android.view.inputmethod.InputMethodManager
 import android.view.inspector.WindowInspector
 import android.widget.EditText
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.recyclerview.widget.RecyclerView
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
 import androidx.test.uiautomator.UiDevice
