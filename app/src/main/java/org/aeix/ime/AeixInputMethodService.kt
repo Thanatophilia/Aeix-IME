@@ -3,6 +3,7 @@ package org.aeix.ime
 import android.inputmethodservice.InputMethodService
 import android.os.Build
 import android.view.KeyEvent
+import android.view.KeyCharacterMap
 import android.view.View
 import android.view.ViewGroup
 import android.view.ViewTreeObserver
@@ -71,13 +72,16 @@ class AeixInputMethodService : InputMethodService() {
         data class SelectPrediction(val context: String, val candidate: String) : Command
         data class InsertText(val text: String) : Command
         data class SelectInputMode(val chinese: Boolean, val schema: String) : Command
-        data class EditText(val action: String) : Command
+        data class EditText(val action: String, val repeat: Boolean = false) : Command
     }
     private val pending = ArrayDeque<Command>()
     private val sessionClipboard = SessionClipboard()
     private var clipboardManager: ClipboardManager? = null
     private var clipboardListener: ClipboardManager.OnPrimaryClipChangedListener? = null
     private var passwordEditor = false
+    private var editorHasSelection = false
+    private var editorSelectionMode = false
+    private var editorSelectionEnd = -1
 
     override fun onCreate() {
         super.onCreate()
@@ -209,6 +213,14 @@ class AeixInputMethodService : InputMethodService() {
         tools.onClipboardPin = { sessionClipboard.pin(it); inputArea.refreshClipboard(sessionClipboard.entries()) }
         tools.onClipboardDelete = { sessionClipboard.delete(it); inputArea.refreshClipboard(sessionClipboard.entries()) }
         tools.onEditorAction = ::handleToolEditorAction
+        tools.onRepeatEditorAction = { action -> enqueue(Command.EditText(action, repeat = true)) }
+        tools.onEditorRepeatStopped = {
+            pending.removeAll { it is Command.EditText && it.repeat }
+        }
+        tools.onTextEditingClosed = {
+            editorSelectionMode = false
+            inputArea.setTextSelectionState(false, editorHasSelection)
+        }
         preeditPopup = PreeditPopup(inputArea).also {
             it.onRetry = { if (engineError) startEngine() }
             it.setActive(inputViewActive)
@@ -300,6 +312,9 @@ class AeixInputMethodService : InputMethodService() {
     override fun onFinishInputView(finishingInput: Boolean) {
         candidateMenuBackTracking = false
         inputViewActive = false
+        editorHasSelection = false
+        editorSelectionMode = false
+        editorSelectionEnd = -1
         candidatePageExpanded = false
         preeditPopup?.setActive(false)
         keyboard?.cancelPendingInputEvents()
@@ -352,6 +367,9 @@ class AeixInputMethodService : InputMethodService() {
     override fun onStartInput(attribute: EditorInfo, restarting: Boolean) {
         super.onStartInput(attribute, restarting)
         resetComposition()
+        editorHasSelection = false
+        editorSelectionMode = false
+        editorSelectionEnd = -1
         val inputClass = attribute.inputType and InputType.TYPE_MASK_CLASS
         val variation = attribute.inputType and InputType.TYPE_MASK_VARIATION
         asciiEditor = inputClass != InputType.TYPE_CLASS_TEXT || variation in listOf(
@@ -382,6 +400,9 @@ class AeixInputMethodService : InputMethodService() {
 
     override fun onUpdateSelection(oldSelStart: Int, oldSelEnd: Int, newSelStart: Int, newSelEnd: Int, candidatesStart: Int, candidatesEnd: Int) {
         super.onUpdateSelection(oldSelStart, oldSelEnd, newSelStart, newSelEnd, candidatesStart, candidatesEnd)
+        editorHasSelection = newSelStart >= 0 && newSelEnd >= 0 && newSelStart != newSelEnd
+        editorSelectionEnd = newSelEnd.takeIf { it >= 0 } ?: -1
+        inputArea?.setTextSelectionState(editorSelectionMode, editorHasSelection)
         if (state?.input?.isNotEmpty() == true && candidatesStart >= 0 &&
             (newSelStart != candidatesEnd || newSelEnd != candidatesEnd)) resetComposition()
         if (state?.input.isNullOrEmpty() && predictionContext.isNotEmpty()) {
@@ -786,15 +807,36 @@ class AeixInputMethodService : InputMethodService() {
                     predictionContext = ""
                     invalidatePredictions()
                     when (command.action) {
-                        "select_all" -> connection.performContextMenuAction(android.R.id.selectAll)
+                        "select_all" -> {
+                            editorSelectionMode = true
+                            connection.performContextMenuAction(android.R.id.selectAll)
+                        }
                         "copy", "cut" -> {
+                            editorSelectionMode = false
                             if (!passwordEditor) connection.getSelectedText(0)?.toString()?.let(sessionClipboard::add)
                             connection.performContextMenuAction(if (command.action == "copy") android.R.id.copy else android.R.id.cut)
                             inputArea?.refreshClipboard(sessionClipboard.entries())
                         }
-                        "paste" -> connection.performContextMenuAction(android.R.id.paste)
-                        "cursor_left" -> sendDownUpKeyEvents(KeyEvent.KEYCODE_DPAD_LEFT)
-                        "cursor_right" -> sendDownUpKeyEvents(KeyEvent.KEYCODE_DPAD_RIGHT)
+                        "paste" -> {
+                            editorSelectionMode = false
+                            connection.performContextMenuAction(android.R.id.paste)
+                        }
+                        "selection_toggle" -> {
+                            if (editorHasSelection) {
+                                editorSelectionMode = false
+                                if (editorSelectionEnd >= 0) connection.setSelection(editorSelectionEnd, editorSelectionEnd)
+                            } else {
+                                editorSelectionMode = !editorSelectionMode
+                            }
+                        }
+                        "cursor_up" -> sendEditorKey(connection, KeyEvent.KEYCODE_DPAD_UP, editorSelectionMode)
+                        "cursor_down" -> sendEditorKey(connection, KeyEvent.KEYCODE_DPAD_DOWN, editorSelectionMode)
+                        "cursor_left" -> sendEditorKey(connection, KeyEvent.KEYCODE_DPAD_LEFT, editorSelectionMode)
+                        "cursor_right" -> sendEditorKey(connection, KeyEvent.KEYCODE_DPAD_RIGHT, editorSelectionMode)
+                        "cursor_home" -> sendEditorKey(connection, KeyEvent.KEYCODE_MOVE_HOME, editorSelectionMode, control = true)
+                        "cursor_end" -> sendEditorKey(connection, KeyEvent.KEYCODE_MOVE_END, editorSelectionMode, control = true)
+                        "cursor_line_home" -> sendEditorKey(connection, KeyEvent.KEYCODE_MOVE_HOME, editorSelectionMode)
+                        "cursor_line_end" -> sendEditorKey(connection, KeyEvent.KEYCODE_MOVE_END, editorSelectionMode)
                         "delete_backward" -> deleteCommittedText(connection)
                         "delete_forward" -> {
                             if (!connection.getSelectedText(0).isNullOrEmpty()) connection.commitText("", 1)
@@ -807,6 +849,7 @@ class AeixInputMethodService : InputMethodService() {
                         }
                     }
                 }
+                if (!command.repeat) inputArea?.setTextSelectionState(editorSelectionMode, editorHasSelection)
                 if (command.action == "input_method_picker" && chineseMode && state?.input?.isNotEmpty() == true) {
                     engine!!.finish(true) { result -> accept(result) { edit() } }
                 } else if (command.action == "input_method_picker") {
@@ -971,5 +1014,15 @@ class AeixInputMethodService : InputMethodService() {
             val count = if (before != null && before.length == 2 && Character.isSurrogatePair(before[0], before[1])) 2 else 1
             connection.deleteSurroundingText(count, 0)
         }
+    }
+
+    private fun sendEditorKey(connection: InputConnection, keyCode: Int, extendSelection: Boolean, control: Boolean = false) {
+        val downTime = android.os.SystemClock.uptimeMillis()
+        val modifiers = (if (extendSelection) KeyEvent.META_SHIFT_ON else 0) or
+            (if (control) KeyEvent.META_CTRL_ON else 0)
+        fun event(action: Int) = KeyEvent(downTime, android.os.SystemClock.uptimeMillis(), action,
+            keyCode, 0, modifiers, KeyCharacterMap.VIRTUAL_KEYBOARD, 0, KeyEvent.FLAG_SOFT_KEYBOARD)
+        connection.sendKeyEvent(event(KeyEvent.ACTION_DOWN))
+        connection.sendKeyEvent(event(KeyEvent.ACTION_UP))
     }
 }

@@ -31,6 +31,9 @@ internal class KeyboardToolsPanel(context: Context) : FrameLayout(context) {
     var onInsertText: (String) -> Unit = {}
     var onChooseMode: (Boolean, String) -> Unit = { _, _ -> }
     var onEditorAction: (String) -> Unit = {}
+    var onRepeatEditorAction: (String) -> Unit = {}
+    var onEditorRepeatStopped: () -> Unit = {}
+    var onTextEditingClosed: () -> Unit = {}
     var onClipboardPin: (String) -> Unit = {}
     var onClipboardDelete: (String) -> Unit = {}
     private val body = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
@@ -42,6 +45,8 @@ internal class KeyboardToolsPanel(context: Context) : FrameLayout(context) {
     private var restrictedEditor = false
     private var directInputOnly = false
     private var emojiCategory = "最近使用"
+    private var textEditing: TextEditingPanel? = null
+    private var selectionActive = false
     private val emoji = loadEmoji(context)
     private val emojiCategories = listOf("最近使用") + emoji.map { it.category }.distinct()
 
@@ -55,6 +60,7 @@ internal class KeyboardToolsPanel(context: Context) : FrameLayout(context) {
 
     fun show(page: KeyboardToolPage, clipboard: List<ClipboardEntry>, chinese: Boolean, currentSchema: String,
         restrictClipboardAndEditing: Boolean, directInputOnly: Boolean) {
+        if (currentPage == KeyboardToolPage.TEXT_EDIT && page != currentPage) onTextEditingClosed()
         currentPage = page
         clipboardEntries = clipboard
         chineseMode = chinese
@@ -73,6 +79,10 @@ internal class KeyboardToolsPanel(context: Context) : FrameLayout(context) {
     fun isShowing(page: KeyboardToolPage): Boolean = visibility == VISIBLE && currentPage == page
 
     fun setInputEnabled(enabled: Boolean) {
+        if (!enabled) {
+            textEditing?.cancelPendingInputEvents()
+            onTextEditingClosed()
+        }
         if (!enabled && inputEnabled) {
             val now = android.os.SystemClock.uptimeMillis()
             val cancel = MotionEvent.obtain(now, now, MotionEvent.ACTION_CANCEL, 0f, 0f, 0)
@@ -88,6 +98,8 @@ internal class KeyboardToolsPanel(context: Context) : FrameLayout(context) {
 
     private fun render() {
         emojiGrid = null
+        textEditing?.cancelPendingInputEvents()
+        textEditing = null
         body.removeAllViews()
         when (currentPage) {
             KeyboardToolPage.MORE -> renderMore()
@@ -148,25 +160,20 @@ internal class KeyboardToolsPanel(context: Context) : FrameLayout(context) {
     }
 
     private fun renderTextEditing() {
-        val scroll = ScrollView(context)
-        val list = LinearLayout(context).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(8), dp(4), dp(8), dp(8))
+        textEditing = TextEditingPanel(context).also { panel ->
+            panel.onAction = { action, repeat ->
+                if (repeat) onRepeatEditorAction(action) else onEditorAction(action)
+            }
+            panel.onRepeatStopped = { onEditorRepeatStopped() }
+            panel.setSelectionState(selectionMode, selectionActive)
+            body.addView(panel, LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, 0, 1f))
         }
-        list.addView(actionRow(
-            "全选" to "select_all", "复制" to "copy", "剪切" to "cut", "粘贴" to "paste"
-        ))
-        list.addView(actionRow(
-            "←" to "cursor_left", "→" to "cursor_right", "⌫" to "delete_backward", "⌦" to "delete_forward"
-        ))
-        list.addView(TextView(context).apply {
-            text = "编辑操作作用于当前输入框"
-            textSize = 12f
-            setTextColor(0xFF66707E.toInt())
-            setPadding(dp(12), dp(6), 0, 0)
-        })
-        scroll.addView(list)
-        body.addView(scroll, LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, 0, 1f))
+    }
+
+    fun setTextSelectionState(mode: Boolean, active: Boolean) {
+        selectionMode = mode
+        selectionActive = active
+        textEditing?.setSelectionState(mode, active)
     }
 
     private fun renderClipboard() {
@@ -295,14 +302,6 @@ internal class KeyboardToolsPanel(context: Context) : FrameLayout(context) {
         view.isSelected = selected
         view.setBackgroundColor(if (selected) 0xFFD2E1F1.toInt() else Color.TRANSPARENT)
         (view as? TextView)?.setTextColor(if (selected) 0xFF174F7F.toInt() else 0xFF303741.toInt())
-    }
-
-    private fun actionRow(vararg actions: Pair<String, String>) = LinearLayout(context).apply {
-        orientation = LinearLayout.HORIZONTAL
-        actions.forEach { (label, id) ->
-            addView(action(label, label) { onEditorAction(id) },
-                LinearLayout.LayoutParams(0, dp(56), 1f).apply { setMargins(dp(2), dp(2), dp(2), dp(2)) })
-        }
     }
 
     private fun menuAction(label: String, glyph: String, description: String = label, icon: Int? = null,

@@ -206,6 +206,8 @@ internal class InputAreaView(context: Context, private val keyboard: AeixKeyboar
 
     fun refreshClipboard(clipboard: List<ClipboardEntry>) = tools.refreshClipboard(clipboard)
 
+    fun setTextSelectionState(mode: Boolean, active: Boolean) = tools.setTextSelectionState(mode, active)
+
     private fun finishCandidateTransition(generation: Int, expanded: Boolean, onCollapsed: () -> Unit) {
         if (generation != candidateTransitionGeneration) return
         candidateTransition = null

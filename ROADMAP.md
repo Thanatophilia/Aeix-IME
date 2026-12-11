@@ -15,7 +15,7 @@ Build an Android input method with an independent, customizable keyboard fronten
 - Keep the idle toolbar and active candidate row in the same permanent top-bar slot. The preedit remains a separate floating popup above that area.
 - Validate behavior on real Android IME windows, in portrait and landscape, with gesture and three-button navigation.
 
-## Current baseline: v0.7.5
+## Current baseline: v0.7.6
 
 The previous tagged release is v0.2.3. The current implementation redesigns the expanded candidate page as a scrollable browser over Rime's full candidate sequence.
 
@@ -120,7 +120,7 @@ Prediction quality and candidate-count tuning are postponed for now, per the pro
 - Main toolbar actions open Emoji, Clipboard, Input Mode, and Text Edit panels; settings and layout configuration live in the secondary menu. The set and arrangement follow Aeix's needs rather than mirroring another IME's complete toolbar.
 - Unicode 15.1 emoji data is bundled with its license. Category browsing, recent items, and insertion work offline.
 - Clipboard history is plain-text only, session-local, bounded, and supports insert, pin, delete, and clear. Password fields do not expose clipboard history or text editing.
-- Text editing uses the focused editor connection for selection, copy, cut, paste, caret movement, and deletion.
+- Text editing presents select all, cut, copy and paste above a cursor pad with horizontal and vertical movement, line/document positioning, selection mode and repeating forward/backward deletion.
 - Panels replace the key area while keeping the top-bar and editor geometry fixed. Rime composition stays active while browsing; inserted text or mode changes are ordered after its resolution.
 - Android device checks cover panel layout, emoji and clipboard insertion, text editing, input-mode changes, composition continuity, and portrait/landscape geometry.
 
@@ -143,6 +143,10 @@ The landscape default is 59%, selected by the owner after testing on the realme 
 ## Completed in v0.7.5: candidate paging with a partially clipped first row
 
 At taller input-area heights, a partially clipped first candidate row could leave Flexbox's reported scroll offset at zero and disable Page Up. The candidate list now includes the first row's pixel offset when deciding whether it can scroll, so page controls remain enabled at the 59% landscape default. Device coverage verifies page-down, page-up, and row movement on screen.
+
+## Completed in v0.7.6: text editing pad redesign
+
+The text editor panel places select all, cut, copy and paste in a compact action row above a cursor pad. The pad puts up/down/left/right around a selection toggle, with separate controls for line and document ends and forward/backward deletion. Arrow movement extends a selection while selection mode is active. Direction and delete keys repeat while held and stop cleanly when the touch ends or leaves a key. Selection status from the active editor is reflected by the selection control.
 
 ## Next: validate the everyday typing experience
 

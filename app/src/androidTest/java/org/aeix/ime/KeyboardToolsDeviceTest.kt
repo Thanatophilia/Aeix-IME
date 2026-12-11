@@ -42,6 +42,12 @@ class KeyboardToolsDeviceTest {
         return value
     }
 
+    private fun selection(): Pair<Int, Int> {
+        var value = -1 to -1
+        instrumentation.runOnMainSync { value = editor().selectionStart to editor().selectionEnd }
+        return value
+    }
+
     private fun await(message: String, timeout: Long = 10000, condition: () -> Boolean) {
         val deadline = SystemClock.uptimeMillis() + timeout
         while (SystemClock.uptimeMillis() < deadline) {
@@ -254,13 +260,33 @@ class KeyboardToolsDeviceTest {
             await("Cut should remove selected text") { text().isEmpty() }
             tap("粘贴")
             await("Paste should restore copied text") { text() == "编辑测试" }
-            tap("←")
-            tap("⌦")
+            assertNotNull("The editor pad should show vertical cursor movement",
+                device.wait(Until.findObject(By.desc("光标向上")), 5000))
+            assertNotNull("The editor pad should offer line and document navigation",
+                device.wait(Until.findObject(By.desc("移到全文开头")), 5000))
+            tap("选择模式")
+            assertNotNull("Selection mode should stay visibly active",
+                device.wait(Until.findObject(By.desc("退出选择模式")), 5000))
+            tap("光标向左")
+            await("Selection mode should extend the current text selection") {
+                selection().first != selection().second
+            }
+            tap("退出选择模式")
+            await("Tapping the active selection control should end selection") {
+                selection().first == selection().second
+            }
+            tap("光标向左")
+            tap("删除光标后的字符")
             await("Forward deletion follows cursor movement") { text() == "编辑测" }
-            tap("⌫")
+            tap("退格")
             await("Backward deletion acts on current editor") { text() == "编辑" }
             assertGeometry(portrait)
             screenshot("text-edit-portrait")
+            setText("abcdef")
+            val backwardDelete = device.wait(Until.findObject(By.desc("退格")), 5000)
+            assertNotNull("The editing pad should expose a repeatable backward-delete key", backwardDelete)
+            assertTrue("Holding delete should repeat in the focused editor", backwardDelete!!.longClick())
+            await("Holding delete should remove more than one character") { text().isEmpty() }
             tap("文本编辑")
 
             chooseMode("小鹤双拼")
