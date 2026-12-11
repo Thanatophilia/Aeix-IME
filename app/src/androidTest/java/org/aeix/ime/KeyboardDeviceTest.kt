@@ -1055,7 +1055,7 @@ class KeyboardDeviceTest {
             ) matching++ else matching = 0
             last = current
             if (matching >= 3) {
-                assertTrue("Editor should remain visible", current!!.area.top > current.screen.height() / 3)
+                assertTrue("Input area must leave space above it for the editor", current!!.area.top > 0)
                 assertTrue("The test editor must have a visible height", current.editor.height() > 0)
                 assertTrue("Keyboard should use available width", current.keyboard.width() > current.screen.width() * .85f)
                 val dir = File(instrumentation.targetContext.getExternalFilesDir(null), "aeix-tests").apply { mkdirs() }
@@ -1116,6 +1116,9 @@ class KeyboardDeviceTest {
             assertNotNull("A separate landscape height slider must be visible in portrait",
                 device.wait(Until.findObject(By.desc("横屏输入区高度百分比")), 5000))
             adjustHeightSlider(landscape = true, percent = 42)
+            adjustHeightSlider(landscape = true, percent = 70)
+            assertEquals(70, KeyboardHeightPrefs.getLandscape(instrumentation.targetContext))
+            adjustHeightSlider(landscape = true, percent = 49)
             assertEquals(34, KeyboardHeightPrefs.getPortrait(instrumentation.targetContext))
             assertHeight(false, 34)
             for (percent in listOf(20, 35, 50, 34)) {
@@ -1222,6 +1225,11 @@ class KeyboardDeviceTest {
             verifyBackspaceRepeat(landscape = true)
             verifyPreeditWidthLimit(landscape = true)
             verifyFullPinyin(landscape = true)
+            adjustHeightSlider(landscape = true, percent = 70)
+            assertHeight(true, 70)
+            screenshot("landscape-height-70-percent")
+            assertEquals("A 70% landscape preference must leave portrait height independent", 34,
+                KeyboardHeightPrefs.getPortrait(instrumentation.targetContext))
             adjustHeightSlider(landscape = true, percent = 40)
             assertHeight(true, 40)
             device.setOrientationNatural()

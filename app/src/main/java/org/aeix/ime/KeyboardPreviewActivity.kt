@@ -62,7 +62,7 @@ class KeyboardPreviewActivity : Activity() {
             }
         }
         settings.addView(TextView(this).apply {
-            text = if (landscape) "Aeix IME · 0.7.2" else "Aeix IME · 0.7.2\n离线全拼、小鹤双拼、中英文与符号输入测试"
+            text = if (landscape) "Aeix IME · 0.7.3" else "Aeix IME · 0.7.3\n离线全拼、小鹤双拼、中英文与符号输入测试"
             textSize = 18f
             setTextColor(Color.DKGRAY)
         })
@@ -147,6 +147,7 @@ class KeyboardPreviewActivity : Activity() {
             title: String,
             description: String,
             initialPercent: Int,
+            maxPercent: Int,
             onValueChanged: (Int) -> Unit
         ): LinearLayout {
             val control = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
@@ -157,7 +158,7 @@ class KeyboardPreviewActivity : Activity() {
             }
             val slider = SeekBar(this).apply {
                 isFocusable = false
-                max = KeyboardHeightPrefs.MAX_PERCENT - KeyboardHeightPrefs.MIN_PERCENT
+                max = maxPercent - KeyboardHeightPrefs.MIN_PERCENT
                 progress = initialPercent - KeyboardHeightPrefs.MIN_PERCENT
                 contentDescription = description
                 setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
@@ -175,10 +176,10 @@ class KeyboardPreviewActivity : Activity() {
             return control
         }
         val portraitHeightControl = heightControl(
-            "竖屏高度", "竖屏输入区高度百分比", KeyboardHeightPrefs.getPortrait(this)
+            "竖屏高度", "竖屏输入区高度百分比", KeyboardHeightPrefs.getPortrait(this), KeyboardHeightPrefs.MAX_PERCENT
         ) { KeyboardHeightPrefs.setPortrait(this, it) }
         val landscapeHeightControl = heightControl(
-            "横屏高度", "横屏输入区高度百分比", KeyboardHeightPrefs.getLandscape(this)
+            "横屏高度", "横屏输入区高度百分比", KeyboardHeightPrefs.getLandscape(this), KeyboardHeightPrefs.MAX_LANDSCAPE_PERCENT
         ) { KeyboardHeightPrefs.setLandscape(this, it) }
         val spacingControl = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         val spacingLabel = TextView(this).apply {

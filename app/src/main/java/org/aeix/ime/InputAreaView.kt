@@ -244,7 +244,8 @@ internal class InputAreaView(context: Context, private val keyboard: AeixKeyboar
 
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
         val requestedHeight = KeyboardHeightPrefs.heightPx(
-            KeyboardHeightPrefs.windowHeightPx(context), KeyboardHeightPrefs.get(context)
+            KeyboardHeightPrefs.windowHeightPx(context), KeyboardHeightPrefs.get(context),
+            KeyboardHeightPrefs.maxPercent(context)
         )
         val height = resolveSize(requestedHeight, heightMeasureSpec)
         headerArea.layoutParams.height = minOf((40 * resources.displayMetrics.density).roundToInt(), (height * .20f).roundToInt())

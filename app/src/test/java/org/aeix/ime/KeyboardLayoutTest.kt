@@ -193,5 +193,6 @@ class KeyboardLayoutTest {
         assertEquals(653, KeyboardHeightPrefs.heightPx(1920, 34))
         assertEquals(367, KeyboardHeightPrefs.heightPx(1080, 34))
         assertEquals(672, KeyboardHeightPrefs.heightPx(1920, 35))
+        assertEquals(1344, KeyboardHeightPrefs.heightPx(1920, 70, KeyboardHeightPrefs.MAX_LANDSCAPE_PERCENT))
     }
 }

@@ -15,7 +15,7 @@ Build an Android input method with an independent, customizable keyboard fronten
 - Keep the idle toolbar and active candidate row in the same permanent top-bar slot. The preedit remains a separate floating popup above that area.
 - Validate behavior on real Android IME windows, in portrait and landscape, with gesture and three-button navigation.
 
-## Current baseline: v0.7.2
+## Current baseline: v0.7.3
 
 The previous tagged release is v0.2.3. The current implementation redesigns the expanded candidate page as a scrollable browser over Rime's full candidate sequence.
 
@@ -24,7 +24,7 @@ The previous tagged release is v0.2.3. The current implementation redesigns the 
 - Tap the language key to switch English/Chinese; long-press it to open Android's input-method picker.
 - Offline full pinyin and Xiaohe double pinyin through bundled librime and a simplified-Chinese dictionary, with a shared candidate/toolbar slot, candidate paging, and a floating pinyin preedit.
 - The preedit popup grows with typed letters, shrinks when deleted, and is capped at the available keyboard width. It does not contribute to keyboard height or resize the app.
-- Keyboard height defaults to 34% in portrait and 49% in landscape and is adjustable from 20% to 50% with separate, simultaneously visible launcher sliders. Portrait and landscape heights are stored separately. System navigation insets and adjustable bottom spacing are handled outside the keyboard-height budget.
+- Keyboard height defaults to 34% in portrait and 49% in landscape. The separate launcher sliders allow 20%–50% in portrait and 20%–70% in landscape; the wider landscape range is for real-device testing before choosing a new default. Portrait and landscape heights are stored separately. System navigation insets and adjustable bottom spacing are handled outside the keyboard-height budget.
 - Android 35 emulator checks cover offline operation, portrait/landscape, gesture/three-button navigation, keyboard geometry, and preedit resizing.
 - After a Chinese commit, an optional offline next-character row occupies the permanent candidate slot. Selecting predictions continues the session-local context; new composition, punctuation, deletion, cursor movement, or switching editors clears or updates it. Full pinyin and Xiaohe share the model, and a launcher switch disables it.
 - The experimental prediction model ships with attribution and its source data. It was evaluated on held-out Wikipedia articles; the reported 52.38% top-5 accuracy does not measure conversational quality.
@@ -131,6 +131,10 @@ The toolbar remains visible while tools are open, including during composition. 
 ## Completed in v0.7.2: tool drawers and separate toolbar/candidate controls
 
 Tools open by sliding down into the existing key area and close by sliding up, using the candidate drawer's 240 ms timing. Top-bar, keyboard-height and host-editor bounds stay fixed, and controls below moving panels cannot receive accidental key presses. Animation cancellation and IME dismissal clear the panel state. The idle toolbar and candidate row have separate controls: the candidate row contains only candidates, paging and expansion, with no More, Emoji, clipboard, input-mode, text-editing or hide-keyboard entry. This supersedes v0.7.1's tools-during-composition behavior. Composition hides tools; commit or empty input restores the toolbar.
+
+## Completed in v0.7.3: wider landscape height range
+
+The landscape slider, stored setting and rendered input area accept 20%–70%; portrait remains 20%–50%. The measurement still covers keys plus the fixed toolbar/candidate slot and excludes the floating encoding popup, navigation insets and extra bottom spacing. The landscape default stays at 49% until the owner selects a new value through real-device testing. Existing saved values are retained.
 
 ## Next: validate the everyday typing experience
 

@@ -10,6 +10,7 @@ import kotlin.math.roundToInt
 internal object KeyboardHeightPrefs {
     const val MIN_PERCENT = 20
     const val MAX_PERCENT = 50
+    const val MAX_LANDSCAPE_PERCENT = 70
     const val DEFAULT_PORTRAIT_PERCENT = 34
     const val DEFAULT_LANDSCAPE_PERCENT = 49
 
@@ -29,10 +30,14 @@ internal object KeyboardHeightPrefs {
     fun getPortrait(context: Context): Int = context.getSharedPreferences("keyboard-layout", Context.MODE_PRIVATE)
         .getInt(PORTRAIT_KEY, DEFAULT_PORTRAIT_PERCENT).coerceIn(MIN_PERCENT, MAX_PERCENT)
 
+    fun maxPercent(context: Context): Int = if (
+        context.resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
+    ) MAX_LANDSCAPE_PERCENT else MAX_PERCENT
+
     fun getLandscape(context: Context): Int {
         migrateLandscapeDefault(context)
         return context.getSharedPreferences("keyboard-layout", Context.MODE_PRIVATE)
-            .getInt(LANDSCAPE_KEY, DEFAULT_LANDSCAPE_PERCENT).coerceIn(MIN_PERCENT, MAX_PERCENT)
+            .getInt(LANDSCAPE_KEY, DEFAULT_LANDSCAPE_PERCENT).coerceIn(MIN_PERCENT, MAX_LANDSCAPE_PERCENT)
     }
 
     fun get(context: Context): Int = if (
@@ -46,7 +51,7 @@ internal object KeyboardHeightPrefs {
 
     fun setLandscape(context: Context, percent: Int) {
         context.getSharedPreferences("keyboard-layout", Context.MODE_PRIVATE).edit()
-            .putInt(LANDSCAPE_KEY, percent.coerceIn(MIN_PERCENT, MAX_PERCENT))
+            .putInt(LANDSCAPE_KEY, percent.coerceIn(MIN_PERCENT, MAX_LANDSCAPE_PERCENT))
             .putBoolean("landscape_default_49_migrated", true)
             .apply()
     }
@@ -68,6 +73,6 @@ internal object KeyboardHeightPrefs {
         }
     }
 
-    fun heightPx(windowHeightPx: Int, percent: Int): Int =
-        (windowHeightPx.coerceAtLeast(0) * percent.coerceIn(MIN_PERCENT, MAX_PERCENT) / 100f).roundToInt()
+    fun heightPx(windowHeightPx: Int, percent: Int, maxPercent: Int = MAX_PERCENT): Int =
+        (windowHeightPx.coerceAtLeast(0) * percent.coerceIn(MIN_PERCENT, maxPercent) / 100f).roundToInt()
 }
