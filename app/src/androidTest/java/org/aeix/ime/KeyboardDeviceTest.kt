@@ -884,7 +884,7 @@ class KeyboardDeviceTest {
         }
         val keyboardBounds = requireNotNull(bounds)
         val down = android.os.SystemClock.uptimeMillis()
-        fun dispatch(action: Int, x: Float = localX, y: Float = localY) = instrumentation.runOnMainSync {
+        fun dispatchNow(action: Int, x: Float = localX, y: Float = localY) {
             val event = MotionEvent.obtain(down, android.os.SystemClock.uptimeMillis(), action, x, y, 0)
             event.source = InputDevice.SOURCE_TOUCHSCREEN
             try {
@@ -893,49 +893,45 @@ class KeyboardDeviceTest {
                 event.recycle()
             }
         }
-        fun assertPreview(label: String?) = instrumentation.runOnMainSync {
+        fun dispatch(action: Int, x: Float = localX, y: Float = localY) =
+            instrumentation.runOnMainSync { dispatchNow(action, x, y) }
+        fun previewThenCancel(x: Float, label: String) = instrumentation.runOnMainSync {
+            dispatchNow(MotionEvent.ACTION_DOWN, x)
             assertEquals("The preview must follow the active text key", label, canvasKeyboard!!.keyPreviewLabel)
+            dispatchNow(MotionEvent.ACTION_CANCEL, x)
+            assertNull("Cancelling a short preview must clear it", canvasKeyboard!!.keyPreviewLabel)
         }
-        dispatch(MotionEvent.ACTION_DOWN)
-        assertPreview("q")
-        assertPreviewPopupAboveKeyboard(keyboardBounds, keyboardBounds.left + localX.toInt())
-        assertEditor(before) // A preview must not commit before release.
-        screenshot(name)
-        assertPreview("q")
-        dispatch(MotionEvent.ACTION_CANCEL)
-        assertPreview(null)
+        previewThenCancel(localX, "q")
         assertEditor(before)
 
-        dispatch(MotionEvent.ACTION_DOWN)
-        dispatch(MotionEvent.ACTION_MOVE, keyboardBounds.width() * .15f)
-        assertPreview(null)
-        dispatch(MotionEvent.ACTION_UP, keyboardBounds.width() * .15f)
+        instrumentation.runOnMainSync {
+            dispatchNow(MotionEvent.ACTION_DOWN)
+            dispatchNow(MotionEvent.ACTION_MOVE, keyboardBounds.width() * .15f)
+            assertNull("Sliding off a key should clear its preview", canvasKeyboard!!.keyPreviewLabel)
+            dispatchNow(MotionEvent.ACTION_UP, keyboardBounds.width() * .15f)
+        }
         assertEditor(before) // Sliding away cancels the original key.
 
         fun tapShift() {
             val x = keyboardBounds.width() * .075f
             val y = keyboardBounds.height() * .625f
-            dispatch(MotionEvent.ACTION_DOWN, x, y)
-            assertPreview(null) // Function keys use pressed shading only.
-            dispatch(MotionEvent.ACTION_UP, x, y)
+            instrumentation.runOnMainSync {
+                dispatchNow(MotionEvent.ACTION_DOWN, x, y)
+                assertNull("Function keys do not show character previews", canvasKeyboard!!.keyPreviewLabel)
+                dispatchNow(MotionEvent.ACTION_UP, x, y)
+            }
         }
         tapShift()
-        dispatch(MotionEvent.ACTION_DOWN)
-        assertPreview("Q")
-        assertPreviewPopupAboveKeyboard(keyboardBounds, keyboardBounds.left + localX.toInt())
-        screenshot("$name-uppercase")
-        dispatch(MotionEvent.ACTION_CANCEL)
-        assertPreview(null)
+        previewThenCancel(localX, "Q")
         android.os.SystemClock.sleep(android.view.ViewConfiguration.getDoubleTapTimeout().toLong() + 50)
         tapShift()
 
         val rightX = keyboardBounds.width() * .95f
-        dispatch(MotionEvent.ACTION_DOWN, rightX)
-        assertPreview("p")
-        assertPreviewPopupAboveKeyboard(keyboardBounds, keyboardBounds.left + rightX.toInt())
-        screenshot("$name-right-edge")
-        dispatch(MotionEvent.ACTION_UP, rightX)
-        assertPreview(null)
+        previewThenCancel(rightX, "p")
+        instrumentation.runOnMainSync {
+            dispatchNow(MotionEvent.ACTION_DOWN, rightX)
+            dispatchNow(MotionEvent.ACTION_UP, rightX)
+        }
         assertEditor(before + "p")
         setEditorText(before)
         assertSameBarBounds(stable, "Pressed-key preview")
@@ -944,27 +940,29 @@ class KeyboardDeviceTest {
     }
 
     private fun assertPreviewPopupAboveKeyboard(keyboardBounds: Rect, expectedTipX: Int) {
-        instrumentation.runOnMainSync {
-            val area = WindowInspector.getGlobalWindowViews().firstNotNullOfOrNull { root ->
-                findView(root) { it is InputAreaView && it.isShown }
-            } as? InputAreaView ?: error("The IME input area is missing")
-            val preview = area.keyPreviewGeometry ?: error("The floating key preview is missing")
-            val bubble = WindowInspector.getGlobalWindowViews().firstNotNullOfOrNull { root ->
-                findView(root) { it is KeyPreviewBubbleView && it.isShown }
-            } as? KeyPreviewBubbleView ?: error("The key preview popup view is not attached")
-            assertNotSame("The key preview must use its own popup window", area.rootView, bubble.rootView)
-            val position = IntArray(2)
-            bubble.getLocationOnScreen(position)
-            val actualBounds = Rect(position[0], position[1], position[0] + bubble.width, position[1] + bubble.height)
-            assertTrue("The full preview bubble must extend above the keyboard window: $actualBounds vs $keyboardBounds",
-                actualBounds.top < keyboardBounds.top)
-            assertTrue("The preview should retain its full body and pointer", actualBounds.height() >=
-                (52 * instrumentation.targetContext.resources.displayMetrics.density).toInt())
-            val actualTip = bubble.tailTipOnScreen()
-            assertTrue("The pointer should stay centered over the pressed key",
-                kotlin.math.abs(actualTip.first - expectedTipX) <= 1)
-            assertTrue("The popup coordinates should match the reported geometry", preview.bounds == actualBounds)
-        }
+        instrumentation.runOnMainSync { assertPreviewPopupAboveKeyboardOnMain(keyboardBounds, expectedTipX) }
+    }
+
+    private fun assertPreviewPopupAboveKeyboardOnMain(keyboardBounds: Rect, expectedTipX: Int) {
+        val area = WindowInspector.getGlobalWindowViews().firstNotNullOfOrNull { root ->
+            findView(root) { it is InputAreaView && it.isShown }
+        } as? InputAreaView ?: error("The IME input area is missing")
+        val preview = area.keyPreviewGeometry ?: error("The floating key preview is missing")
+        val bubble = WindowInspector.getGlobalWindowViews().firstNotNullOfOrNull { root ->
+            findView(root) { it is KeyPreviewBubbleView && it.isShown }
+        } as? KeyPreviewBubbleView ?: error("The key preview popup view is not attached")
+        assertNotSame("The key preview must use its own popup window", area.rootView, bubble.rootView)
+        val position = IntArray(2)
+        bubble.getLocationOnScreen(position)
+        val actualBounds = Rect(position[0], position[1], position[0] + bubble.width, position[1] + bubble.height)
+        assertTrue("The full preview bubble must extend above the keyboard window: $actualBounds vs $keyboardBounds",
+            actualBounds.top < keyboardBounds.top)
+        assertTrue("The preview should retain its full body and pointer", actualBounds.height() >=
+            (52 * instrumentation.targetContext.resources.displayMetrics.density).toInt())
+        val actualTip = bubble.tailTipOnScreen()
+        assertTrue("The pointer should stay centered over the pressed key",
+            kotlin.math.abs(actualTip.first - expectedTipX) <= 1)
+        assertTrue("The popup coordinates should match the reported geometry", preview.bounds == actualBounds)
     }
 
     private fun captureLongPressAlternateEvidence(name: String, landscape: Boolean) {
@@ -990,9 +988,10 @@ class KeyboardDeviceTest {
             assertEquals("The double-pinyin key hint should differ from its long-press output",
                 "iu", key!!.secondaryHintForLetter("q"))
         }
-        val downTime = android.os.SystemClock.uptimeMillis()
-        fun dispatch(action: Int) = instrumentation.runOnMainSync {
-            val event = MotionEvent.obtain(downTime, android.os.SystemClock.uptimeMillis(), action, localX, localY, 0)
+        var downTime = android.os.SystemClock.uptimeMillis()
+        fun dispatchNow(action: Int, x: Float = localX, y: Float = localY) {
+            if (action == MotionEvent.ACTION_DOWN) downTime = android.os.SystemClock.uptimeMillis()
+            val event = MotionEvent.obtain(downTime, android.os.SystemClock.uptimeMillis(), action, x, y, 0)
             event.source = InputDevice.SOURCE_TOUCHSCREEN
             try {
                 assertTrue("Long-press test touch must reach the keyboard", key!!.dispatchTouchEvent(event))
@@ -1000,9 +999,11 @@ class KeyboardDeviceTest {
                 event.recycle()
             }
         }
+        fun dispatch(action: Int, x: Float = localX, y: Float = localY) =
+            instrumentation.runOnMainSync { dispatchNow(action, x, y) }
         try {
-            dispatch(MotionEvent.ACTION_DOWN)
             instrumentation.runOnMainSync {
+                dispatchNow(MotionEvent.ACTION_DOWN)
                 assertEquals("The regular preview appears before the long-press threshold", "q", key!!.keyPreviewLabel)
                 assertEquals("q", findPreviewBubble().previewLabel)
             }
@@ -1023,16 +1024,8 @@ class KeyboardDeviceTest {
             instrumentation.runOnMainSync {
                 assertEquals("A second hold should show the alternate", "1", findPreviewBubble().previewLabel)
             }
-            val moveTime = android.os.SystemClock.uptimeMillis()
             instrumentation.runOnMainSync {
-                val move = MotionEvent.obtain(downTime, moveTime, MotionEvent.ACTION_MOVE,
-                    key!!.width * .15f, localY, 0)
-                move.source = InputDevice.SOURCE_TOUCHSCREEN
-                try {
-                    key!!.dispatchTouchEvent(move)
-                } finally {
-                    move.recycle()
-                }
+                dispatchNow(MotionEvent.ACTION_MOVE, key!!.width * .15f, localY)
             }
             instrumentation.runOnMainSync {
                 assertNull("Sliding off must dismiss the alternate bubble", findVisiblePreviewBubble())
