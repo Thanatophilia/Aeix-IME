@@ -1,4 +1,18 @@
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">
-    <path android:fillColor="#404958" android:pathData="M4,10.5a1.5,1.5 0,1 0,0 3a1.5,1.5 0,1 0,0 -3M12,10.5a1.5,1.5 0,1 0,0 3a1.5,1.5 0,1 0,0 -3M20,10.5a1.5,1.5 0,1 0,0 3a1.5,1.5 0,1 0,0 -3" />
+    android:width="24dp" android:height="24dp" android:viewportWidth="25" android:viewportHeight="25">
+    <!-- Source: artwork/keyboard/menu.svg. SVG viewBox begins at x = -0.5. -->
+    <group android:translateX="0.5">
+        <path android:fillColor="@android:color/transparent" android:strokeColor="#404958"
+            android:strokeWidth="1.5" android:strokeLineCap="round" android:strokeLineJoin="round"
+            android:pathData="M19 3.32001H16C14.8954 3.32001 14 4.21544 14 5.32001V8.32001C14 9.42458 14.8954 10.32 16 10.32H19C20.1046 10.32 21 9.42458 21 8.32001V5.32001C21 4.21544 20.1046 3.32001 19 3.32001Z" />
+        <path android:fillColor="@android:color/transparent" android:strokeColor="#404958"
+            android:strokeWidth="1.5" android:strokeLineCap="round" android:strokeLineJoin="round"
+            android:pathData="M8 3.32001H5C3.89543 3.32001 3 4.21544 3 5.32001V8.32001C3 9.42458 3.89543 10.32 5 10.32H8C9.10457 10.32 10 9.42458 10 8.32001V5.32001C10 4.21544 9.10457 3.32001 8 3.32001Z" />
+        <path android:fillColor="@android:color/transparent" android:strokeColor="#404958"
+            android:strokeWidth="1.5" android:strokeLineCap="round" android:strokeLineJoin="round"
+            android:pathData="M19 14.32H16C14.8954 14.32 14 15.2154 14 16.32V19.32C14 20.4246 14.8954 21.32 16 21.32H19C20.1046 21.32 21 20.4246 21 19.32V16.32C21 15.2154 20.1046 14.32 19 14.32Z" />
+        <path android:fillColor="@android:color/transparent" android:strokeColor="#404958"
+            android:strokeWidth="1.5" android:strokeLineCap="round" android:strokeLineJoin="round"
+            android:pathData="M8 14.32H5C3.89543 14.32 3 15.2154 3 16.32V19.32C3 20.4246 3.89543 21.32 5 21.32H8C9.10457 21.32 10 20.4246 10 19.32V16.32C10 15.2154 9.10457 14.32 8 14.32Z" />
+    </group>
 </vector>
