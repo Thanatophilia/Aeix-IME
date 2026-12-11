@@ -966,6 +966,105 @@ class KeyboardDeviceTest {
             assertTrue("The popup coordinates should match the reported geometry", preview.bounds == actualBounds)
         }
     }
+
+    private fun captureLongPressAlternateEvidence(name: String, landscape: Boolean) {
+        val before = editorText()
+        val stable = assertHeight(landscape)
+        var keyboardBounds = Rect()
+        var key: AeixKeyboardView? = null
+        var area: InputAreaView? = null
+        var localX = 0f
+        var localY = 0f
+        instrumentation.runOnMainSync {
+            area = WindowInspector.getGlobalWindowViews().firstNotNullOfOrNull { root ->
+                findView(root) { it is InputAreaView && it.isShown }
+            } as? InputAreaView ?: error("The IME input area is missing")
+            key = findView(area!!) { it is AeixKeyboardView && it.isShown } as? AeixKeyboardView
+                ?: error("The Canvas keyboard is missing")
+            val location = IntArray(2)
+            key!!.getLocationOnScreen(location)
+            keyboardBounds = Rect(location[0], location[1], location[0] + key!!.width, location[1] + key!!.height)
+            localX = key!!.width * .05f
+            localY = key!!.height * .125f
+            key!!.setKeyHintMode(InputModePrefs.FLYPY_SCHEMA, true)
+            assertEquals("The double-pinyin key hint should differ from its long-press output",
+                "iu", key!!.secondaryHintForLetter("q"))
+        }
+        val downTime = android.os.SystemClock.uptimeMillis()
+        fun dispatch(action: Int) = instrumentation.runOnMainSync {
+            val event = MotionEvent.obtain(downTime, android.os.SystemClock.uptimeMillis(), action, localX, localY, 0)
+            event.source = InputDevice.SOURCE_TOUCHSCREEN
+            try {
+                assertTrue("Long-press test touch must reach the keyboard", key!!.dispatchTouchEvent(event))
+            } finally {
+                event.recycle()
+            }
+        }
+        try {
+            dispatch(MotionEvent.ACTION_DOWN)
+            instrumentation.runOnMainSync {
+                assertEquals("The regular preview appears before the long-press threshold", "q", key!!.keyPreviewLabel)
+                assertEquals("q", findPreviewBubble().previewLabel)
+            }
+            android.os.SystemClock.sleep(android.view.ViewConfiguration.getLongPressTimeout().toLong() + 180)
+            instrumentation.runOnMainSync {
+                assertEquals("Holding q should show its configured symbol hint", "1", key!!.keyPreviewLabel)
+                assertEquals("The floating bubble should show the long-press output", "1", findPreviewBubble().previewLabel)
+            }
+            assertPreviewPopupAboveKeyboard(keyboardBounds, keyboardBounds.left + localX.toInt())
+            screenshot(name)
+            dispatch(MotionEvent.ACTION_UP)
+            assertEditor(before + "1")
+            assertSameBarBounds(stable, "Long-press alternate key")
+            screenshot("$name-committed")
+            setEditorText(before)
+            dispatch(MotionEvent.ACTION_DOWN)
+            android.os.SystemClock.sleep(android.view.ViewConfiguration.getLongPressTimeout().toLong() + 180)
+            instrumentation.runOnMainSync {
+                assertEquals("A second hold should show the alternate", "1", findPreviewBubble().previewLabel)
+            }
+            val moveTime = android.os.SystemClock.uptimeMillis()
+            instrumentation.runOnMainSync {
+                val move = MotionEvent.obtain(downTime, moveTime, MotionEvent.ACTION_MOVE,
+                    key!!.width * .15f, localY, 0)
+                move.source = InputDevice.SOURCE_TOUCHSCREEN
+                try {
+                    key!!.dispatchTouchEvent(move)
+                } finally {
+                    move.recycle()
+                }
+            }
+            instrumentation.runOnMainSync {
+                assertNull("Sliding off must dismiss the alternate bubble", findVisiblePreviewBubble())
+            }
+            dispatch(MotionEvent.ACTION_UP)
+            assertEditor(before)
+        } finally {
+            instrumentation.runOnMainSync {
+                val cancel = MotionEvent.obtain(downTime, android.os.SystemClock.uptimeMillis(),
+                    MotionEvent.ACTION_CANCEL, localX, localY, 0)
+                cancel.source = InputDevice.SOURCE_TOUCHSCREEN
+                try {
+                    key?.dispatchTouchEvent(cancel)
+                } finally {
+                    cancel.recycle()
+                }
+                key?.setKeyHintMode(InputModePrefs.getSchema(instrumentation.targetContext),
+                    InputModePrefs.getFlypyHintsEnabled(instrumentation.targetContext))
+            }
+            setEditorText(before)
+        }
+    }
+
+    private fun findPreviewBubble(): KeyPreviewBubbleView {
+        return findVisiblePreviewBubble() ?: error("The key preview popup view is missing")
+    }
+
+    private fun findVisiblePreviewBubble(): KeyPreviewBubbleView? {
+        return WindowInspector.getGlobalWindowViews().firstNotNullOfOrNull { root ->
+            findView(root) { it is KeyPreviewBubbleView && it.isShown }
+        } as? KeyPreviewBubbleView
+    }
     private fun editorText(): String {
         var text = ""
         instrumentation.runOnMainSync { text = testEditor().text.toString() }
@@ -1144,6 +1243,7 @@ class KeyboardDeviceTest {
             focusEditor()
             keyboard()
             captureKeyPreviewEvidence("portrait-key-preview", landscape = false)
+            captureLongPressAlternateEvidence("portrait-long-press-alternate", landscape = false)
             device.waitForIdle()
             android.os.SystemClock.sleep(300)
             assertHeight(false)
@@ -1249,6 +1349,7 @@ class KeyboardDeviceTest {
             focusEditor()
             keyboard()
             captureKeyPreviewEvidence("landscape-key-preview", landscape = true)
+            captureLongPressAlternateEvidence("landscape-long-press-alternate", landscape = true)
             assertEquals("A legacy landscape default must migrate to 59%", 59,
                 KeyboardHeightPrefs.get(instrumentation.targetContext))
             assertEquals(59, KeyboardHeightPrefs.getLandscape(instrumentation.targetContext))

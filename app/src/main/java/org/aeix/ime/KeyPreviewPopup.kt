@@ -150,6 +150,7 @@ internal class KeyPreviewBubbleView(context: Context) : View(context) {
     }
     private val path = Path()
     private var label = ""
+    internal val previewLabel get() = label
     private var tailX = 0f
     private val bodyHeight = (44 * density + .5f).toInt()
     private val tailHeight = (9 * density + .5f).toInt()
@@ -166,7 +167,14 @@ internal class KeyPreviewBubbleView(context: Context) : View(context) {
     fun setContent(value: String, maxWidth: Int) {
         label = value
         val minimumWidth = minOf((44 * density + .5f).toInt(), maxWidth)
-        val wantedWidth = ceil(textPaint.measureText(value).toDouble()).toInt() + (22 * density + .5f).toInt()
+        val horizontalPadding = (22 * density + .5f).toInt() + inset * 2
+        val availableTextWidth = (maxWidth - horizontalPadding).coerceAtLeast(1).toFloat()
+        textPaint.textSize = 27 * density
+        val textWidth = textPaint.measureText(value)
+        if (textWidth > availableTextWidth) {
+            textPaint.textSize = (textPaint.textSize * availableTextWidth / textWidth).coerceAtLeast(14 * density)
+        }
+        val wantedWidth = ceil(textPaint.measureText(value).toDouble()).toInt() + horizontalPadding
         val width = wantedWidth.coerceIn(minimumWidth, maxWidth.coerceAtLeast(minimumWidth))
         val height = bodyHeight + tailHeight + inset * 2
         measure(MeasureSpec.makeMeasureSpec(width, MeasureSpec.EXACTLY),

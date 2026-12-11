@@ -25,9 +25,10 @@ class AeixKeyboardView(context: Context) : View(context) {
     private var enterLabel = "↵"
     private var cells = emptyList<KeyCell>()
     private var conflicts = KeyConflicts()
-    private data class Touch(val cell: KeyCell, var consumed: Boolean = false)
+    private data class Touch(val cell: KeyCell, var consumed: Boolean = false, var alternateShown: Boolean = false)
     private val touches = mutableMapOf<Int, Touch>()
     private var previewPointerId: Int? = null
+    private var alternatePointerId: Int? = null
     private var repeatingDeletePointerId: Int? = null
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -51,6 +52,16 @@ class AeixKeyboardView(context: Context) : View(context) {
             it.consumed = true
             onKey(KeyAction.LANGUAGE, "picker")
             invalidate()
+        }
+    }
+    private val longPressAlternate = Runnable {
+        val pointerId = alternatePointerId ?: return@Runnable
+        val touch = touches[pointerId] ?: return@Runnable
+        if (!touch.consumed && touch.cell.key.action == KeyAction.TEXT &&
+            !touch.cell.key.symbolHint.isNullOrEmpty()) {
+            touch.alternateShown = true
+            invalidate()
+            onKeyPreviewChanged()
         }
     }
     private val repeatDelete = object : Runnable {
@@ -182,6 +193,7 @@ class AeixKeyboardView(context: Context) : View(context) {
         get() {
             val touch = previewPointerId?.let(touches::get) ?: return null
             if (touch.consumed || touch.cell.key.action != KeyAction.TEXT) return null
+            if (touch.alternateShown) return touch.cell.key.symbolHint
             return if (caps && !symbols) touch.cell.key.label.uppercase() else touch.cell.key.label
         }
 
@@ -219,7 +231,14 @@ class AeixKeyboardView(context: Context) : View(context) {
                 cells.firstOrNull { it.contains(event.getX(index), event.getY(index)) }?.let {
                     val touch = Touch(it)
                     touches[id] = touch
-                    if (it.key.action == KeyAction.TEXT) previewPointerId = id
+                    if (it.key.action == KeyAction.TEXT) {
+                        removeCallbacks(longPressAlternate)
+                        previewPointerId = id
+                        if (!it.key.symbolHint.isNullOrEmpty()) {
+                            alternatePointerId = id
+                            postDelayed(longPressAlternate, ViewConfiguration.getLongPressTimeout().toLong())
+                        }
+                    }
                     when (it.key.action) {
                         KeyAction.LANGUAGE -> postDelayed(longPress, ViewConfiguration.getLongPressTimeout().toLong())
                         KeyAction.DELETE -> {
@@ -240,6 +259,10 @@ class AeixKeyboardView(context: Context) : View(context) {
                         if (!touch.cell.contains(event.getX(i), event.getY(i))) {
                             touch.consumed = true
                             if (previewPointerId == event.getPointerId(i)) previewPointerId = null
+                            if (alternatePointerId == event.getPointerId(i)) {
+                                removeCallbacks(longPressAlternate)
+                                alternatePointerId = null
+                            }
                             when (touch.cell.key.action) {
                                 KeyAction.LANGUAGE -> removeCallbacks(longPress)
                                 KeyAction.DELETE -> if (repeatingDeletePointerId == event.getPointerId(i)) {
@@ -253,13 +276,21 @@ class AeixKeyboardView(context: Context) : View(context) {
             }
             MotionEvent.ACTION_UP, MotionEvent.ACTION_POINTER_UP -> {
                 if (previewPointerId == id) previewPointerId = null
+                if (alternatePointerId == id) {
+                    removeCallbacks(longPressAlternate)
+                    alternatePointerId = null
+                }
                 touches.remove(id)?.let { touch ->
                     if (touch.cell.key.action == KeyAction.LANGUAGE) removeCallbacks(longPress)
                     if (touch.cell.key.action == KeyAction.DELETE && repeatingDeletePointerId == id) {
                         stopRepeatingDelete()
                     }
                     if (!touch.consumed && touch.cell.contains(event.getX(index), event.getY(index))) {
-                        if (touch.cell.key.action != KeyAction.DELETE) activate(touch.cell.key, event.eventTime)
+                        if (touch.cell.key.action == KeyAction.TEXT && touch.alternateShown) {
+                            touch.cell.key.symbolHint?.let { onKey(KeyAction.TEXT, it) }
+                        } else if (touch.cell.key.action != KeyAction.DELETE) {
+                            activate(touch.cell.key, event.eventTime)
+                        }
                         performClick()
                     }
                 }
@@ -277,9 +308,11 @@ class AeixKeyboardView(context: Context) : View(context) {
     }
     private fun cancelTouches() {
         removeCallbacks(longPress)
+        removeCallbacks(longPressAlternate)
         stopRepeatingDelete()
         touches.clear()
         previewPointerId = null
+        alternatePointerId = null
         onKeyPreviewChanged()
     }
     override fun onCancelPendingInputEvents() {

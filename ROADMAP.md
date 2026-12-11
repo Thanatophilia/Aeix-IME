@@ -15,7 +15,7 @@ Build an Android input method with an independent, customizable keyboard fronten
 - Keep the idle toolbar and active candidate row in the same permanent top-bar slot. The preedit remains a separate floating popup above that area.
 - Validate behavior on real Android IME windows, in portrait and landscape, with gesture and three-button navigation.
 
-## Current baseline: v0.8.1
+## Current baseline: v0.8.2
 
 The previous tagged release is v0.2.3. The current implementation redesigns the expanded candidate page as a scrollable browser over Rime's full candidate sequence.
 
@@ -167,6 +167,10 @@ Clipboard history keeps its session-only storage and password-field restrictions
 ## Completed in v0.8.1: floating pressed-key previews
 
 Pressed-key previews use a touch-through IME popup, so the complete bubble and pointer can extend above the keyboard window. The bubble avoids physical screen edges while its pointer stays centered over the pressed key. Preview display does not change keyboard or editor geometry; device checks cover the top row and both horizontal edges in portrait and landscape.
+
+## Completed in v0.8.2: long-press alternate characters
+
+Holding a letter key through Android's long-press timeout replaces the primary-character preview with that key's configured symbol hint. Releasing commits the alternate, while sliding off or cancelling the gesture dismisses it without input. The output uses the configured symbol hint independently of Xiaohe mapping hints; long-press language switching and repeating Backspace retain their existing behavior. Portrait and landscape device checks cover alternate display, commit, cancellation, and stable input-area geometry.
 
 ## Next: validate the everyday typing experience
 
