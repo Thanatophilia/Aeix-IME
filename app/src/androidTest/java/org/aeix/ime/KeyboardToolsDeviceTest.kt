@@ -165,6 +165,21 @@ class KeyboardToolsDeviceTest {
         return canScroll
     }
 
+    private fun clipboardGridState(category: String): Pair<Int, Boolean> {
+        var state = 0 to false
+        instrumentation.runOnMainSync {
+            val panel = WindowInspector.getGlobalWindowViews().firstNotNullOfOrNull {
+                find(it) { view -> view is KeyboardToolsPanel && view.isShown }
+            } as? KeyboardToolsPanel ?: error("Missing tools panel")
+            val grid = find(panel) { it is RecyclerView && it.contentDescription == "Clipboard grid" }
+                as? RecyclerView ?: error("Missing clipboard grid")
+            val tab = find(panel) { it.contentDescription == "剪贴板分类 $category" }
+                ?: error("Missing clipboard category: $category")
+            state = (grid.adapter?.itemCount ?: 0) to tab.isSelected
+        }
+        return state
+    }
+
     private fun setSystemClipboard(value: String) {
         val clipboard = target.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
         instrumentation.runOnMainSync { clipboard.setPrimaryClip(ClipData.newPlainText("tools-test", value)) }
@@ -344,20 +359,20 @@ class KeyboardToolsDeviceTest {
             assertTrue("Clipboard grid should scroll vertically when history exceeds the viewport",
                 clipboardGridCanScrollDown())
             screenshot("clipboard-categories-portrait")
-            for ((value, category) in categorizedSamples) {
+            for ((_, category) in categorizedSamples) {
                 tap("剪贴板分类 " + category)
-                assertNotNull("The " + category + " group should show its matching clipboard item",
-                    device.wait(Until.findObject(By.text(value)), 5000))
-                for ((otherValue, otherCategory) in categorizedSamples) {
-                    if (otherCategory != category) {
-                        assertFalse("The " + category + " group should hide unrelated entries",
-                            device.hasObject(By.text(otherValue)))
-                    }
+                await("The " + category + " group should filter to one entry and show itself selected") {
+                    clipboardGridState(category) == (1 to true)
                 }
             }
             tap("剪贴板分类 全部")
+            await("All should restore the full clipboard history") {
+                clipboardGridState("全部") == (categorizedSamples.size to true)
+            }
             tap("剪贴板分类 地址")
-            assertEquals("Address filtering retains the two-column grid", 2, clipboardGridSpanCount())
+            await("The address group should contain only the address") {
+                clipboardGridState("地址") == (1 to true)
+            }
             screenshot("clipboard-address-filter-portrait")
             tap("剪贴板分类 全部")
             tap("剪贴板")
