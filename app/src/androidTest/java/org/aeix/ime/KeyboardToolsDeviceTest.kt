@@ -285,7 +285,7 @@ class KeyboardToolsDeviceTest {
             setText("abcdef")
             val backwardDelete = device.wait(Until.findObject(By.desc("退格")), 5000)
             assertNotNull("The editing pad should expose a repeatable backward-delete key", backwardDelete)
-            assertTrue("Holding delete should repeat in the focused editor", backwardDelete!!.longClick())
+            backwardDelete!!.longClick()
             await("Holding delete should remove more than one character") { text().isEmpty() }
             tap("文本编辑")
 
