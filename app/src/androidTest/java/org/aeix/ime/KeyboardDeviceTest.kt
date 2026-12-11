@@ -200,7 +200,9 @@ class KeyboardDeviceTest {
         assertTrue("Candidate page action $description must receive its tap", device.click(bounds.centerX(), bounds.centerY()))
     }
     private data class CandidateViewport(val first: Int, val last: Int, val count: Int, val bounds: Rect,
-        val firstTop: Int)
+        val firstTop: Int) {
+        fun isAfter(other: CandidateViewport) = first > other.first || (first == other.first && firstTop < other.firstTop)
+    }
 
     private fun awaitCandidatePageSettled(expanded: Boolean) {
         val deadline = android.os.SystemClock.uptimeMillis() + 5000
@@ -459,7 +461,7 @@ class KeyboardDeviceTest {
         val expandedList = device.wait(Until.findObject(By.desc("Aeix expanded candidates")), 5000)
         assertNotNull("Expanded candidates must use an accessible scrolling list", expandedList)
         awaitCandidatePageSettled(true)
-        val initialViewport = awaitCandidateViewport("A full batch should load") { it.count >= 48 && it.first == 0 }
+        awaitCandidateViewport("A full batch should load") { it.count >= 48 && it.first == 0 }
         assertNotNull("Expanded list must preserve the first candidate", device.findObject(By.desc("展开候选 1 $originalCandidate")))
         assertTrue("The synthetic pinyin rail must be absent",
             device.wait(Until.gone(By.descContains("拼音切分")), 1000))
@@ -477,18 +479,25 @@ class KeyboardDeviceTest {
         val showAllCandidates = device.wait(Until.findObject(By.desc("显示全部候选")), 5000)
         assertNotNull("The filter control must restore all candidates", showAllCandidates)
         showAllCandidates!!.click()
-        awaitCandidateViewport("Restoring all candidates must preserve global order") { it.first == 0 && it.count >= 48 }
+        val initialViewport = awaitCandidateViewport("Restoring all candidates must preserve global order") {
+            it.first == 0 && it.firstTop == 0 && it.count >= 48
+        }
         tapCandidatePageAction("候选列表向下翻屏")
-        val nextViewport = awaitCandidateViewport("Page down must scroll the expanded list") { it.first > initialViewport.first }
+        val nextViewport = awaitCandidateViewport("Page down must scroll the expanded list") { it.isAfter(initialViewport) }
         tapCandidatePageAction("候选列表向上翻屏")
-        awaitCandidateViewport("Page up must return towards the first candidates") { it.first < nextViewport.first }
+        val returnedViewport = awaitCandidateViewport("Page up must return towards the first candidates") { nextViewport.isAfter(it) }
         val listBounds = candidateViewport()!!.bounds
         device.swipe(listBounds.centerX(), listBounds.bottom - 10, listBounds.centerX(), listBounds.top + 10, 25)
-        val scrolledViewport = awaitCandidateViewport("Finger swipe must browse additional candidates") { it.first > 0 && it.last > 9 }
+        val scrolledViewport = awaitCandidateViewport("Finger swipe must browse additional candidates") {
+            it.isAfter(returnedViewport) && it.last > 9
+        }
         screenshot(if (landscape) "landscape-candidate-list-scrolled" else "portrait-candidate-list-scrolled")
-        val globalIndex = maxOf(scrolledViewport.first + 2, 10)
-        val offPageCandidate = device.wait(Until.findObject(By.descStartsWith("展开候选 ${globalIndex + 1} ")), 5000)
-            ?: error("An off-page Rime candidate must be visible")
+        val minimumTargetHeight = 30 * instrumentation.targetContext.resources.displayMetrics.density
+        val offPageCandidate = device.findObjects(By.descStartsWith("展开候选 ")).firstOrNull { candidate ->
+            val index = candidate.contentDescription.toString().removePrefix("展开候选 ").substringBefore(' ').toIntOrNull()
+            index != null && index > 9 && candidate.visibleBounds.height() >= minimumTargetHeight
+        } ?: error("An off-page Rime candidate must have a visible touch target")
+        val globalIndex = offPageCandidate.contentDescription.toString().removePrefix("展开候选 ").substringBefore(' ').toInt() - 1
         val offPageText = offPageCandidate.contentDescription.orEmpty().removePrefix("展开候选 ${globalIndex + 1} ")
         assertCandidateCopyState(stable, scrolledViewport, committed + "ni", "Before candidate menu")
         offPageCandidate.longClick()
