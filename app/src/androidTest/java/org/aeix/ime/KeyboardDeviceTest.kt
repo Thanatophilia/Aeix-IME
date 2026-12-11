@@ -949,11 +949,21 @@ class KeyboardDeviceTest {
                 findView(root) { it is InputAreaView && it.isShown }
             } as? InputAreaView ?: error("The IME input area is missing")
             val preview = area.keyPreviewGeometry ?: error("The floating key preview is missing")
-            assertTrue("The full preview bubble must extend above the keyboard window", preview.bounds.top < keyboardBounds.top)
-            assertTrue("The preview should retain its full body and pointer", preview.bounds.height() >=
+            val bubble = WindowInspector.getGlobalWindowViews().firstNotNullOfOrNull { root ->
+                findView(root) { it is KeyPreviewBubbleView && it.isShown }
+            } as? KeyPreviewBubbleView ?: error("The key preview popup view is not attached")
+            assertNotSame("The key preview must use its own popup window", area.rootView, bubble.rootView)
+            val position = IntArray(2)
+            bubble.getLocationOnScreen(position)
+            val actualBounds = Rect(position[0], position[1], position[0] + bubble.width, position[1] + bubble.height)
+            assertTrue("The full preview bubble must extend above the keyboard window: $actualBounds vs $keyboardBounds",
+                actualBounds.top < keyboardBounds.top)
+            assertTrue("The preview should retain its full body and pointer", actualBounds.height() >=
                 (52 * instrumentation.targetContext.resources.displayMetrics.density).toInt())
+            val actualTip = bubble.tailTipOnScreen()
             assertTrue("The pointer should stay centered over the pressed key",
-                kotlin.math.abs(preview.tipX - expectedTipX) <= 1)
+                kotlin.math.abs(actualTip.first - expectedTipX) <= 1)
+            assertTrue("The popup coordinates should match the reported geometry", preview.bounds == actualBounds)
         }
     }
     private fun editorText(): String {

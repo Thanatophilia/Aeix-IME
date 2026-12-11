@@ -88,7 +88,7 @@ internal class KeyPreviewPopup(private val anchor: View) {
         val tipY = keyboardScreenLocation[1] + preview.tipY.toInt()
         val left = (tipX - bubble.measuredWidth / 2)
             .coerceIn(margin, (screenWidth - margin - bubble.measuredWidth).coerceAtLeast(margin))
-        val top = (tipY - bubble.measuredHeight).coerceAtLeast(0)
+        val top = (tipY - bubble.tipLocalY).coerceAtLeast(0)
         bubble.setTailOffset((tipX - left).toFloat())
         val bounds = Rect(left, top, left + bubble.measuredWidth, top + bubble.measuredHeight)
         geometry = KeyPreviewGeometry(bounds, tipX, tipY)
@@ -131,7 +131,7 @@ internal class KeyPreviewPopup(private val anchor: View) {
     }
 }
 
-private class KeyPreviewBubbleView(context: Context) : View(context) {
+internal class KeyPreviewBubbleView(context: Context) : View(context) {
     private val density = resources.displayMetrics.density
     private val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = 0xFFFDFEFF.toInt()
@@ -151,15 +151,16 @@ private class KeyPreviewBubbleView(context: Context) : View(context) {
     private val path = Path()
     private var label = ""
     private var tailX = 0f
-    private var bodyHeight = (44 * density + .5f).toInt()
+    private val bodyHeight = (44 * density + .5f).toInt()
     private val tailHeight = (9 * density + .5f).toInt()
+    private val inset = (density + .5f).toInt().coerceAtLeast(1)
     private val cornerRadius = 8 * density
+    val tipLocalY get() = inset + bodyHeight + tailHeight
 
     init {
         contentDescription = "Aeix key preview"
         isFocusable = false
         importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
-        elevation = 2 * density
     }
 
     fun setContent(value: String, maxWidth: Int) {
@@ -167,29 +168,49 @@ private class KeyPreviewBubbleView(context: Context) : View(context) {
         val minimumWidth = minOf((44 * density + .5f).toInt(), maxWidth)
         val wantedWidth = ceil(textPaint.measureText(value).toDouble()).toInt() + (22 * density + .5f).toInt()
         val width = wantedWidth.coerceIn(minimumWidth, maxWidth.coerceAtLeast(minimumWidth))
-        val height = bodyHeight + tailHeight
+        val height = bodyHeight + tailHeight + inset * 2
         measure(MeasureSpec.makeMeasureSpec(width, MeasureSpec.EXACTLY),
             MeasureSpec.makeMeasureSpec(height, MeasureSpec.EXACTLY))
     }
 
     fun setTailOffset(value: Float) {
-        tailX = value.coerceIn(0f, width.toFloat())
+        tailX = value.coerceIn(inset.toFloat(), (measuredWidth - inset).toFloat())
         invalidate()
+    }
+
+    fun tailTipOnScreen(): Pair<Int, Int> {
+        val position = IntArray(2)
+        getLocationOnScreen(position)
+        return (position[0] + tailX.toInt()) to (position[1] + tipLocalY)
     }
 
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
         val halfTail = 7 * density
+        val left = inset.toFloat()
+        val right = width - inset.toFloat()
+        val top = inset.toFloat()
+        val bottom = top + bodyHeight
+        val radius = minOf(cornerRadius, (right - left) / 2f)
+        val tailLeft = (tailX - halfTail).coerceIn(left + radius, right - radius)
+        val tailRight = (tailX + halfTail).coerceIn(left + radius, right - radius)
         path.reset()
-        path.moveTo(tailX - halfTail, bodyHeight - 2 * density)
-        path.lineTo(tailX, height.toFloat())
-        path.lineTo(tailX + halfTail, bodyHeight - 2 * density)
+        path.moveTo(left + radius, top)
+        path.lineTo(right - radius, top)
+        path.quadTo(right, top, right, top + radius)
+        path.lineTo(right, bottom - radius)
+        path.quadTo(right, bottom, right - radius, bottom)
+        path.lineTo(tailRight, bottom)
+        path.lineTo(tailX, tipLocalY.toFloat())
+        path.lineTo(tailLeft, bottom)
+        path.lineTo(left + radius, bottom)
+        path.quadTo(left, bottom, left, bottom - radius)
+        path.lineTo(left, top + radius)
+        path.quadTo(left, top, left + radius, top)
         path.close()
         canvas.drawPath(path, fill)
         canvas.drawPath(path, outline)
-        canvas.drawRoundRect(0f, 0f, width.toFloat(), bodyHeight.toFloat(), cornerRadius, cornerRadius, fill)
-        canvas.drawRoundRect(0f, 0f, width.toFloat(), bodyHeight.toFloat(), cornerRadius, cornerRadius, outline)
-        val baseline = bodyHeight / 2f - (textPaint.ascent() + textPaint.descent()) / 2f
+        val baseline = top + bodyHeight / 2f - (textPaint.ascent() + textPaint.descent()) / 2f
         canvas.drawText(label, width / 2f, baseline, textPaint)
     }
 }
