@@ -15,7 +15,7 @@ Build an Android input method with an independent, customizable keyboard fronten
 - Keep the idle toolbar and active candidate row in the same permanent top-bar slot. The preedit remains a separate floating popup above that area.
 - Validate behavior on real Android IME windows, in portrait and landscape, with gesture and three-button navigation.
 
-## Current baseline: v0.7.8
+## Current baseline: v0.7.9
 
 The previous tagged release is v0.2.3. The current implementation redesigns the expanded candidate page as a scrollable browser over Rime's full candidate sequence.
 
@@ -155,6 +155,10 @@ The owner chose Gboard's text-editing arrangement. Tall Left and Right targets s
 ## Completed in v0.7.8: supplied menu icon
 
 The toolbar's secondary-menu button uses the owner's four-square SVG from the shared icon folder, converted to an Android vector with matching toolbar colour. The original SVG is preserved in `artwork/keyboard/menu.svg`.
+
+## Completed in v0.7.9: stronger menu icon
+
+The owner supplied a heavier four-square menu SVG after finding the previous icon too faint. The toolbar now uses the new asset's black fill and thicker shape. The original source replaces `artwork/keyboard/menu.svg`; the Android vector retains its even-odd cutouts and combined group transforms.
 
 ## Next: validate the everyday typing experience
 
