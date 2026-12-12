@@ -36,6 +36,7 @@ class KeyboardLayoutEditorActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        AeixUi.window(window)
         window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE or WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN)
         landscape = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
         // Keep the current orientation's editing draft through Activity recreation.
@@ -193,12 +194,16 @@ class KeyboardLayoutEditorActivity : Activity() {
                 updatePageButton()
             }
         }
-        buttons.addView(pageButton, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        buttons.addView(pageButton, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
+            rightMargin = (6 * density).toInt()
+        })
         buttons.addView(Button(this).apply {
             text = "恢复默认"
             contentDescription = "恢复默认键盘布局"
             setOnClickListener { preview.restoreDefaults() }
-        }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
+            leftMargin = (6 * density).toInt()
+        })
         controls.addView(buttons)
         updatePageButton()
 
@@ -212,12 +217,19 @@ class KeyboardLayoutEditorActivity : Activity() {
                 Toast.makeText(this@KeyboardLayoutEditorActivity, "布局已保存", Toast.LENGTH_SHORT).show()
             }
         }
-        footer.addView(saveButton, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        footer.addView(saveButton, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
+            rightMargin = (6 * density).toInt()
+        })
         footer.addView(Button(this).apply {
             text = "完成"
             setOnClickListener { finish() }
-        }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-        root.addView(footer, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
+            leftMargin = (6 * density).toInt()
+        })
+        root.addView(footer, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+            topMargin = (8 * density).toInt()
+            bottomMargin = (8 * density).toInt()
+        })
 
         val editor = EditText(this).apply {
             contentDescription = "自定义布局测试输入框"

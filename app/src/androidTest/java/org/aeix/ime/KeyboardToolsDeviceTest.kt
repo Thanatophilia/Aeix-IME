@@ -389,7 +389,8 @@ class KeyboardToolsDeviceTest {
             await("Clipboard insertion must keep current contents") { text() == "😀剪贴板测试" }
             tap("剪贴板")
             tap("删除剪贴板 1")
-            assertNotNull(device.wait(Until.findObject(By.text("复制的文本会显示在这里")), 5000))
+            assertNotNull("Deleting the final item should show an empty clipboard",
+                device.wait(Until.findObject(By.desc("Clipboard history empty")), 5000))
 
             val categorizedSamples = listOf(
                 "分类普通文本" to "文本",

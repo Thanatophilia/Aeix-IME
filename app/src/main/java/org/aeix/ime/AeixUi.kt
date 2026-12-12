@@ -6,8 +6,11 @@ import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.RippleDrawable
+import android.os.Build
 import android.view.View
 import android.view.ViewGroup
+import android.view.Window
+import android.view.WindowInsetsController
 import android.widget.Button
 import android.widget.EditText
 import android.widget.RadioButton
@@ -24,6 +27,21 @@ internal object AeixUi {
     val ACCENT = 0xFF24578C.toInt()
     val ACCENT_SURFACE = 0xFFE8EFF7.toInt()
     val KEYBOARD = 0xFFE5E7EB.toInt()
+
+    @Suppress("DEPRECATION")
+    fun window(window: Window) {
+        window.statusBarColor = BACKGROUND
+        window.navigationBarColor = BACKGROUND
+        if (Build.VERSION.SDK_INT >= 30) {
+            val appearance = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS or
+                WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS
+            window.insetsController?.setSystemBarsAppearance(appearance, appearance)
+        } else {
+            var flags = window.decorView.systemUiVisibility or View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR
+            if (Build.VERSION.SDK_INT >= 26) flags = flags or View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
+            window.decorView.systemUiVisibility = flags
+        }
+    }
 
     fun dp(context: Context, value: Int) = (value * context.resources.displayMetrics.density + .5f).toInt()
 
