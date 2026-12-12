@@ -15,7 +15,7 @@ Build an Android input method with an independent, customizable keyboard fronten
 - Keep the idle toolbar and active candidate row in the same permanent top-bar slot. The preedit remains a separate floating popup above that area.
 - Validate behavior on real Android IME windows, in portrait and landscape, with gesture and three-button navigation.
 
-## Current baseline: v0.8.5
+## Current baseline: v0.8.6
 
 The previous tagged release is v0.2.3. The current implementation redesigns the expanded candidate page as a scrollable browser over Rime's full candidate sequence.
 
@@ -187,6 +187,10 @@ The floating popup keeps a fixed screen-space window from the initial key previe
 ## Completed in v0.8.5: faster long-press menu reveal
 
 Real-device feedback found the 220 ms expansion too slow. The menu now expands in 150 ms with the same interpolation on both sides, retaining the fixed popup window and key pointer.
+
+## Completed in v0.8.6: shorter menu expansion
+
+Further real-device feedback requested a quicker reveal. Expansion now takes 100 ms instead of 150 ms, keeping the same animation curve, fixed popup and pointer. The system long-press trigger time is unchanged.
 
 ## Next: validate the everyday typing experience
 

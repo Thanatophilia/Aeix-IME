@@ -389,6 +389,6 @@ internal class KeyPreviewBubbleView(context: Context) : View(context) {
     private fun lerp(from: Float, to: Float): Float = from + (to - from) * revealProgress
 
     private companion object {
-        const val CHOICE_REVEAL_DURATION_MS = 150L
+        const val CHOICE_REVEAL_DURATION_MS = 100L
     }
 }
