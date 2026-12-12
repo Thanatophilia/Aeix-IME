@@ -3,7 +3,6 @@ package org.aeix.ime
 import android.app.Activity
 import android.content.Intent
 import android.content.res.Configuration
-import android.graphics.Color
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
@@ -34,11 +33,21 @@ class KeyboardPreviewActivity : Activity() {
         val padding = ((if (landscape) 8 else 16) * density).toInt()
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setBackgroundColor(Color.WHITE)
+            setBackgroundColor(AeixUi.BACKGROUND)
             setPadding(padding, padding, padding, padding)
         }
         // Leave the real editor visible when settings exceed the space above the IME.
-        val settings = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        val settings = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding((8 * density).toInt(), 0, (8 * density).toInt(), (12 * density).toInt())
+        }
+        fun sectionHeading(label: String) = TextView(this).apply {
+            text = label
+            textSize = 17f
+            setTextColor(AeixUi.TEXT)
+            typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL)
+            setPadding((4 * density).toInt(), (8 * density).toInt(), 0, (8 * density).toInt())
+        }
         val settingsViewport = object : ScrollView(this) {
             override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
                 val available = View.MeasureSpec.getSize(heightMeasureSpec)
@@ -63,40 +72,55 @@ class KeyboardPreviewActivity : Activity() {
         }
         settings.addView(TextView(this).apply {
             val version = packageManager.getPackageInfo(packageName, 0).versionName
-            text = if (landscape) "Aeix IME · $version" else "Aeix IME · $version\n离线全拼、小鹤双拼、中英文与符号输入测试"
-            textSize = 18f
-            setTextColor(Color.DKGRAY)
+            text = "Aeix"
+            contentDescription = "Aeix IME · $version"
+            AeixUi.title(this)
         })
         val buttons = LinearLayout(this)
         buttons.addView(Button(this).apply {
             text = "启用输入法"
             setOnClickListener { startActivity(Intent(Settings.ACTION_INPUT_METHOD_SETTINGS)) }
-        }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
+            rightMargin = (6 * density).toInt()
+        })
         buttons.addView(Button(this).apply {
             text = "选择输入法"
             setOnClickListener { (getSystemService(INPUT_METHOD_SERVICE) as InputMethodManager).showInputMethodPicker() }
-        }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
+            leftMargin = (6 * density).toInt()
+        })
         settings.addView(buttons)
+        settings.addView(sectionHeading("输入"))
+        val inputSettings = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            background = AeixUi.surface(this@KeyboardPreviewActivity)
+            setPadding((14 * density).toInt(), (8 * density).toInt(), (14 * density).toInt(), (8 * density).toInt())
+        }
+        settings.addView(inputSettings, LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+            bottomMargin = (14 * density).toInt()
+        })
+        inputSettings.addView(TextView(this).apply {
+            text = "中文方案"
+            textSize = 16f
+            setTextColor(AeixUi.SECONDARY)
+            setPadding((6 * density).toInt(), (8 * density).toInt(), 0, 0)
+        })
         val modeRow = LinearLayout(this).apply {
             gravity = Gravity.CENTER_VERTICAL
-            addView(TextView(this@KeyboardPreviewActivity).apply {
-                text = "中文输入方式："
-                textSize = 14f
-                setTextColor(Color.DKGRAY)
-            })
         }
         val modeGroup = RadioGroup(this).apply { orientation = LinearLayout.HORIZONTAL }
         val fullPinyin = RadioButton(this).apply {
             id = View.generateViewId()
             text = "全拼"
             contentDescription = "全拼输入模式"
-            textSize = 14f
+            textSize = 16f
         }
         val flypy = RadioButton(this).apply {
             id = View.generateViewId()
             text = "小鹤双拼"
             contentDescription = "小鹤双拼输入模式"
-            textSize = 14f
+            textSize = 16f
         }
         modeGroup.addView(fullPinyin)
         modeGroup.addView(flypy)
@@ -109,29 +133,23 @@ class KeyboardPreviewActivity : Activity() {
         }
         modeRow.addView(modeGroup, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         val flypyHintsSwitch = Switch(this).apply {
-            text = if (landscape) "双拼映射" else "显示小鹤双拼键位映射"
+            text = "小鹤键位提示"
             contentDescription = "小鹤双拼键位映射提示"
             isChecked = InputModePrefs.getFlypyHintsEnabled(this@KeyboardPreviewActivity)
             setOnCheckedChangeListener { _, checked ->
                 InputModePrefs.setFlypyHintsEnabled(this@KeyboardPreviewActivity, checked)
             }
         }
-        if (landscape) modeRow.addView(flypyHintsSwitch)
-        settings.addView(modeRow)
+        inputSettings.addView(modeRow)
         val autoEnglishAddressSwitch = Switch(this).apply {
-            text = "网址和邮箱框默认英文"
+            text = "网址与邮箱默认英文"
             contentDescription = "网址和邮箱框默认英文"
             isChecked = InputLanguagePrefs.autoEnglishForAddressFields(this@KeyboardPreviewActivity)
             setOnCheckedChangeListener { _, checked ->
                 InputLanguagePrefs.setAutoEnglishForAddressFields(this@KeyboardPreviewActivity, checked)
             }
         }
-        settings.addView(autoEnglishAddressSwitch)
-        settings.addView(TextView(this).apply {
-            text = "仅选择默认输入语言；这些输入框仍可随时切换中英文。浏览器搜索栏和 Termux 终端沿用当前语言。"
-            textSize = 12f
-            setTextColor(Color.DKGRAY)
-        })
+        inputSettings.addView(autoEnglishAddressSwitch)
         val showPinyinInEditorSwitch = Switch(this).apply {
             text = "输入框显示拼音"
             contentDescription = "输入框显示拼音"
@@ -140,22 +158,10 @@ class KeyboardPreviewActivity : Activity() {
                 InputLanguagePrefs.setShowPinyinInEditor(this@KeyboardPreviewActivity, checked)
             }
         }
-        settings.addView(showPinyinInEditorSwitch)
-        settings.addView(TextView(this).apply {
-            text = "关闭后，组字拼音只显示在键盘上方的编码区；选词后仍正常上屏。"
-            textSize = 12f
-            setTextColor(Color.DKGRAY)
-        })
-        if (!landscape) {
-            settings.addView(flypyHintsSwitch)
-            settings.addView(TextView(this).apply {
-                text = "开启后，小鹤双拼键帽显示映射；关闭后显示数字与符号。全拼始终显示数字与符号。"
-                textSize = 12f
-                setTextColor(Color.DKGRAY)
-            })
-        }
+        inputSettings.addView(showPinyinInEditorSwitch)
+        inputSettings.addView(flypyHintsSwitch)
         val predictionSwitch = Switch(this).apply {
-            text = "上屏后联想下一字"
+            text = "下一字联想"
             contentDescription = "上屏后联想下一字"
             isChecked = PredictionPrefs.isEnabled(this@KeyboardPreviewActivity)
             isEnabled = PredictionPrefs.isIndexAvailable(this@KeyboardPreviewActivity)
@@ -163,13 +169,26 @@ class KeyboardPreviewActivity : Activity() {
                 PredictionPrefs.setEnabled(this@KeyboardPreviewActivity, checked)
             }
         }
-        settings.addView(predictionSwitch)
-        val sensitivityControl = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        inputSettings.addView(predictionSwitch)
+        settings.addView(sectionHeading("键盘"))
+        val keyboardSettings = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            background = AeixUi.surface(this@KeyboardPreviewActivity)
+            setPadding((14 * density).toInt(), (4 * density).toInt(), (14 * density).toInt(), (10 * density).toInt())
+        }
+        settings.addView(keyboardSettings, LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+            bottomMargin = (14 * density).toInt()
+        })
+        val sensitivityControl = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding((6 * density).toInt(), (10 * density).toInt(), (6 * density).toInt(), (6 * density).toInt())
+        }
         val sensitivityTenths = LongPressSelectionPrefs.getSensitivityTenths(this)
         val sensitivityLabel = TextView(this).apply {
             text = "长按字符滑动灵敏度：${sensitivityTenths / 10f}×"
-            textSize = 14f
-            setTextColor(Color.DKGRAY)
+            textSize = 16f
+            setTextColor(AeixUi.TEXT)
         }
         val sensitivitySlider = SeekBar(this).apply {
             isFocusable = false
@@ -188,18 +207,13 @@ class KeyboardPreviewActivity : Activity() {
         }
         sensitivityControl.addView(sensitivityLabel)
         sensitivityControl.addView(sensitivitySlider)
-        sensitivityControl.addView(TextView(this).apply {
-            text = "1.0×–2.5×，数值越高，滑动更短距离即可切换字符。默认 1.7×。"
-            textSize = 12f
-            setTextColor(Color.DKGRAY)
-        })
-        settings.addView(sensitivityControl)
+        keyboardSettings.addView(sensitivityControl)
         if (!PredictionPrefs.isIndexAvailable(this)) {
             settings.addView(TextView(this).apply {
                 text = "尚未安装联想数据"
                 contentDescription = "联想数据不可用"
-                textSize = 12f
-                setTextColor(Color.DKGRAY)
+                textSize = 16f
+                setTextColor(AeixUi.SECONDARY)
             })
         }
         fun heightControl(
@@ -209,11 +223,14 @@ class KeyboardPreviewActivity : Activity() {
             maxPercent: Int,
             onValueChanged: (Int) -> Unit
         ): LinearLayout {
-            val control = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+            val control = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding((6 * density).toInt(), (12 * density).toInt(), (6 * density).toInt(), (8 * density).toInt())
+            }
             val label = TextView(this).apply {
                 text = "$title：$initialPercent%"
-                textSize = 14f
-                setTextColor(Color.DKGRAY)
+                textSize = 16f
+                setTextColor(AeixUi.TEXT)
             }
             val slider = SeekBar(this).apply {
                 isFocusable = false
@@ -240,10 +257,13 @@ class KeyboardPreviewActivity : Activity() {
         val landscapeHeightControl = heightControl(
             "横屏高度", "横屏输入区高度百分比", KeyboardHeightPrefs.getLandscape(this), KeyboardHeightPrefs.MAX_LANDSCAPE_PERCENT
         ) { KeyboardHeightPrefs.setLandscape(this, it) }
-        val spacingControl = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        val spacingControl = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding((6 * density).toInt(), (12 * density).toInt(), (6 * density).toInt(), (8 * density).toInt())
+        }
         val spacingLabel = TextView(this).apply {
-            textSize = 14f
-            setTextColor(Color.DKGRAY)
+            textSize = 16f
+            setTextColor(AeixUi.TEXT)
         }
         val spacingSlider = SeekBar(this).apply {
             isFocusable = false
@@ -270,22 +290,17 @@ class KeyboardPreviewActivity : Activity() {
                 LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
             controls.addView(spacingControl,
                 LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-            settings.addView(controls)
+            keyboardSettings.addView(controls)
         } else {
             val heightControls = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
             heightControls.addView(portraitHeightControl,
                 LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
             heightControls.addView(landscapeHeightControl,
                 LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-            settings.addView(heightControls)
-            settings.addView(spacingControl)
-            settings.addView(TextView(this).apply {
-                text = "竖屏与横屏分别设置；高度不含系统导航区和底部留白"
-                textSize = 12f
-                setTextColor(Color.DKGRAY)
-            })
+            keyboardSettings.addView(heightControls)
+            keyboardSettings.addView(spacingControl)
         }
-        settings.addView(Button(this).apply {
+        keyboardSettings.addView(Button(this).apply {
             text = "自定义键盘布局"
             contentDescription = "打开自定义键盘布局"
             setOnClickListener { startActivity(Intent(this@KeyboardPreviewActivity, KeyboardLayoutEditorActivity::class.java)) }
@@ -293,13 +308,15 @@ class KeyboardPreviewActivity : Activity() {
         val editor = EditText(this).apply {
             id = android.R.id.edit
             contentDescription = "Aeix test editor"
-            hint = "在此测试全拼、小鹤双拼、中英文和符号"
+            hint = "试试输入"
             gravity = Gravity.TOP or Gravity.START
             textSize = 20f
             inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE
             imeOptions = EditorInfo.IME_ACTION_NONE
+            AeixUi.field(this)
         }
         root.addView(editor, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
+        AeixUi.settingsControls(settings)
         setContentView(root)
         editor.requestFocus()
         editor.postDelayed({ (getSystemService(INPUT_METHOD_SERVICE) as InputMethodManager).showSoftInput(editor, InputMethodManager.SHOW_IMPLICIT) }, 400)

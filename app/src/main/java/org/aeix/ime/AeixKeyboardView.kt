@@ -77,7 +77,7 @@ class AeixKeyboardView(context: Context) : View(context) {
     init {
         isFocusable = false
         contentDescription = "Aeix keyboard"
-        setBackgroundColor(0xFFE5E9EF.toInt())
+        setBackgroundColor(AeixUi.KEYBOARD)
     }
 
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
@@ -164,7 +164,7 @@ class AeixKeyboardView(context: Context) : View(context) {
             } else {
                 val label = when (key.action) {
                     KeyAction.TEXT -> if (caps && !symbols) key.label.uppercase() else key.label
-                    KeyAction.SPACE -> if (chineseMode) "中文 · Aeix" else "English · Aeix"
+                    KeyAction.SPACE -> if (chineseMode) "中文" else "English"
                     KeyAction.SYMBOLS -> if (symbols) "ABC" else "?123"
                     KeyAction.ENTER -> enterLabel
                     else -> key.label

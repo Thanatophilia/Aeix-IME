@@ -82,7 +82,7 @@ internal class ExpandedCandidateView(context: Context) : LinearLayout(context) {
     private val singleCharacter = TextView(context).apply {
         contentDescription = "仅显示单字"
         text = "单字"
-        textSize = 14f
+        textSize = 16f
         gravity = Gravity.CENTER
         isSingleLine = true
         includeFontPadding = false

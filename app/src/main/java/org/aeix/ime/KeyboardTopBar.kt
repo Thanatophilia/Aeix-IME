@@ -104,7 +104,7 @@ internal class KeyboardTopBar(context: Context) : FrameLayout(context) {
     init {
         isFocusable = false
         contentDescription = "Aeix top bar"
-        setBackgroundColor(0xFFE5E9EF.toInt())
+        setBackgroundColor(AeixUi.KEYBOARD)
         addView(toolbar, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
         addView(candidateRow, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
         render(null, false)

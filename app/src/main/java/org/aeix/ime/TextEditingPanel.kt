@@ -172,11 +172,11 @@ internal class TextEditingPanel(context: Context) : LinearLayout(context) {
                 arrayOf(intArrayOf(-android.R.attr.state_enabled), intArrayOf(android.R.attr.state_selected), intArrayOf()),
                 intArrayOf(0xFF9CA5B0.toInt(), 0xFF174F7F.toInt(), 0xFF263240.toInt())
             ))
-            val maxTextSize = 14
+            val maxTextSize = 16
             textSize = maxTextSize.toFloat()
             maxLines = 1
             if (Build.VERSION.SDK_INT >= 26) {
-                setAutoSizeTextTypeUniformWithConfiguration(10, maxTextSize, 1, TypedValue.COMPLEX_UNIT_SP)
+                setAutoSizeTextTypeUniformWithConfiguration(14, maxTextSize, 1, TypedValue.COMPLEX_UNIT_SP)
             }
             isClickable = true
             isFocusable = false

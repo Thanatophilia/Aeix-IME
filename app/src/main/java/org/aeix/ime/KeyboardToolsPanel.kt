@@ -57,7 +57,7 @@ internal class KeyboardToolsPanel(context: Context) : FrameLayout(context) {
     init {
         contentDescription = "Aeix tools panel"
         isFocusable = false
-        setBackgroundColor(0xFFE5E9EF.toInt())
+        setBackgroundColor(AeixUi.KEYBOARD)
         addView(body, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
         visibility = GONE
     }
@@ -121,12 +121,6 @@ internal class KeyboardToolsPanel(context: Context) : FrameLayout(context) {
         }
         list.addView(menuAction("输入法设置", "⚙", icon = R.drawable.ic_toolbar_settings) { onSettings() })
         list.addView(menuAction("自定义键盘布局", "▦") { onLayoutSettings() })
-        list.addView(TextView(context).apply {
-            text = "工具"
-            textSize = 12f
-            setTextColor(0xFF66707E.toInt())
-            setPadding(dp(12), dp(8), 0, dp(2))
-        })
         list.addView(menuAction("表情", "☺", icon = R.drawable.ic_toolbar_emoji) { onOpenPage(KeyboardToolPage.EMOJI) })
         list.addView(menuAction("输入方式", "中", icon = R.drawable.ic_toolbar_input_mode) { onOpenPage(KeyboardToolPage.INPUT_MODE) })
         if (!restrictedEditor) {
@@ -195,11 +189,12 @@ internal class KeyboardToolsPanel(context: Context) : FrameLayout(context) {
                 clipboardCategory = category
                 renderClipboard()
             }.apply {
-                textSize = 12f
-                minWidth = dp(42)
+                textSize = 14f
+                minWidth = dp(48)
                 setPadding(dp(7), 0, dp(7), 0)
                 isSelected = category == clipboardCategory
-                background = if (isSelected) ColorDrawable(0xFFD2E1F1.toInt()) else selectable()
+                background = AeixUi.feedback(context,
+                    if (isSelected) AeixUi.ACCENT_SURFACE else Color.TRANSPARENT, 18)
                 setTextColor(if (isSelected) 0xFF174F7F.toInt() else 0xFF424B57.toInt())
             }, LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.MATCH_PARENT))
         }
@@ -210,20 +205,20 @@ internal class KeyboardToolsPanel(context: Context) : FrameLayout(context) {
                 clipboardCategory = ClipboardCategory.ALL
                 onEditorAction("clear_clipboard")
             }.apply {
-                textSize = 12f
+                textSize = 14f
                 setPadding(dp(6), 0, dp(6), 0)
-            }, LinearLayout.LayoutParams(dp(44), LayoutParams.MATCH_PARENT))
+            }, LinearLayout.LayoutParams(dp(56), LayoutParams.MATCH_PARENT))
         }
-        body.addView(header, LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, dp(34)))
+        body.addView(header, LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, dp(44)))
 
         val visibleEntries = if (clipboardCategory == ClipboardCategory.ALL) clipboardEntries else {
             clipboardEntries.filter { ClipboardClassifier.classify(it.text) == clipboardCategory }
         }
         if (visibleEntries.isEmpty()) {
             body.addView(TextView(context).apply {
-                text = if (clipboardEntries.isEmpty()) "复制的文本会显示在这里" else "此分组暂无内容"
+                text = "暂无内容"
                 contentDescription = if (clipboardEntries.isEmpty()) "Clipboard history empty" else "Clipboard category empty"
-                textSize = 14f
+                textSize = 16f
                 setTextColor(0xFF66707E.toInt())
                 gravity = Gravity.CENTER
                 setPadding(dp(12), dp(20), dp(12), dp(20))
@@ -300,9 +295,8 @@ internal class KeyboardToolsPanel(context: Context) : FrameLayout(context) {
     private class ClipboardHolder(val card: LinearLayout) : RecyclerView.ViewHolder(card)
 
     private fun clipboardCardBackground() = GradientDrawable().apply {
-        setColor(0xFFF0F2F5.toInt())
-        cornerRadius = dp(5).toFloat()
-        setStroke(dp(1), 0xFFD1D9E2.toInt())
+        setColor(Color.WHITE)
+        cornerRadius = dp(12).toFloat()
     }
 
     private fun renderEmoji() {
@@ -319,10 +313,10 @@ internal class KeyboardToolsPanel(context: Context) : FrameLayout(context) {
             }.apply {
                 setPadding(dp(10), 0, dp(10), 0)
                 styleEmojiCategory(this, category == emojiCategory)
-            }, LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT, dp(38)))
+            }, LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT, dp(44)))
         }
         categories.addView(tabs)
-        body.addView(categories, LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, dp(38)))
+        body.addView(categories, LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, dp(44)))
         val grid = RecyclerView(context).apply {
             contentDescription = "Emoji grid"
             layoutManager = GridLayoutManager(context,
@@ -382,7 +376,8 @@ internal class KeyboardToolsPanel(context: Context) : FrameLayout(context) {
 
     private fun styleEmojiCategory(view: View, selected: Boolean) {
         view.isSelected = selected
-        view.setBackgroundColor(if (selected) 0xFFD2E1F1.toInt() else Color.TRANSPARENT)
+        view.background = AeixUi.feedback(context,
+            if (selected) AeixUi.ACCENT_SURFACE else Color.TRANSPARENT, 18)
         (view as? TextView)?.setTextColor(if (selected) 0xFF174F7F.toInt() else 0xFF303741.toInt())
     }
 
@@ -408,7 +403,7 @@ internal class KeyboardToolsPanel(context: Context) : FrameLayout(context) {
         }, LinearLayout.LayoutParams(dp(44), dp(52)))
         addView(TextView(context).apply {
             text = label
-            textSize = 15f
+            textSize = 16f
             setTextColor(0xFF20242A.toInt())
             gravity = Gravity.CENTER_VERTICAL
             maxLines = 2
@@ -419,7 +414,7 @@ internal class KeyboardToolsPanel(context: Context) : FrameLayout(context) {
 
     private fun action(label: String, description: String, callback: () -> Unit) = TextView(context).apply {
         text = label
-        textSize = 14f
+        textSize = 16f
         gravity = Gravity.CENTER
         setTextColor(0xFF20242A.toInt())
         background = selectable()
