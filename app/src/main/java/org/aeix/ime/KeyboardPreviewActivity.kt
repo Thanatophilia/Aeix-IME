@@ -118,6 +118,20 @@ class KeyboardPreviewActivity : Activity() {
         }
         if (landscape) modeRow.addView(flypyHintsSwitch)
         settings.addView(modeRow)
+        val autoEnglishAddressSwitch = Switch(this).apply {
+            text = "网址和邮箱框默认英文"
+            contentDescription = "网址和邮箱框默认英文"
+            isChecked = InputLanguagePrefs.autoEnglishForAddressFields(this@KeyboardPreviewActivity)
+            setOnCheckedChangeListener { _, checked ->
+                InputLanguagePrefs.setAutoEnglishForAddressFields(this@KeyboardPreviewActivity, checked)
+            }
+        }
+        settings.addView(autoEnglishAddressSwitch)
+        settings.addView(TextView(this).apply {
+            text = "仅选择默认输入语言；这些输入框仍可随时切换中英文。浏览器搜索栏和 Termux 终端沿用当前语言。"
+            textSize = 12f
+            setTextColor(Color.DKGRAY)
+        })
         if (!landscape) {
             settings.addView(flypyHintsSwitch)
             settings.addView(TextView(this).apply {

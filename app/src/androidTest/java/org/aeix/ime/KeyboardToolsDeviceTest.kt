@@ -500,8 +500,12 @@ class KeyboardToolsDeviceTest {
             assertFalse("Password fields must hide text editing", hasPanelAction("文本编辑"))
             assertFalse("Password fields must hide clipboard history", hasPanelAction("剪贴板"))
             tap("输入方式")
-            assertFalse("Password fields should not offer Chinese composition", device.hasObject(By.desc("小鹤双拼")))
+            assertTrue("Password fields must keep the user's language choices available", device.hasObject(By.desc("小鹤双拼")))
+            tap("小鹤双拼")
+            await("The user must be able to choose Chinese in a password field") { InputLanguagePrefs.isChinese(target) }
             tap("输入方式")
+            tap("英文")
+            await("The user must be able to return to English in a password field") { !InputLanguagePrefs.isChinese(target) }
             instrumentation.runOnMainSync {
                 editor().apply {
                     inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE

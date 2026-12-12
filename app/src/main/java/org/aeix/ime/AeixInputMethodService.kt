@@ -18,7 +18,6 @@ import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
 import android.view.inputmethod.InputConnection
 import android.view.inputmethod.ExtractedTextRequest
-import android.text.InputType
 import android.os.Handler
 import android.os.Looper
 import android.util.Log
@@ -45,7 +44,10 @@ class AeixInputMethodService : InputMethodService() {
     private var engineError = false
     private var selectingToolSchema = false
     private var chineseMode = false
-    private var asciiEditor = false
+    private var supportsPredictions = false
+    private var terminalEditor = false
+    private var languageManuallyOverridden = false
+    private var activeEditorIdentity: Pair<String?, Int>? = null
     private var state: RimeState? = null
     @Volatile private var predictionIndex: CharacterPredictionIndex? = null
     private var predictionContext = ""
@@ -373,26 +375,28 @@ class AeixInputMethodService : InputMethodService() {
 
     override fun onStartInput(attribute: EditorInfo, restarting: Boolean) {
         super.onStartInput(attribute, restarting)
+        val policy = EditorInputPolicy.from(attribute)
+        supportsPredictions = policy.supportsPredictions
+        terminalEditor = policy.usesTerminalInput
+        passwordEditor = policy.isPassword
         resetComposition()
         editorHasSelection = false
         editorSelectionMode = false
         editorSelectionEnd = -1
-        val inputClass = attribute.inputType and InputType.TYPE_MASK_CLASS
-        val variation = attribute.inputType and InputType.TYPE_MASK_VARIATION
-        asciiEditor = inputClass != InputType.TYPE_CLASS_TEXT || variation in listOf(
-            InputType.TYPE_TEXT_VARIATION_PASSWORD, InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD,
-            InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD, InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS,
-            InputType.TYPE_TEXT_VARIATION_WEB_EMAIL_ADDRESS, InputType.TYPE_TEXT_VARIATION_URI
-        )
-        passwordEditor = (inputClass == InputType.TYPE_CLASS_TEXT && variation in listOf(
-            InputType.TYPE_TEXT_VARIATION_PASSWORD, InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD,
-            InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD
-        )) || (inputClass == InputType.TYPE_CLASS_NUMBER && variation == InputType.TYPE_NUMBER_VARIATION_PASSWORD)
+        val editorIdentity = attribute.packageName to attribute.fieldId
+        val sameRestartedEditor = restarting && activeEditorIdentity == editorIdentity
+        if (!sameRestartedEditor) languageManuallyOverridden = false
+        activeEditorIdentity = editorIdentity
         if (passwordEditor) {
             stopClipboardTracking(clearHistory = false)
             if (inputArea?.isToolPanelShown == true) showToolPage(KeyboardToolPage.MORE)
         }
-        chineseMode = !asciiEditor && getSharedPreferences("input-language", MODE_PRIVATE).getBoolean("chinese", false)
+        if (!sameRestartedEditor || !languageManuallyOverridden) {
+            chineseMode = policy.initialChineseMode(
+                InputLanguagePrefs.isChinese(this),
+                InputLanguagePrefs.autoEnglishForAddressFields(this)
+            )
+        }
         predictionKnownSelection = attribute.initialSelStart.takeIf { it >= 0 }
         expectedPredictionSelection = null
         predictionContext = ""
@@ -402,6 +406,8 @@ class AeixInputMethodService : InputMethodService() {
 
     override fun onFinishInput() {
         resetComposition()
+        activeEditorIdentity = null
+        languageManuallyOverridden = false
         super.onFinishInput()
     }
 
@@ -438,7 +444,7 @@ class AeixInputMethodService : InputMethodService() {
         predictionKnownSelection = null
         expectedPredictionSelection = null
         invalidatePredictions()
-        currentInputConnection?.finishComposingText()
+        if (!terminalEditor) currentInputConnection?.finishComposingText()
         engine?.clear { }
         renderComposition(animateCandidatePage = false)
     }
@@ -511,7 +517,7 @@ class AeixInputMethodService : InputMethodService() {
             KeyboardToolPage.MORE
         } else page
         inputArea?.showTools(safePage, sessionClipboard.entries(), chineseMode,
-            InputModePrefs.getSchema(this), passwordEditor, asciiEditor)
+            InputModePrefs.getSchema(this), passwordEditor)
     }
 
     private fun openSettings(activity: Class<*>) {
@@ -567,13 +573,12 @@ class AeixInputMethodService : InputMethodService() {
     }
 
     private fun switchToolInputMode(chinese: Boolean, schema: String) {
-        if (asciiEditor) return
+        languageManuallyOverridden = true
         chineseMode = chinese
         candidatePageExpanded = false
         predictionContext = ""
         invalidatePredictions()
-        getSharedPreferences("input-language", MODE_PRIVATE).edit()
-            .putBoolean("chinese", chineseMode).apply()
+        InputLanguagePrefs.setChinese(this, chineseMode)
         if (schema in setOf(InputModePrefs.FULL_PINYIN_SCHEMA, InputModePrefs.FLYPY_SCHEMA) &&
             InputModePrefs.getSchema(this) != schema) {
             selectingToolSchema = true
@@ -642,7 +647,7 @@ class AeixInputMethodService : InputMethodService() {
             pinyinOptionsRequestedFor = null
         }
         val predictionAvailable = inputViewActive && !predictionClosed && !processing && pending.isEmpty() &&
-            chineseMode && !asciiEditor && PredictionPrefs.isEnabled(this) &&
+            chineseMode && supportsPredictions && PredictionPrefs.isEnabled(this) &&
             displayedState?.input.isNullOrEmpty()
         if (predictionAvailable) requestPredictions()
         else invalidatePredictions()
@@ -695,7 +700,7 @@ class AeixInputMethodService : InputMethodService() {
             main.post {
                 if (predictionClosed || generation != predictionGeneration || context != predictionContext ||
                     !inputViewActive || processing || pending.isNotEmpty() ||
-                    !PredictionPrefs.isEnabled(this) || !chineseMode || asciiEditor ||
+                    !PredictionPrefs.isEnabled(this) || !chineseMode || !supportsPredictions ||
                     !state?.input.isNullOrEmpty()) return@post
                 predictionRequestedFor = null
                 result.fold(
@@ -723,7 +728,7 @@ class AeixInputMethodService : InputMethodService() {
     }
 
     private fun recordCommittedText(text: CharSequence) {
-        if (text.isEmpty()) return
+        if (text.isEmpty() || !supportsPredictions) return
         predictionContext = PredictionContext.append(predictionContext, text)
         val caret = currentCaret(currentInputConnection)
         predictionKnownSelection = caret
@@ -855,7 +860,8 @@ class AeixInputMethodService : InputMethodService() {
                         "cursor_line_end" -> sendEditorKey(connection, KeyEvent.KEYCODE_MOVE_END, editorSelectionMode)
                         "delete_backward" -> deleteCommittedText(connection)
                         "delete_forward" -> {
-                            if (!connection.getSelectedText(0).isNullOrEmpty()) connection.commitText("", 1)
+                            if (terminalEditor) sendEditorKey(connection, KeyEvent.KEYCODE_FORWARD_DEL, extendSelection = false)
+                            else if (!connection.getSelectedText(0).isNullOrEmpty()) connection.commitText("", 1)
                             else if (Build.VERSION.SDK_INT >= 24) connection.deleteSurroundingTextInCodePoints(0, 1)
                             else sendDownUpKeyEvents(KeyEvent.KEYCODE_FORWARD_DEL)
                         }
@@ -905,7 +911,7 @@ class AeixInputMethodService : InputMethodService() {
                 else engine!!.selectPinyinChoice(command.displayed.input, command.choice) { accept(it) }
             }
             is Command.SelectPrediction -> {
-                if (!inputViewActive || !chineseMode || asciiEditor ||
+                if (!inputViewActive || !chineseMode || !supportsPredictions ||
                     !PredictionPrefs.isEnabled(this) || command.context != predictionContext ||
                     predictionResultFor != command.context || command.candidate !in predictionCandidates ||
                     state?.input?.isNotEmpty() == true) {
@@ -934,8 +940,7 @@ class AeixInputMethodService : InputMethodService() {
             }
             is Command.Key -> when (command.action) {
                 KeyAction.LANGUAGE -> {
-                    if (asciiEditor) complete()
-                    else if (chineseMode && state?.input?.isNotEmpty() == true) {
+                    if (chineseMode && state?.input?.isNotEmpty() == true) {
                         engine!!.finish(false) { result -> accept(result) { switchLanguage() } }
                     } else { switchLanguage(); complete() }
                 }
@@ -986,11 +991,12 @@ class AeixInputMethodService : InputMethodService() {
     }
 
     private fun switchLanguage() {
+        languageManuallyOverridden = true
         chineseMode = !chineseMode
         candidatePageExpanded = false
         predictionContext = ""
         invalidatePredictions()
-        getSharedPreferences("input-language", MODE_PRIVATE).edit().putBoolean("chinese", chineseMode).apply()
+        InputLanguagePrefs.setChinese(this, chineseMode)
         renderComposition()
     }
 
@@ -1004,10 +1010,14 @@ class AeixInputMethodService : InputMethodService() {
                 committed = connection.commitText(updated.commit, 1)
             }
             val composingText = updated.displayInput
-            if (composingText.isNotEmpty()) connection.setComposingText(composingText, 1)
-            else {
-                if (wasComposing && updated.commit.isEmpty()) connection.setComposingText("", 1)
-                connection.finishComposingText()
+            if (!terminalEditor) {
+                // TYPE_NULL terminal editors usually accept committed text but do not implement
+                // the composing-text protocol used by ordinary text fields.
+                if (composingText.isNotEmpty()) connection.setComposingText(composingText, 1)
+                else {
+                    if (wasComposing && updated.commit.isEmpty()) connection.setComposingText("", 1)
+                    connection.finishComposingText()
+                }
             }
         } finally { connection.endBatchEdit() }
         if (updated.commit.isNotEmpty()) {
@@ -1021,6 +1031,10 @@ class AeixInputMethodService : InputMethodService() {
     }
 
     private fun deleteCommittedText(connection: InputConnection) {
+        if (terminalEditor) {
+            sendEditorKey(connection, KeyEvent.KEYCODE_DEL, extendSelection = false)
+            return
+        }
         if (!connection.getSelectedText(0).isNullOrEmpty()) {
             connection.commitText("", 1)
         } else if (Build.VERSION.SDK_INT >= 24) {

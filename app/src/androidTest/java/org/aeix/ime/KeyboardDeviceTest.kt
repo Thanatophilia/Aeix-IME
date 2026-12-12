@@ -1,5 +1,6 @@
 package org.aeix.ime
 
+import android.content.Context
 import android.graphics.Rect
 import android.graphics.Bitmap
 import android.graphics.Canvas
@@ -11,9 +12,13 @@ import android.view.MotionEvent
 import android.view.InputDevice
 import android.view.inspector.WindowInspector
 import android.view.inputmethod.InputMethodManager
+import android.view.inputmethod.EditorInfo
+import android.view.inputmethod.InputConnection
+import android.view.inputmethod.InputConnectionWrapper
 import android.view.accessibility.AccessibilityNodeInfo
 import android.os.Bundle
 import android.widget.EditText
+import android.text.InputType
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
@@ -23,6 +28,26 @@ import org.junit.Assert.*
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.io.File
+
+private class TerminalTestEditText(context: Context) : EditText(context) {
+    init {
+        inputType = InputType.TYPE_CLASS_TEXT
+        contentDescription = "Aeix test editor"
+        setTextSize(20f)
+    }
+
+    override fun onCheckIsTextEditor(): Boolean = true
+
+    override fun onCreateInputConnection(outAttrs: EditorInfo): InputConnection? {
+        val delegate = super.onCreateInputConnection(outAttrs) ?: return null
+        outAttrs.inputType = InputType.TYPE_NULL
+        outAttrs.imeOptions = EditorInfo.IME_ACTION_NONE
+        return object : InputConnectionWrapper(delegate, false) {
+            override fun setComposingText(text: CharSequence?, newCursorPosition: Int): Boolean = false
+            override fun setComposingRegion(start: Int, end: Int): Boolean = false
+        }
+    }
+}
 
 @RunWith(AndroidJUnit4::class)
 class KeyboardDeviceTest {
@@ -1729,6 +1754,134 @@ class KeyboardDeviceTest {
                 language.edit().putBoolean("chinese", originalChinese).commit()
                 InputModePrefs.setSchema(target, originalSchema)
                 InputModePrefs.setFlypyHintsEnabled(target, originalHints)
+            }
+            device.setOrientationNatural()
+            device.unfreezeRotation()
+        }
+    }
+
+    @Test(timeout = 120000) fun addressAndTerminalEditorsAllowPinyin() {
+        EmulatorUi.prepare(device)
+        val target = instrumentation.targetContext
+        val language = target.getSharedPreferences(InputLanguagePrefs.FILE, android.content.Context.MODE_PRIVATE)
+        val originalChinese = language.getBoolean(InputLanguagePrefs.CHINESE_KEY, false)
+        val originalAutoEnglish = InputLanguagePrefs.autoEnglishForAddressFields(target)
+        val originalSchema = InputModePrefs.getSchema(target)
+        val originalPrediction = PredictionPrefs.isEnabled(target)
+        val originalContents = KeyboardLayoutPrefs.loadContents(target)
+        val originalPortraitHeight = KeyboardHeightPrefs.getPortrait(target)
+        val originalLandscapeHeight = KeyboardHeightPrefs.getLandscape(target)
+        try {
+            instrumentation.runOnMainSync {
+                InputLanguagePrefs.setChinese(target, false)
+                InputLanguagePrefs.setAutoEnglishForAddressFields(target, true)
+                InputModePrefs.setSchema(target, InputModePrefs.FULL_PINYIN_SCHEMA)
+                PredictionPrefs.setEnabled(target, false)
+                KeyboardLayoutPrefs.resetContents(target)
+                KeyboardHeightPrefs.setPortrait(target, 34)
+                KeyboardHeightPrefs.setLandscape(target, 59)
+            }
+            device.setOrientationNatural()
+            device.executeShellCommand("ime enable org.aeix.ime/.AeixInputMethodService")
+            device.executeShellCommand("ime set org.aeix.ime/.AeixInputMethodService")
+            instrumentation.runOnMainSync {
+                target.startActivity(android.content.Intent(target, KeyboardPreviewActivity::class.java)
+                    .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_CLEAR_TASK))
+            }
+            assertNotNull("The input-policy test editor must open",
+                device.wait(Until.findObject(By.desc("Aeix test editor")), 15000))
+
+            fun setEditorType(inputType: Int, action: Int) {
+                instrumentation.runOnMainSync {
+                    val editor = testEditor()
+                    editor.setText("")
+                    editor.setRawInputType(inputType)
+                    editor.imeOptions = action
+                    editor.setSelection(0)
+                    (editor.context.getSystemService(android.content.Context.INPUT_METHOD_SERVICE) as InputMethodManager)
+                        .restartInput(editor)
+                }
+                focusEditor()
+                keyboard()
+            }
+
+            fun awaitChineseMode() {
+                val deadline = android.os.SystemClock.uptimeMillis() + 5000
+                while (!InputLanguagePrefs.isChinese(target) && android.os.SystemClock.uptimeMillis() < deadline) {
+                    android.os.SystemClock.sleep(50)
+                }
+                assertTrue("Choosing pinyin must update the active language", InputLanguagePrefs.isChinese(target))
+            }
+
+            fun awaitEditorText(expected: String) {
+                val deadline = android.os.SystemClock.uptimeMillis() + 5000
+                while (editorText() != expected && android.os.SystemClock.uptimeMillis() < deadline) {
+                    android.os.SystemClock.sleep(50)
+                }
+                assertEquals(expected, editorText())
+            }
+
+            setEditorType(InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI,
+                android.view.inputmethod.EditorInfo.IME_ACTION_GO)
+            clickDescription("更多工具")
+            clickDescription("输入方式")
+            assertTrue("Dedicated URL fields should begin in English by default",
+                device.wait(Until.hasObject(By.text("✓ 英文")), 5000))
+            assertTrue("Address fields must retain the Chinese input choices",
+                device.wait(Until.hasObject(By.desc("全拼")), 5000))
+            assertTrue("Address fields must retain the Xiaohe input choice",
+                device.wait(Until.hasObject(By.desc("小鹤双拼")), 5000))
+            clickDescription("全拼")
+            awaitChineseMode()
+            instrumentation.runOnMainSync {
+                (testEditor().context.getSystemService(android.content.Context.INPUT_METHOD_SERVICE) as InputMethodManager)
+                    .restartInput(testEditor())
+            }
+            focusEditor()
+            keyboard()
+            typePinyin("nihao")
+            assertTrue("Pinyin must compose in a URL editor",
+                device.wait(Until.hasObject(By.desc("候选 1 你好")), 90000))
+            device.findObject(By.desc("候选 1 你好")).click()
+            awaitEditorText("你好")
+
+            instrumentation.runOnMainSync {
+                val original = testEditor()
+                val parent = original.parent as ViewGroup
+                val index = parent.indexOfChild(original)
+                val params = original.layoutParams
+                parent.removeView(original)
+                parent.addView(TerminalTestEditText(original.context), index, params)
+                val terminalEditor = testEditor()
+                terminalEditor.requestFocus()
+                (terminalEditor.context.getSystemService(android.content.Context.INPUT_METHOD_SERVICE) as InputMethodManager)
+                    .restartInput(terminalEditor)
+            }
+            focusEditor()
+            keyboard()
+            clickDescription("更多工具")
+            clickDescription("输入方式")
+            assertTrue("TYPE_NULL terminal editors must retain the Chinese input choices",
+                device.wait(Until.hasObject(By.desc("全拼")), 5000))
+            assertTrue("Terminal editors must inherit the language selected in the previous field",
+                device.wait(Until.hasObject(By.text("✓ 全拼")), 5000))
+            clickDescription("全拼")
+            awaitChineseMode()
+            typePinyin("nihao")
+            assertEquals("Terminal preedit must not depend on editable composing text", "", editorText())
+            assertTrue("Pinyin must compose while the editor reports TYPE_NULL",
+                device.wait(Until.hasObject(By.desc("候选 1 你好")), 90000))
+            device.findObject(By.desc("候选 1 你好")).click()
+            awaitEditorText("你好")
+        } finally {
+            instrumentation.runOnMainSync {
+                InputLanguagePrefs.setChinese(target, originalChinese)
+                InputLanguagePrefs.setAutoEnglishForAddressFields(target, originalAutoEnglish)
+                InputModePrefs.setSchema(target, originalSchema)
+                PredictionPrefs.setEnabled(target, originalPrediction)
+                KeyboardLayoutPrefs.saveContents(target, originalContents)
+                KeyboardHeightPrefs.setPortrait(target, originalPortraitHeight)
+                KeyboardHeightPrefs.setLandscape(target, originalLandscapeHeight)
             }
             device.setOrientationNatural()
             device.unfreezeRotation()

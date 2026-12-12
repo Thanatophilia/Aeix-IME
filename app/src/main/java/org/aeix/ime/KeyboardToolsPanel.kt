@@ -46,7 +46,6 @@ internal class KeyboardToolsPanel(context: Context) : FrameLayout(context) {
     private var chineseMode = false
     private var schema = InputModePrefs.FULL_PINYIN_SCHEMA
     private var restrictedEditor = false
-    private var directInputOnly = false
     private var emojiCategory = "最近使用"
     private var clipboardCategory = ClipboardCategory.ALL
     private var textEditing: TextEditingPanel? = null
@@ -64,14 +63,13 @@ internal class KeyboardToolsPanel(context: Context) : FrameLayout(context) {
     }
 
     fun show(page: KeyboardToolPage, clipboard: List<ClipboardEntry>, chinese: Boolean, currentSchema: String,
-        restrictClipboardAndEditing: Boolean, directInputOnly: Boolean) {
+        restrictClipboardAndEditing: Boolean) {
         if (currentPage == KeyboardToolPage.TEXT_EDIT && page != currentPage) onTextEditingClosed()
         currentPage = page
         clipboardEntries = clipboard
         chineseMode = chinese
         schema = currentSchema
         restrictedEditor = restrictClipboardAndEditing
-        this.directInputOnly = directInputOnly
         visibility = VISIBLE
         render()
     }
@@ -149,16 +147,14 @@ internal class KeyboardToolsPanel(context: Context) : FrameLayout(context) {
             onChooseMode(false, schema)
             onClose()
         })
-        if (!directInputOnly) {
-            list.addView(menuAction(if (chineseMode && schema == InputModePrefs.FULL_PINYIN_SCHEMA) "✓ 全拼" else "全拼", "拼", "全拼") {
-                onChooseMode(true, InputModePrefs.FULL_PINYIN_SCHEMA)
-                onClose()
-            })
-            list.addView(menuAction(if (chineseMode && schema == InputModePrefs.FLYPY_SCHEMA) "✓ 小鹤双拼" else "小鹤双拼", "双", "小鹤双拼") {
-                onChooseMode(true, InputModePrefs.FLYPY_SCHEMA)
-                onClose()
-            })
-        }
+        list.addView(menuAction(if (chineseMode && schema == InputModePrefs.FULL_PINYIN_SCHEMA) "✓ 全拼" else "全拼", "拼", "全拼") {
+            onChooseMode(true, InputModePrefs.FULL_PINYIN_SCHEMA)
+            onClose()
+        })
+        list.addView(menuAction(if (chineseMode && schema == InputModePrefs.FLYPY_SCHEMA) "✓ 小鹤双拼" else "小鹤双拼", "双", "小鹤双拼") {
+            onChooseMode(true, InputModePrefs.FLYPY_SCHEMA)
+            onClose()
+        })
         list.addView(menuAction("切换系统输入法…", "⌨") { onEditorAction("input_method_picker") })
         scroll.addView(list)
         body.addView(scroll, LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, 0, 1f))

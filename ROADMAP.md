@@ -15,7 +15,7 @@ Build an Android input method with an independent, customizable keyboard fronten
 - Keep the idle toolbar and active candidate row in the same permanent top-bar slot. The preedit remains a separate floating popup above that area.
 - Validate behavior on real Android IME windows, in portrait and landscape, with gesture and three-button navigation.
 
-## Current baseline: v0.8.9
+## Current baseline: v0.8.10
 
 The previous tagged release is v0.2.3. The current implementation redesigns the expanded candidate page as a scrollable browser over Rime's full candidate sequence.
 
@@ -204,6 +204,10 @@ Input settings include an automatically saved sensitivity slider from 1.0× to 2
 ## Completed in v0.8.9: full-range sensitivity scaling
 
 The sensitivity multiplier now scales the full swipe distance before counting selection steps, so the setting shortens travel across successive choices as well as the initial transition. Device checks cover movement thresholds to the first and second adjacent options at low, default and high settings.
+
+## Completed in v0.8.10: editor-aware language defaults
+
+Editor classification now separates language defaults from language availability. Chrome search/address fields and terminal-style `TYPE_NULL` editors keep the current language; URL and email fields default to English through a setting that can be turned off. English, full pinyin, and Xiaohe remain selectable in every editor, including passwords. Terminals receive committed conversion results without relying on composing-text support, and predictions stay limited to ordinary text fields. Password clipboard restrictions remain independent.
 
 ## Next: validate the everyday typing experience
 

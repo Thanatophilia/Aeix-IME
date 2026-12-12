@@ -114,7 +114,7 @@ internal class InputAreaView(context: Context, private val keyboard: AeixKeyboar
     }
 
     fun showTools(page: KeyboardToolPage, clipboard: List<ClipboardEntry>, chinese: Boolean, schema: String,
-        restrictClipboardAndEditing: Boolean, directInputOnly: Boolean) {
+        restrictClipboardAndEditing: Boolean) {
         val wasVisible = isToolPanelShown
         val from = if (wasVisible) tools.translationY else -maxOf(keyboardArea.height, tools.height).toFloat()
         val generation = ++toolTransitionGeneration
@@ -133,7 +133,7 @@ internal class InputAreaView(context: Context, private val keyboard: AeixKeyboar
         keyboard.visibility = View.VISIBLE
         keyboard.setInputEnabled(false)
         candidates.setInputEnabled(false)
-        tools.show(page, clipboard, chinese, schema, restrictClipboardAndEditing, directInputOnly)
+        tools.show(page, clipboard, chinese, schema, restrictClipboardAndEditing)
         tools.setInputEnabled(false)
         tools.bringToFront()
         tools.translationY = from
