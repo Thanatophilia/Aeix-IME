@@ -30,7 +30,6 @@ class AeixKeyboardView(context: Context) : View(context) {
     private data class Touch(val cell: KeyCell, var consumed: Boolean = false,
         var alternateShown: Boolean = false, var alternateOptions: List<String> = emptyList(),
         var alternateIndex: Int = 0, var alternateAnchorIndex: Int = 0,
-        var lastX: Float = 0f, var alternateTouchOffsetX: Float = 0f,
         var alternateCallback: Runnable? = null)
     private val touches = mutableMapOf<Int, Touch>()
     private var previewPointerId: Int? = null
@@ -228,7 +227,7 @@ class AeixKeyboardView(context: Context) : View(context) {
             MotionEvent.ACTION_DOWN, MotionEvent.ACTION_POINTER_DOWN -> {
                 if (event.actionMasked == MotionEvent.ACTION_DOWN) cancelTouches()
                 cells.firstOrNull { it.contains(event.getX(index), event.getY(index)) }?.let {
-                    val touch = Touch(it, lastX = event.getX(index))
+                    val touch = Touch(it)
                     touches[id] = touch
                     if (it.key.action == KeyAction.TEXT) {
                         previewPointerId = id
@@ -254,9 +253,8 @@ class AeixKeyboardView(context: Context) : View(context) {
             MotionEvent.ACTION_MOVE -> {
                 for (i in 0 until event.pointerCount) {
                     touches[event.getPointerId(i)]?.let { touch ->
-                        touch.lastX = event.getX(i)
                         if (touch.alternateShown && touch.alternateOptions.size > 1) {
-                            val selected = onAlternateSelectionAt?.invoke(touch.lastX - touch.alternateTouchOffsetX)
+                            val selected = onAlternateSelectionAt?.invoke(event.getX(i))
                             if (selected != null && selected != touch.alternateIndex) {
                                 touch.alternateIndex = selected
                                 invalidate()
@@ -310,7 +308,6 @@ class AeixKeyboardView(context: Context) : View(context) {
                 it.alternateOptions.isNotEmpty() }?.let { touch ->
                 val callback = Runnable {
                     if (touches[id] === touch && !touch.consumed) {
-                        touch.alternateTouchOffsetX = touch.lastX - (touch.cell.left + touch.cell.right) / 2f
                         touch.alternateShown = true
                         touch.alternateAnchorIndex = touch.alternateIndex
                         touch.alternateCallback = null

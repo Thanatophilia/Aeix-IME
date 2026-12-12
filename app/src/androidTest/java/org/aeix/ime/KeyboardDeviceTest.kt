@@ -1111,32 +1111,16 @@ class KeyboardDeviceTest {
             }
             assertChoiceRevealKeepsWindowStill(initialQPopupBounds, "$name-left")
             var selectQUpperX = localX
-            var selectQSlowX = localX
-            var selectQEarlyX = localX
-            var qNextChoice = ""
             instrumentation.runOnMainSync {
                 assertEquals("Holding q should show its configured symbol hint", "1", key!!.keyPreviewLabel)
                 assertEquals("The floating bubble should show the long-press output", "1", findPreviewBubble().previewLabel)
-                val geometry = area!!.keyPreviewGeometry ?: error("The choice bubble geometry is missing")
-                val choices = geometry.choiceBounds
+                val choices = area!!.keyPreviewGeometry?.choiceBounds ?: error("The choice bubble geometry is missing")
                 assertEquals("The q key should expose its three configured long-press choices", 3, choices.size)
-                val anchorPosition = geometry.choiceIndices.indexOf(key!!.keyPreviewAnchor()!!.anchorIndex)
-                val nextPosition = if (anchorPosition < choices.lastIndex) anchorPosition + 1 else anchorPosition - 1
-                val anchorCenter = choices[anchorPosition].exactCenterX()
-                val step = kotlin.math.abs(choices[nextPosition].exactCenterX() - anchorCenter)
-                val direction = if (nextPosition > anchorPosition) 1f else -1f
-                selectQSlowX = anchorCenter + direction * step * .25f - keyboardBounds.left
-                selectQEarlyX = anchorCenter + direction * step * .31f - keyboardBounds.left
-                qNextChoice = key!!.keyPreviewAnchor()!!.choices[geometry.choiceIndices[nextPosition]]
                 selectQUpperX = choices[2].exactCenterX() - keyboardBounds.left
             }
             assertPreviewPopupAboveKeyboard(keyboardBounds, keyboardBounds.left + localX.toInt())
             screenshot(name)
             instrumentation.runOnMainSync {
-                dispatchNow(MotionEvent.ACTION_MOVE, selectQSlowX, localY)
-                assertEquals("The current choice stays selected before the early threshold", "1", key!!.keyPreviewLabel)
-                dispatchNow(MotionEvent.ACTION_MOVE, selectQEarlyX, localY)
-                assertEquals("A short swipe switches to the adjacent q choice", qNextChoice, key!!.keyPreviewLabel)
                 dispatchNow(MotionEvent.ACTION_MOVE, selectQUpperX, localY)
                 assertEquals("Moving to the Q cell updates the selected choice", "Q", key!!.keyPreviewLabel)
                 assertEquals("The displayed highlight follows the selected choice", "Q", findPreviewBubble().previewLabel)
@@ -1153,7 +1137,6 @@ class KeyboardDeviceTest {
             }
             assertChoiceRevealKeepsWindowStill(initialPPopupBounds, "$name-right")
             var selectPUpperX = pX
-            var selectPEarlyX = pX
             instrumentation.runOnMainSync {
                 assertEquals("The right edge key starts with its corner-symbol choice", "0", key!!.keyPreviewLabel)
                 val geometry = area!!.keyPreviewGeometry ?: error("The right-edge choice bubble is missing")
@@ -1164,16 +1147,9 @@ class KeyboardDeviceTest {
                 assertTrue("The default option should remain aligned with the key pointer",
                     geometry.choiceBounds[2].contains(tipX, geometry.choiceBounds[2].centerY()))
                 selectPUpperX = geometry.choiceBounds[1].exactCenterX() - keyboardBounds.left
-                val anchorPosition = geometry.choiceIndices.indexOf(key!!.keyPreviewAnchor()!!.anchorIndex)
-                val nextPosition = anchorPosition - 1
-                val anchorCenter = geometry.choiceBounds[anchorPosition].exactCenterX()
-                val step = kotlin.math.abs(geometry.choiceBounds[nextPosition].exactCenterX() - anchorCenter)
-                selectPEarlyX = anchorCenter - step * .31f - keyboardBounds.left
             }
             assertPreviewPopupAboveKeyboard(keyboardBounds, keyboardBounds.left + pX.toInt())
             instrumentation.runOnMainSync {
-                dispatchNow(MotionEvent.ACTION_MOVE, selectPEarlyX, localY)
-                assertEquals("A short inward swipe switches the mirrored p choice", "P", key!!.keyPreviewLabel)
                 dispatchNow(MotionEvent.ACTION_MOVE, selectPUpperX, localY)
                 assertEquals("The mirrored right-side option remains selectable", "P", key!!.keyPreviewLabel)
             }
