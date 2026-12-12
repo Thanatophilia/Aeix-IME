@@ -182,7 +182,7 @@ Holding a letter key through Android's long-press timeout replaces the primary-c
 
 ## Completed in v0.8.4: consistent long-press menu reveal
 
-The floating popup keeps a fixed screen-space window from the initial key preview, so opening the menu changes only the Canvas drawing. The preview body expands inside that window with the same 170 ms animation on left and right keys; the pointer remains attached to the pressed key. Device checks observe intermediate frames on both sides and assert that popup bounds stay fixed while choices remain selectable and cancellable.
+The floating popup keeps a fixed screen-space window from the initial key preview, so opening the menu changes only the Canvas drawing. The preview body expands inside that window with the same 220 ms animation on left and right keys; the pointer remains attached to the pressed key. Device checks capture intermediate frames on both sides and assert that popup bounds stay fixed while choices remain selectable and cancellable.
 
 ## Next: validate the everyday typing experience
 
