@@ -1,7 +1,5 @@
 package org.aeix.ime
 
-import java.util.Locale
-
 /** Layout units are relative to the whole keyboard, independent of display density. */
 internal enum class KeyAction { TEXT, SHIFT, DELETE, SYMBOLS, COMMA, LANGUAGE, SPACE, PERIOD, ENTER }
 internal data class KeySpec(
@@ -20,12 +18,9 @@ internal data class KeyCell(val key: KeySpec, val left: Float, val top: Float, v
     fun contains(x: Float, y: Float) = x >= left && x < right && y >= top && y < bottom
 }
 
-internal fun KeySpec.longPressChoices(): List<String> {
+internal fun KeySpec.longPressChoices(chinese: Boolean = false): List<String> {
     longPressOptions?.let { return it }
-    val hint = symbolHint?.takeIf(String::isNotEmpty) ?: return emptyList()
-    val alternateLabel = label.takeIf { it.isNotEmpty() && it.length <= 16 } ?: return listOf(hint)
-    return listOf(hint, alternateLabel, alternateLabel.uppercase(Locale.ROOT).takeIf { it.length <= 16 })
-        .filterNotNull().distinct()
+    return LongPressCharacters.defaults(label, symbolHint, chinese)
 }
 
 /** Key bounds as fractions of the editable key area. */

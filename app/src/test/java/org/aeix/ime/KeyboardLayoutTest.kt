@@ -127,6 +127,38 @@ class KeyboardLayoutTest {
         assertEquals(listOf("1", "q", "Q"), legacyQ.longPressChoices())
     }
 
+    @Test fun defaultLongPressCharactersFollowLanguageAndKeepTheCornerFirst() {
+        val keys = KeyboardLayout.cells(400f, 240f, false).map { it.key }.associateBy { it.label }
+        val a = keys.getValue("a")
+        assertEquals(listOf("@", "a", "A", "ā", "á", "ǎ", "à"), a.longPressChoices(chinese = true))
+        assertEquals(listOf("@", "a", "A", "à", "á", "â", "ã", "ä", "å", "æ"), a.longPressChoices(chinese = false))
+        assertEquals(listOf("'", "m", "M"), keys.getValue("m").longPressChoices(chinese = true))
+        assertTrue(keys.getValue("v").longPressChoices(chinese = true).containsAll(listOf("ü", "ǖ", "ǘ", "ǚ", "ǜ")))
+        assertFalse(keys.getValue("v").longPressChoices(chinese = false).contains("ǖ"))
+        assertFalse(keys.getValue("n").longPressChoices(chinese = true).contains("ñ"))
+        assertTrue(keys.getValue("n").longPressChoices(chinese = false).contains("ñ"))
+        for (key in keys.values.filter { it.action == KeyAction.TEXT }) for (chinese in listOf(false, true)) {
+            val choices = key.longPressChoices(chinese)
+            assertTrue(choices.size <= LongPressCharacters.MAX_OPTIONS)
+            assertEquals(choices.distinct(), choices)
+            assertEquals(key.symbolHint, choices.first())
+        }
+    }
+
+    @Test fun editedLettersUseTheirOwnAlternatesAndSavedMenusWinInBothLanguages() {
+        val id = "letters:TEXT:q"
+        fun key(content: KeyContent) = KeyboardLayout.cells(400f, 240f, false,
+            contents = mapOf(id to content)).single { it.key.id == id }.key
+        assertEquals(listOf("ā", "a", "A", "á", "ǎ", "à"),
+            key(KeyContent(text = "a", hint = "ā")).longPressChoices(chinese = true))
+        assertEquals(listOf("a", "A", "ā", "á", "ǎ", "à"),
+            key(KeyContent(text = "a", hint = "")).longPressChoices(chinese = true))
+        val custom = key(KeyContent(text = "a", hint = "2", longPressOptions = listOf("★", "q", "Q")))
+        assertEquals(listOf("★", "q", "Q"), custom.longPressChoices(chinese = true))
+        assertEquals(listOf("★", "q", "Q"), custom.longPressChoices(chinese = false))
+        assertTrue(key(KeyContent(longPressOptions = emptyList())).longPressChoices(chinese = true).isEmpty())
+    }
+
     @Test fun qwertyHasAllLettersAndCentredSecondRow() {
         val keys = KeyboardLayout.cells(400f, 256f, false)
         assertEquals(('a'..'z').toSet(), keys.filter { it.key.action == KeyAction.TEXT }.map { it.key.label.single() }.toSet())

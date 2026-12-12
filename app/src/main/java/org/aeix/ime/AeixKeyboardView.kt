@@ -101,6 +101,8 @@ class AeixKeyboardView(context: Context) : View(context) {
         invalidate()
     }
     fun setChineseMode(chinese: Boolean) {
+        if (chineseMode == chinese) return
+        cancelTouches()
         chineseMode = chinese
         invalidate()
     }
@@ -229,7 +231,7 @@ class AeixKeyboardView(context: Context) : View(context) {
                     touches[id] = touch
                     if (it.key.action == KeyAction.TEXT) {
                         previewPointerId = id
-                        touch.alternateOptions = it.key.longPressChoices()
+                        touch.alternateOptions = it.key.longPressChoices(chineseMode)
                         val preferredIndex = it.key.symbolHint?.let(touch.alternateOptions::indexOf) ?: -1
                         touch.alternateIndex = preferredIndex.takeIf { optionIndex -> optionIndex >= 0 } ?: 0
                     }

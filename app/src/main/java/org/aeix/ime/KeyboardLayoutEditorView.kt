@@ -70,7 +70,8 @@ internal class KeyboardLayoutEditorView(context: Context) : View(context) {
     fun conflicts(): KeyConflicts = KeyConflicts.find(pageKeys())
     fun canSave(): Boolean = contents.values.none {
         it.text?.let { text -> text.isBlank() || text.length > 32 } == true || (it.hint?.length ?: 0) > 32 ||
-            it.longPressOptions?.let { options -> options.size > 8 || options.any { it.isBlank() || it.length > 16 } } == true
+            it.longPressOptions?.let { options -> options.size > LongPressCharacters.MAX_OPTIONS ||
+                options.any { it.isBlank() || it.length > LongPressCharacters.MAX_OPTION_LENGTH } } == true
     }
 
     fun selectKey(id: String?) {

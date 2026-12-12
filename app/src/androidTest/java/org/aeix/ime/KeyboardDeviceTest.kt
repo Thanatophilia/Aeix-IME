@@ -1275,6 +1275,150 @@ class KeyboardDeviceTest {
             .commit()
     }
 
+    private fun selectLongPressCharacter(letter: Char, expected: List<String>, selected: String, evidence: String) {
+        val bounds = keyboard()
+        val before = editorText()
+        val row: Int
+        val fraction: Float
+        when {
+            letter in "qwertyuiop" -> { row = 0; fraction = ("qwertyuiop".indexOf(letter) + .5f) / 10 }
+            letter in "asdfghjkl" -> { row = 1; fraction = ("asdfghjkl".indexOf(letter) + 1f) / 10 }
+            else -> { row = 2; fraction = ("zxcvbnm".indexOf(letter) + 2f) / 10 }
+        }
+        val localX = bounds.width() * fraction
+        val localY = bounds.height() * (row + .5f) / 4
+        val downTime = android.os.SystemClock.uptimeMillis()
+        var key: AeixKeyboardView? = null
+        var area: InputAreaView? = null
+        fun dispatch(action: Int, x: Float = localX) = instrumentation.runOnMainSync {
+            val event = MotionEvent.obtain(downTime, android.os.SystemClock.uptimeMillis(), action, x, localY, 0)
+            event.source = InputDevice.SOURCE_TOUCHSCREEN
+            try { assertTrue(key!!.dispatchTouchEvent(event)) } finally { event.recycle() }
+        }
+        instrumentation.runOnMainSync {
+            area = WindowInspector.getGlobalWindowViews().firstNotNullOfOrNull { root ->
+                findView(root) { it is InputAreaView && it.isShown }
+            } as? InputAreaView ?: error("Missing input area")
+            key = findView(area!!) { it is AeixKeyboardView && it.isShown } as? AeixKeyboardView
+                ?: error("Missing keyboard")
+        }
+        try {
+            dispatch(MotionEvent.ACTION_DOWN)
+            android.os.SystemClock.sleep(android.view.ViewConfiguration.getLongPressTimeout().toLong() + 180)
+            var selectedX = localX
+            instrumentation.runOnMainSync {
+                assertEquals("The real key menu should follow the active language", expected, key!!.keyPreviewAnchor()?.choices)
+                assertEquals("The default remains the corner symbol", expected.first(), key!!.keyPreviewLabel)
+                val geometry = area!!.keyPreviewGeometry ?: error("Missing choice geometry")
+                assertEquals(expected.size, geometry.choiceBounds.size)
+                assertTrue("All options should fit on screen", geometry.bounds.left >= 0 &&
+                    geometry.bounds.right <= key!!.resources.displayMetrics.widthPixels)
+                val position = geometry.choiceIndices.indexOf(expected.indexOf(selected))
+                assertTrue("The chosen character needs its own visible cell", position >= 0)
+                selectedX = geometry.choiceBounds[position].exactCenterX() - bounds.left
+            }
+            assertEditor(before)
+            dispatch(MotionEvent.ACTION_MOVE, selectedX)
+            instrumentation.runOnMainSync {
+                assertEquals(selected, key!!.keyPreviewLabel)
+                assertEquals(selected, findPreviewBubble().previewLabel)
+            }
+            screenshot(evidence)
+            dispatch(MotionEvent.ACTION_UP, selectedX)
+        } finally {
+            dispatch(MotionEvent.ACTION_CANCEL)
+        }
+    }
+
+    @Test fun longPressMenusRespectLanguageAndContinuePinyin() {
+        EmulatorUi.prepare(device)
+        val target = instrumentation.targetContext
+        val language = target.getSharedPreferences("input-language", android.content.Context.MODE_PRIVATE)
+        val originalChinese = language.getBoolean("chinese", false)
+        val originalSchema = InputModePrefs.getSchema(target)
+        val originalHints = InputModePrefs.getFlypyHintsEnabled(target)
+        val originalContents = KeyboardLayoutPrefs.loadContents(target)
+        try {
+            instrumentation.runOnMainSync {
+                language.edit().putBoolean("chinese", false).commit()
+                InputModePrefs.setSchema(target, InputModePrefs.FULL_PINYIN_SCHEMA)
+                InputModePrefs.setFlypyHintsEnabled(target, true)
+                PredictionPrefs.setEnabled(target, false)
+                KeyboardLayoutPrefs.resetContents(target)
+                KeyboardHeightPrefs.setPortrait(target, 34)
+                KeyboardHeightPrefs.setLandscape(target, 59)
+            }
+            device.setOrientationNatural()
+            device.executeShellCommand("ime enable org.aeix.ime/.AeixInputMethodService")
+            device.executeShellCommand("ime set org.aeix.ime/.AeixInputMethodService")
+            device.executeShellCommand("am start -W --activity-clear-task --activity-new-task -n org.aeix.ime/.KeyboardPreviewActivity")
+            assertNotNull(device.wait(Until.findObject(By.desc("Aeix test editor")), 15000))
+            focusEditor()
+            keyboard()
+            for (landscape in listOf(false, true)) {
+                if (landscape) { device.setOrientationLeft(); focusEditor(); keyboard() }
+                val stable = assertHeight(landscape)
+                val orientation = if (landscape) "landscape" else "portrait"
+                setEditorText("")
+                selectLongPressCharacter('a', listOf("@", "a", "A", "à", "á", "â", "ã", "ä", "å", "æ"),
+                    "ä", "$orientation-long-press-english-accents")
+                assertEditor("ä")
+                setEditorText("")
+                tap(.28f, 3)
+                typePinyin("n")
+                assertEditor("n", timeout = 90000)
+                selectLongPressCharacter('i', listOf("8", "i", "I", "ī", "í", "ǐ", "ì"),
+                    "i", "$orientation-long-press-letter-composing")
+                assertEditor("ni")
+                awaitPreeditBounds("ni")
+                typePinyin("hao")
+                assertEditor("nihao")
+                tap(.545f, 3)
+                assertEditor("你好")
+
+                data class LiteralCase(val letter: Char, val choices: List<String>, val chosen: String, val output: String)
+                for (case in listOf(
+                    LiteralCase('a', listOf("@", "a", "A", "ā", "á", "ǎ", "à"), "ā", "你ā"),
+                    LiteralCase('m', listOf("'", "m", "M"), "'", "你'"),
+                    LiteralCase('q', listOf("1", "q", "Q"), "Q", "你Q")
+                )) {
+                    setEditorText("")
+                    typePinyin("ni")
+                    assertEditor("ni")
+                    selectLongPressCharacter(case.letter, case.choices, case.chosen,
+                        "$orientation-long-press-literal-${case.letter}")
+                    assertEditor(case.output)
+                    assertTrue("Literal alternates finish composition", device.wait(Until.gone(By.desc("Aeix candidates")), 5000))
+                }
+
+                setEditorText("")
+                instrumentation.runOnMainSync { InputModePrefs.setSchema(target, InputModePrefs.FLYPY_SCHEMA) }
+                awaitKeyboardSecondaryHint("q", "iu")
+                typePinyin("nih")
+                selectLongPressCharacter('c', listOf(",", "c", "C"), "c", "$orientation-long-press-xiaohe")
+                assertEditor("nihao", timeout = 90000)
+                tap(.545f, 3)
+                assertEditor("你好")
+                instrumentation.runOnMainSync { InputModePrefs.setSchema(target, InputModePrefs.FULL_PINYIN_SCHEMA) }
+                awaitKeyboardSecondaryHint("q", "1")
+                tap(.28f, 3)
+                assertSameBarBounds(stable, "Language-specific long-press menus")
+            }
+        } catch (failure: Throwable) {
+            screenshot("long-press-language-failure")
+            throw failure
+        } finally {
+            instrumentation.runOnMainSync {
+                KeyboardLayoutPrefs.saveContents(target, originalContents)
+                language.edit().putBoolean("chinese", originalChinese).commit()
+                InputModePrefs.setSchema(target, originalSchema)
+                InputModePrefs.setFlypyHintsEnabled(target, originalHints)
+            }
+            device.setOrientationNatural()
+            device.unfreezeRotation()
+        }
+    }
+
     @Test fun realImePortraitAndLandscape() {
         EmulatorUi.prepare(device)
         try {

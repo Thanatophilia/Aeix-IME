@@ -125,12 +125,13 @@ class KeyboardLayoutEditorActivity : Activity() {
             isEnabled = false
         }
         longPressOptionsInput = EditText(this).apply {
-            hint = "每行一个；留空沿用角标"
+            hint = "每行一个；留空使用当前语言的默认选项"
             contentDescription = "长按选项"
             setSingleLine(false)
             minLines = 2
             maxLines = 4
-            filters = arrayOf(InputFilter.LengthFilter(160))
+            filters = arrayOf(InputFilter.LengthFilter(
+                LongPressCharacters.MAX_OPTIONS * (LongPressCharacters.MAX_OPTION_LENGTH + 1)))
             textSize = 15f
             isEnabled = false
         }
@@ -259,8 +260,9 @@ class KeyboardLayoutEditorActivity : Activity() {
             if (conflicts.hint.isNotEmpty()) add("角标重复：" +
                 keys.filter { it.id in conflicts.hint }.mapNotNull { it.symbolHint }.distinct().joinToString("、"))
             if (preview.contentSnapshot().values.any { content ->
-                    content.longPressOptions?.let { options -> options.size > 8 || options.any { it.isBlank() || it.length > 16 } } == true
-                }) add("长按选项最多 8 项，每项最多 16 个字符")
+                    content.longPressOptions?.let { options -> options.size > LongPressCharacters.MAX_OPTIONS ||
+                        options.any { it.isBlank() || it.length > LongPressCharacters.MAX_OPTION_LENGTH } } == true
+                }) add("长按选项最多 ${LongPressCharacters.MAX_OPTIONS} 项，每项最多 ${LongPressCharacters.MAX_OPTION_LENGTH} 个字符")
             if (!preview.canSave()) add("主字符不能为空")
         }
         duplicateStatus.text = messages.joinToString("；").ifEmpty {

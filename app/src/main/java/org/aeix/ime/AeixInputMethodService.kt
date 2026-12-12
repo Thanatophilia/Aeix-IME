@@ -164,7 +164,12 @@ class AeixInputMethodService : InputMethodService() {
             keyboard = it
             it.setKeyHintMode(InputModePrefs.getSchema(this), InputModePrefs.getFlypyHintsEnabled(this))
             it.onKey = ::handleKey
-            it.onAlternateText = { text -> enqueue(Command.InsertText(text)) }
+            it.onAlternateText = { text ->
+                // A selected lowercase letter behaves like its tap and extends Rime input.
+                // Symbols (including a literal apostrophe), accents and capitals stay literal.
+                if (text.length == 1 && text[0] in 'a'..'z') handleKey(KeyAction.TEXT, text)
+                else enqueue(Command.InsertText(text))
+            }
             it.onDeleteRepeatingStopped = {
                 pending.removeAll { command -> command is Command.Key && command.action == KeyAction.DELETE && command.text == "repeat" }
             }

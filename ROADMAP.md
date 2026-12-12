@@ -15,7 +15,7 @@ Build an Android input method with an independent, customizable keyboard fronten
 - Keep the idle toolbar and active candidate row in the same permanent top-bar slot. The preedit remains a separate floating popup above that area.
 - Validate behavior on real Android IME windows, in portrait and landscape, with gesture and three-button navigation.
 
-## Current baseline: v0.8.2
+## Current baseline: v0.8.3
 
 The previous tagged release is v0.2.3. The current implementation redesigns the expanded candidate page as a scrollable browser over Rime's full candidate sequence.
 
@@ -171,6 +171,14 @@ Pressed-key previews use a touch-through IME popup, so the complete bubble and p
 ## Completed in v0.8.2: long-press alternate characters
 
 Holding a letter key through Android's long-press timeout replaces the primary-character preview with that key's configured symbol hint. Releasing commits the alternate, while sliding off or cancelling the gesture dismisses it without input. The output uses the configured symbol hint independently of Xiaohe mapping hints; long-press language switching and repeating Backspace retain their existing behavior. Portrait and landscape device checks cover alternate display, commit, cancellation, and stable input-area geometry.
+
+## Completed in v0.8.3: language-aware long-press character menus
+
+- Holding a letter opens a horizontally selectable character strip, with the configured symbol hint still selected by default. The pointer remains attached to the key; edge menus grow inward and fit within the screen. Releasing enters the highlighted item, while cancellation dismisses it.
+- Default menus include the key's own main text and capital. Chinese mode adds pinyin tones to A/E/I/O/U and ü plus its tones to V; English mode provides common Latin accents and variants. The selected language updates the menu without changing geometry, and Xiaohe mapping hints do not become output text.
+- Selecting lowercase a–z follows the ordinary key path and continues full-pinyin or Xiaohe composition. Capitals, accented characters and symbols remain literal text; an apostrophe selected from a symbol hint is literal, preserving v0.8.2 behavior.
+- Existing per-key menus take precedence in both languages. The content editor accepts up to ten entries of sixteen UTF-16 code units each; clearing the menu field restores the language defaults. Editing the main letter also changes its generated default alternates.
+- Unit checks cover language differences, duplicate removal and saved-menu precedence. Device coverage exercises ten-item menus, accented output, continued full-pinyin and Xiaohe input, literal punctuation/capitals, unchanged geometry and both orientations.
 
 ## Next: validate the everyday typing experience
 
