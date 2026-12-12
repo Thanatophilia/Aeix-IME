@@ -198,7 +198,7 @@ Long-press menu selection now switches after the pointer moves 30% of the distan
 
 ## Completed in v0.8.8: adjustable long-press selection sensitivity
 
-Input settings include an automatically saved sensitivity slider from 1.0× to 2.5×, defaulting to 1.7×. Higher values lower the pointer distance required to switch choices; the updated value applies during an active menu gesture and persists across orientation changes.
+Input settings include an automatically saved sensitivity slider from 1.0× to 2.5×, defaulting to 1.7×. Higher values lower the pointer distance required to switch choices, and the chosen value persists across orientation changes.
 
 ## Next: validate the everyday typing experience
 

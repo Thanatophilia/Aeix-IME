@@ -1516,7 +1516,15 @@ class KeyboardDeviceTest {
             assertNotNull("The selection test editor must open",
                 device.wait(Until.findObject(By.desc("Aeix test editor")), 15000))
             for (landscape in listOf(false, true)) {
-                if (landscape) device.setOrientationLeft()
+                if (landscape) {
+                    device.pressBack()
+                    assertTrue("The keyboard should close before changing orientation",
+                        device.wait(Until.gone(By.desc("Aeix keyboard")), 5000))
+                    device.setOrientationLeft()
+                    val editor = device.wait(Until.findObject(By.desc("Aeix test editor")), 10000)
+                    assertNotNull("The test editor should remain visible after rotating", editor)
+                    editor!!.click()
+                }
                 focusEditor()
                 keyboard()
                 setEditorText("")
