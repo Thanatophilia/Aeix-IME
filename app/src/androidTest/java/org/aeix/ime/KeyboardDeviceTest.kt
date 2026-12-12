@@ -1351,8 +1351,12 @@ class KeyboardDeviceTest {
             device.setOrientationNatural()
             device.executeShellCommand("ime enable org.aeix.ime/.AeixInputMethodService")
             device.executeShellCommand("ime set org.aeix.ime/.AeixInputMethodService")
-            device.executeShellCommand("am start -W --activity-clear-task --activity-new-task -n org.aeix.ime/.KeyboardPreviewActivity")
-            assertNotNull(device.wait(Until.findObject(By.desc("Aeix test editor")), 15000))
+            instrumentation.runOnMainSync {
+                target.startActivity(android.content.Intent(target, KeyboardPreviewActivity::class.java)
+                    .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_CLEAR_TASK))
+            }
+            assertNotNull("The long-press test editor must open",
+                device.wait(Until.findObject(By.desc("Aeix test editor")), 15000))
             focusEditor()
             keyboard()
             for (landscape in listOf(false, true)) {
