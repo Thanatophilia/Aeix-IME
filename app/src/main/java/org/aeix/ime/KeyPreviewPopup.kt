@@ -1,16 +1,21 @@
 package org.aeix.ime
 
+import android.animation.Animator
+import android.animation.AnimatorListenerAdapter
+import android.animation.ValueAnimator
 import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.Rect
+import android.graphics.RectF
 import android.graphics.drawable.ColorDrawable
 import android.os.Build
 import android.view.Gravity
 import android.view.View
 import android.view.ViewTreeObserver
 import android.view.WindowManager
+import android.view.animation.AccelerateDecelerateInterpolator
 import android.widget.PopupWindow
 import kotlin.math.ceil
 import kotlin.math.roundToInt
@@ -21,7 +26,8 @@ internal data class KeyPreviewAnchor(
     val tipY: Float,
     val choices: List<String> = emptyList(),
     val selectedIndex: Int = 0,
-    val anchorIndex: Int = selectedIndex
+    val anchorIndex: Int = selectedIndex,
+    val choicesVisible: Boolean = choices.isNotEmpty()
 )
 internal data class KeyPreviewGeometry(
     val bounds: Rect,
@@ -72,8 +78,7 @@ internal class KeyPreviewPopup(private val anchor: View) {
 
         override fun onViewDetachedFromWindow(view: View) {
             if (view.viewTreeObserver.isAlive) view.viewTreeObserver.removeOnGlobalLayoutListener(globalLayout)
-            view.removeCallbacks(update)
-            popup.dismiss()
+            dismiss()
         }
     }
 
@@ -89,38 +94,40 @@ internal class KeyPreviewPopup(private val anchor: View) {
             dismiss()
             return
         }
-        latestKeyboard = keyboard
-        latestPreview = preview
         keyboard.getLocationOnScreen(keyboardScreenLocation)
         val density = anchor.resources.displayMetrics.density
         val margin = (6 * density + .5f).toInt()
         val screenWidth = anchor.resources.displayMetrics.widthPixels
-        val maxWidth = (screenWidth - margin * 2).coerceAtLeast(1)
+        val windowWidth = (screenWidth - margin * 2).coerceAtLeast(1)
         val tipX = keyboardScreenLocation[0] + preview.centerX.toInt()
         val tipY = keyboardScreenLocation[1] + preview.tipY.toInt()
-        bubble.setContent(preview, maxWidth, tipX > screenWidth / 2)
-        val choiceAnchor = bubble.choiceCenter(preview.anchorIndex)
-        val wantedLeft = if (choiceAnchor != null) tipX - choiceAnchor.roundToInt()
-            else tipX - bubble.measuredWidth / 2
-        val left = wantedLeft.coerceIn(margin, (screenWidth - margin - bubble.measuredWidth).coerceAtLeast(margin))
         val top = (tipY - bubble.tipLocalY).coerceAtLeast(0)
-        bubble.setTailOffset((tipX - left).toFloat())
-        val bounds = Rect(left, top, left + bubble.measuredWidth, top + bubble.measuredHeight)
+        val bounds = Rect(margin, top, margin + windowWidth, top + bubble.popupHeight)
+        val previous = latestPreview
+        val anchorChanged = previous?.let { it.centerX != preview.centerX || it.tipY != preview.tipY } ?: true
+        if (popup.isShowing && (geometry?.bounds != bounds || anchorChanged)) {
+            // A new anchor/layout starts a fresh window, never a system move animation.
+            dismiss()
+        }
+        latestKeyboard = keyboard
+        latestPreview = preview
+        // Both the small preview and full menu are painted inside the same transparent
+        // window. Changing choices or selection never calls PopupWindow.update().
+        bubble.setContent(preview, windowWidth, (tipX - margin).toFloat(), tipX > screenWidth / 2)
         val choiceBounds = bubble.choiceBounds().map { cell ->
-            Rect(cell).apply { offset(left, top) }
+            Rect(cell).apply { offset(margin, top) }
         }
         geometry = KeyPreviewGeometry(bounds, tipX, tipY, choiceBounds, bubble.choiceIndices())
 
-        if (Build.VERSION.SDK_INT < 29) {
-            anchor.getLocationOnScreen(anchorScreenLocation)
-            anchor.getLocationInWindow(anchorWindowLocation)
-        }
-        val x = if (Build.VERSION.SDK_INT >= 29) left else
-            left - anchorScreenLocation[0] + anchorWindowLocation[0]
-        val y = if (Build.VERSION.SDK_INT >= 29) top else
-            top - anchorScreenLocation[1] + anchorWindowLocation[1]
-        if (popup.isShowing) popup.update(x, y, bounds.width(), bounds.height())
-        else {
+        if (!popup.isShowing) {
+            if (Build.VERSION.SDK_INT < 29) {
+                anchor.getLocationOnScreen(anchorScreenLocation)
+                anchor.getLocationInWindow(anchorWindowLocation)
+            }
+            val x = if (Build.VERSION.SDK_INT >= 29) margin else
+                margin - anchorScreenLocation[0] + anchorWindowLocation[0]
+            val y = if (Build.VERSION.SDK_INT >= 29) top else
+                top - anchorScreenLocation[1] + anchorWindowLocation[1]
             popup.width = bounds.width()
             popup.height = bounds.height()
             popup.showAtLocation(anchor, Gravity.TOP or Gravity.LEFT, x, y)
@@ -131,6 +138,8 @@ internal class KeyPreviewPopup(private val anchor: View) {
         latestKeyboard = null
         latestPreview = null
         geometry = null
+        anchor.removeCallbacks(update)
+        bubble.reset()
         popup.dismiss()
     }
 
@@ -151,7 +160,6 @@ internal class KeyPreviewPopup(private val anchor: View) {
     fun close() {
         closed = true
         dismiss()
-        anchor.removeCallbacks(update)
         anchor.removeOnAttachStateChangeListener(attachListener)
         if (anchor.viewTreeObserver.isAlive) anchor.viewTreeObserver.removeOnGlobalLayoutListener(globalLayout)
     }
@@ -175,7 +183,6 @@ internal class KeyPreviewBubbleView(context: Context) : View(context) {
         color = 0xFF20242A.toInt()
         textAlign = Paint.Align.CENTER
         typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL)
-        textSize = 27 * density
     }
     private val path = Path()
     private var label = ""
@@ -183,13 +190,26 @@ internal class KeyPreviewBubbleView(context: Context) : View(context) {
     private var choiceOrder = emptyList<Int>()
     private var selectedChoice = 0
     private var choiceCellBounds = emptyList<Rect>()
-    internal val previewLabel get() = choices.getOrNull(selectedChoice) ?: label
+    private var menuVisible = false
+    private var regularLabel = ""
+    private val regularBody = RectF()
+    private val menuBody = RectF()
+    private var revealProgress = 0f
+    private var revealAnimator: ValueAnimator? = null
+    internal val previewLabel get() = label
+    internal val revealFraction get() = revealProgress
+    internal val paintedBodyBounds: RectF
+        get() = if (menuVisible) RectF(
+            lerp(regularBody.left, menuBody.left), regularBody.top,
+            lerp(regularBody.right, menuBody.right), regularBody.bottom
+        ) else RectF(regularBody)
     private var tailX = 0f
     private val bodyHeight = (44 * density + .5f).toInt()
     private val tailHeight = (9 * density + .5f).toInt()
     private val inset = (density + .5f).toInt().coerceAtLeast(1)
     private val cornerRadius = 8 * density
     val tipLocalY get() = inset + bodyHeight + tailHeight
+    val popupHeight get() = bodyHeight + tailHeight + inset * 2
 
     init {
         contentDescription = "Aeix key preview"
@@ -197,54 +217,101 @@ internal class KeyPreviewBubbleView(context: Context) : View(context) {
         importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
     }
 
-    fun setContent(preview: KeyPreviewAnchor, maxWidth: Int, mirrorChoices: Boolean) {
+    fun setContent(preview: KeyPreviewAnchor, maxWidth: Int, tipX: Float, mirrorChoices: Boolean) {
+        val wasMenuVisible = menuVisible
         label = preview.label
         choices = preview.choices
+        menuVisible = preview.choicesVisible && choices.size > 1
         val anchorChoice = preview.anchorIndex.coerceIn(0, (choices.size - 1).coerceAtLeast(0))
         val otherChoices = choices.indices.filter { it != anchorChoice }
         choiceOrder = if (mirrorChoices) otherChoices + anchorChoice else listOf(anchorChoice) + otherChoices
         selectedChoice = preview.selectedIndex.coerceIn(0, (choices.size - 1).coerceAtLeast(0))
+        tailX = tipX.coerceIn(inset.toFloat(), (maxWidth - inset).toFloat())
+        val bodyMaxWidth = (maxWidth - inset * 2).coerceAtLeast(1)
+        // Preserve the original key label and body throughout expansion, including selection updates.
+        if (!menuVisible || regularLabel.isEmpty()) {
+            regularLabel = label
+            textPaint.textSize = 27 * density
+            textPaint.isFakeBoldText = false
+            val bodyWidth = maxOf(42 * density, ceil(textPaint.measureText(label)) + 22 * density)
+                .coerceAtMost(bodyMaxWidth.toFloat())
+            val left = (tailX - bodyWidth / 2f)
+                .coerceIn(inset.toFloat(), (maxWidth - inset - bodyWidth).coerceAtLeast(inset.toFloat()))
+            regularBody.set(left, inset.toFloat(), left + bodyWidth, (inset + bodyHeight).toFloat())
+        }
         choiceCellBounds = emptyList()
-        val minimumWidth = minOf((44 * density + .5f).toInt(), maxWidth)
-        val width = if (choices.size > 1) {
+        if (choices.size > 1) {
             textPaint.textSize = 20 * density
+            textPaint.isFakeBoldText = false
             val maxTextWidth = choices.maxOf { textPaint.measureText(it) }
-            val bodyMaxWidth = (maxWidth - inset * 2).coerceAtLeast(1)
             val desiredCellWidth = maxOf((42 * density + .5f).toInt(), ceil(maxTextWidth + 20 * density).toInt())
             val cellWidth = minOf(desiredCellWidth, bodyMaxWidth / choices.size).coerceAtLeast(1)
             val bodyWidth = cellWidth * choices.size
-            val measuredWidth = bodyWidth + inset * 2
-            val bodyHeight = (44 * density + .5f).toInt()
+            val anchorPosition = choiceOrder.indexOf(anchorChoice)
+            val left = (tailX - cellWidth * (anchorPosition + .5f)).roundToInt()
+                .coerceIn(inset, (maxWidth - inset - bodyWidth).coerceAtLeast(inset))
+            menuBody.set(left.toFloat(), inset.toFloat(), (left + bodyWidth).toFloat(),
+                (inset + bodyHeight).toFloat())
             choiceCellBounds = choiceOrder.mapIndexed { visualIndex, _ ->
-                val left = inset + visualIndex * cellWidth
-                Rect(left, inset, left + cellWidth, inset + bodyHeight)
+                val cellLeft = left + visualIndex * cellWidth
+                Rect(cellLeft, inset, cellLeft + cellWidth, inset + bodyHeight)
             }
-            measuredWidth
-        } else {
-            val horizontalPadding = (22 * density + .5f).toInt() + inset * 2
-            val availableTextWidth = (maxWidth - horizontalPadding).coerceAtLeast(1).toFloat()
-            textPaint.textSize = 27 * density
-            val textWidth = textPaint.measureText(preview.label)
-            if (textWidth > availableTextWidth) {
-                textPaint.textSize = (textPaint.textSize * availableTextWidth / textWidth).coerceAtLeast(14 * density)
-            }
-            val wantedWidth = ceil(textPaint.measureText(preview.label).toDouble()).toInt() + horizontalPadding
-            wantedWidth.coerceIn(minimumWidth, maxWidth.coerceAtLeast(minimumWidth))
         }
-        val height = bodyHeight + tailHeight + inset * 2
-        measure(MeasureSpec.makeMeasureSpec(width, MeasureSpec.EXACTLY),
-            MeasureSpec.makeMeasureSpec(height, MeasureSpec.EXACTLY))
+        measure(MeasureSpec.makeMeasureSpec(maxWidth, MeasureSpec.EXACTLY),
+            MeasureSpec.makeMeasureSpec(popupHeight, MeasureSpec.EXACTLY))
+        if (!menuVisible) cancelReveal()
+        else if (!wasMenuVisible) startChoiceReveal()
+        invalidate()
     }
 
-    fun choiceBounds(): List<Rect> = choiceCellBounds.map(::Rect)
+    fun choiceBounds(): List<Rect> = if (menuVisible) choiceCellBounds.map(::Rect) else emptyList()
 
-    fun choiceIndices(): List<Int> = choiceOrder
+    fun choiceIndices(): List<Int> = if (menuVisible) choiceOrder else emptyList()
 
-    fun choiceCenter(index: Int): Float? = choiceCellBounds.getOrNull(choiceOrder.indexOf(index))?.let { it.exactCenterX() }
+    private fun startChoiceReveal() {
+        cancelReveal()
+        val animator = ValueAnimator.ofFloat(0f, 1f).apply {
+            duration = CHOICE_REVEAL_DURATION_MS
+            interpolator = AccelerateDecelerateInterpolator()
+            addUpdateListener {
+                revealProgress = it.animatedValue as Float
+                invalidate()
+            }
+            addListener(object : AnimatorListenerAdapter() {
+                private var cancelled = false
 
-    fun setTailOffset(value: Float) {
-        tailX = value.coerceIn(inset.toFloat(), (measuredWidth - inset).toFloat())
-        invalidate()
+                override fun onAnimationCancel(animation: Animator) {
+                    cancelled = true
+                }
+
+                override fun onAnimationEnd(animation: Animator) {
+                    if (!cancelled) {
+                        revealProgress = 1f
+                        invalidate()
+                    }
+                    if (revealAnimator === animation) revealAnimator = null
+                }
+            })
+        }
+        revealAnimator = animator
+        animator.start()
+    }
+
+    private fun cancelReveal() {
+        revealAnimator?.cancel()
+        revealAnimator = null
+        revealProgress = 0f
+    }
+
+    fun reset() {
+        cancelReveal()
+        menuVisible = false
+        regularLabel = ""
+    }
+
+    override fun onDetachedFromWindow() {
+        reset()
+        super.onDetachedFromWindow()
     }
 
     fun tailTipOnScreen(): Pair<Int, Int> {
@@ -255,12 +322,13 @@ internal class KeyPreviewBubbleView(context: Context) : View(context) {
 
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
+        val body = paintedBodyBounds
+        val left = body.left
+        val right = body.right
+        val top = body.top
+        val bottom = body.bottom
+        val radius = minOf(cornerRadius, body.width() / 2f)
         val halfTail = 7 * density
-        val left = inset.toFloat()
-        val right = width - inset.toFloat()
-        val top = inset.toFloat()
-        val bottom = top + bodyHeight
-        val radius = minOf(cornerRadius, (right - left) / 2f)
         val tailLeft = (tailX - halfTail).coerceIn(left + radius, right - radius)
         val tailRight = (tailX + halfTail).coerceIn(left + radius, right - radius)
         path.reset()
@@ -279,7 +347,11 @@ internal class KeyPreviewBubbleView(context: Context) : View(context) {
         path.close()
         canvas.drawPath(path, fill)
         canvas.drawPath(path, outline)
-        if (choices.size > 1) {
+        if (menuVisible) {
+            canvas.save()
+            canvas.clipPath(path)
+            val alpha = (255 * revealProgress).roundToInt().coerceIn(0, 255)
+            choiceHighlight.alpha = alpha
             choiceCellBounds.forEachIndexed { visualIndex, bounds ->
                 val index = choiceOrder[visualIndex]
                 if (index == selectedChoice) {
@@ -287,20 +359,36 @@ internal class KeyPreviewBubbleView(context: Context) : View(context) {
                         bounds.right - density * 3f, bounds.bottom - density * 3f,
                         7 * density, 7 * density, choiceHighlight)
                 }
-                textPaint.textSize = 20 * density
-                val available = (bounds.width() - 10 * density).coerceAtLeast(1f)
-                val measured = textPaint.measureText(choices[index])
-                if (measured > available) textPaint.textSize = (textPaint.textSize * available / measured).coerceAtLeast(11 * density)
-                val itemBaseline = top + bodyHeight / 2f - (textPaint.ascent() + textPaint.descent()) / 2f
-                textPaint.isFakeBoldText = index == selectedChoice
-                val visibleLabel = android.text.TextUtils.ellipsize(choices[index], textPaint, available,
-                    android.text.TextUtils.TruncateAt.END)
-                canvas.drawText(visibleLabel.toString(), bounds.exactCenterX(), itemBaseline, textPaint)
+                drawLabel(canvas, choices[index], bounds.exactCenterX(), bounds.width() - 10 * density,
+                    20 * density, 11 * density, index == selectedChoice, alpha)
             }
-            textPaint.isFakeBoldText = true
-        } else {
-            val baseline = top + bodyHeight / 2f - (textPaint.ascent() + textPaint.descent()) / 2f
-            canvas.drawText(label, width / 2f, baseline, textPaint)
+            canvas.restore()
         }
+        if (!menuVisible || revealProgress < 1f) {
+            val alpha = if (menuVisible) (255 * (1f - revealProgress)).roundToInt() else 255
+            drawLabel(canvas, regularLabel, regularBody.centerX(), regularBody.width() - 10 * density,
+                27 * density, 14 * density, false, alpha)
+        }
+    }
+
+    private fun drawLabel(canvas: Canvas, text: String, centerX: Float, availableWidth: Float,
+        size: Float, minimumSize: Float, bold: Boolean, alpha: Int) {
+        textPaint.textSize = size
+        textPaint.isFakeBoldText = bold
+        textPaint.alpha = alpha.coerceIn(0, 255)
+        val available = availableWidth.coerceAtLeast(1f)
+        val measured = textPaint.measureText(text)
+        if (measured > available) textPaint.textSize = (size * available / measured).coerceAtLeast(minimumSize)
+        val baseline = inset + bodyHeight / 2f - (textPaint.ascent() + textPaint.descent()) / 2f
+        val visibleLabel = android.text.TextUtils.ellipsize(text, textPaint, available,
+            android.text.TextUtils.TruncateAt.END)
+        canvas.drawText(visibleLabel.toString(), centerX, baseline, textPaint)
+        textPaint.alpha = 255
+    }
+
+    private fun lerp(from: Float, to: Float): Float = from + (to - from) * revealProgress
+
+    private companion object {
+        const val CHOICE_REVEAL_DURATION_MS = 170L
     }
 }

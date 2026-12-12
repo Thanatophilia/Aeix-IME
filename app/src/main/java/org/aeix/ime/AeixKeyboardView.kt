@@ -199,9 +199,9 @@ class AeixKeyboardView(context: Context) : View(context) {
         val label = keyPreviewLabel ?: return null
         val centerX = (cell.left + cell.right) / 2f
         val tailTipY = cell.top + minOf(dp(12f), (cell.bottom - cell.top) * .25f)
-        val choices = touch.alternateOptions.takeIf { touch.alternateShown }.orEmpty()
-        return KeyPreviewAnchor(label, centerX, tailTipY, choices, touch.alternateIndex,
-            touch.alternateAnchorIndex)
+        // Reserve the final menu window on down; only the Canvas body expands on long press.
+        return KeyPreviewAnchor(label, centerX, tailTipY, touch.alternateOptions, touch.alternateIndex,
+            touch.alternateAnchorIndex, touch.alternateShown)
     }
     private fun drawIcon(canvas: Canvas, icon: Drawable, bounds: RectF, locked: Boolean) {
         val size = minOf(dp(24f), bounds.width() * .7f, bounds.height() * .65f)
@@ -234,6 +234,7 @@ class AeixKeyboardView(context: Context) : View(context) {
                         touch.alternateOptions = it.key.longPressChoices(chineseMode)
                         val preferredIndex = it.key.symbolHint?.let(touch.alternateOptions::indexOf) ?: -1
                         touch.alternateIndex = preferredIndex.takeIf { optionIndex -> optionIndex >= 0 } ?: 0
+                        touch.alternateAnchorIndex = touch.alternateIndex
                     }
                     when (it.key.action) {
                         KeyAction.LANGUAGE -> postDelayed(longPress, ViewConfiguration.getLongPressTimeout().toLong())

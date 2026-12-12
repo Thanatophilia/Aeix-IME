@@ -943,6 +943,44 @@ class KeyboardDeviceTest {
         instrumentation.runOnMainSync { assertPreviewPopupAboveKeyboardOnMain(keyboardBounds, expectedTipX) }
     }
 
+    /** Observe intermediate reveal frames and make sure long press never moves/resizes its popup. */
+    private fun assertChoiceRevealKeepsWindowStill(expectedBounds: Rect) {
+        val deadline = android.os.SystemClock.uptimeMillis() +
+            android.view.ViewConfiguration.getLongPressTimeout() + 500L
+        var sawIntermediateFrame = false
+        var lastBounds: Rect? = null
+        while (!sawIntermediateFrame && android.os.SystemClock.uptimeMillis() < deadline) {
+            var fraction = 0f
+            instrumentation.runOnMainSync {
+                val area = WindowInspector.getGlobalWindowViews().firstNotNullOfOrNull { root ->
+                    findView(root) { it is InputAreaView && it.isShown }
+                } as? InputAreaView ?: error("The IME input area is missing during the reveal")
+                lastBounds = area.keyPreviewGeometry?.bounds?.let { Rect(it) }
+                fraction = findPreviewBubble()?.revealFraction ?: 0f
+            }
+            assertEquals("The popup window must stay fixed while its contents reveal",
+                expectedBounds, lastBounds)
+            sawIntermediateFrame = fraction > .02f && fraction < .98f
+            if (!sawIntermediateFrame) android.os.SystemClock.sleep(12)
+        }
+        assertTrue("The bubble should render intermediate reveal frames", sawIntermediateFrame)
+
+        val settleDeadline = android.os.SystemClock.uptimeMillis() + 500L
+        var fraction = 0f
+        while (fraction < .999f && android.os.SystemClock.uptimeMillis() < settleDeadline) {
+            instrumentation.runOnMainSync { fraction = findPreviewBubble()?.revealFraction ?: 0f }
+            if (fraction < .999f) android.os.SystemClock.sleep(12)
+        }
+        assertTrue("The reveal should settle at its final frame", fraction >= .999f)
+        instrumentation.runOnMainSync {
+            val area = WindowInspector.getGlobalWindowViews().firstNotNullOfOrNull { root ->
+                findView(root) { it is InputAreaView && it.isShown }
+            } as? InputAreaView ?: error("The IME input area is missing after the reveal")
+            assertEquals("The final menu should occupy the same popup bounds", expectedBounds,
+                area.keyPreviewGeometry?.bounds)
+        }
+    }
+
     private fun assertPreviewPopupAboveKeyboardOnMain(keyboardBounds: Rect, expectedTipX: Int) {
         val area = WindowInspector.getGlobalWindowViews().firstNotNullOfOrNull { root ->
             findView(root) { it is InputAreaView && it.isShown }
@@ -1025,15 +1063,18 @@ class KeyboardDeviceTest {
                 dispatchNow(MotionEvent.ACTION_DOWN)
                 assertEquals("The regular preview appears before the long-press threshold", "q", key!!.keyPreviewLabel)
             }
-            android.os.SystemClock.sleep(android.view.ViewConfiguration.getLongPressTimeout().toLong() + 180)
-            var selectQX = localX
+            var initialQPopupBounds = Rect()
+            instrumentation.runOnMainSync {
+                initialQPopupBounds = Rect(area!!.keyPreviewGeometry?.bounds
+                    ?: error("The fixed preview popup bounds are missing"))
+            }
+            assertChoiceRevealKeepsWindowStill(initialQPopupBounds)
             var selectQUpperX = localX
             instrumentation.runOnMainSync {
                 assertEquals("Holding q should show its configured symbol hint", "1", key!!.keyPreviewLabel)
                 assertEquals("The floating bubble should show the long-press output", "1", findPreviewBubble().previewLabel)
                 val choices = area!!.keyPreviewGeometry?.choiceBounds ?: error("The choice bubble geometry is missing")
                 assertEquals("The q key should expose its three configured long-press choices", 3, choices.size)
-                selectQX = choices[1].exactCenterX() - keyboardBounds.left
                 selectQUpperX = choices[2].exactCenterX() - keyboardBounds.left
             }
             assertPreviewPopupAboveKeyboard(keyboardBounds, keyboardBounds.left + localX.toInt())
@@ -1048,7 +1089,12 @@ class KeyboardDeviceTest {
             assertSameBarBounds(stable, "Long-press choice selection")
 
             instrumentation.runOnMainSync { dispatchNow(MotionEvent.ACTION_DOWN, pX, localY) }
-            android.os.SystemClock.sleep(android.view.ViewConfiguration.getLongPressTimeout().toLong() + 180)
+            var initialPPopupBounds = Rect()
+            instrumentation.runOnMainSync {
+                initialPPopupBounds = Rect(area!!.keyPreviewGeometry?.bounds
+                    ?: error("The fixed right-side preview popup bounds are missing"))
+            }
+            assertChoiceRevealKeepsWindowStill(initialPPopupBounds)
             var selectPUpperX = pX
             instrumentation.runOnMainSync {
                 assertEquals("The right edge key starts with its corner-symbol choice", "0", key!!.keyPreviewLabel)
@@ -1070,18 +1116,24 @@ class KeyboardDeviceTest {
             assertEditor(before + "QP")
 
             instrumentation.runOnMainSync { dispatchNow(MotionEvent.ACTION_DOWN) }
-            android.os.SystemClock.sleep(android.view.ViewConfiguration.getLongPressTimeout().toLong() + 180)
+            val cancelDeadline = android.os.SystemClock.uptimeMillis() +
+                android.view.ViewConfiguration.getLongPressTimeout() + 500L
+            var cancelFrameFraction = 0f
+            while ((cancelFrameFraction <= .02f || cancelFrameFraction >= .98f) &&
+                android.os.SystemClock.uptimeMillis() < cancelDeadline) {
+                instrumentation.runOnMainSync {
+                    cancelFrameFraction = findPreviewBubble()?.revealFraction ?: 0f
+                }
+                if (cancelFrameFraction <= .02f || cancelFrameFraction >= .98f) android.os.SystemClock.sleep(12)
+            }
+            assertTrue("The cancellation case should reach an in-progress reveal",
+                cancelFrameFraction > .02f && cancelFrameFraction < .98f)
             instrumentation.runOnMainSync {
                 assertEquals("A second hold should show the alternate", "1", key!!.keyPreviewLabel)
                 assertEquals("The floating bubble should show the long-press output", "1", findPreviewBubble().previewLabel)
-                val choices = area!!.keyPreviewGeometry?.choiceBounds ?: error("The choice bubble geometry is missing")
-                selectQX = choices[1].exactCenterX() - keyboardBounds.left
-            }
-            assertPreviewPopupAboveKeyboard(keyboardBounds, keyboardBounds.left + localX.toInt())
-            instrumentation.runOnMainSync {
-                dispatchNow(MotionEvent.ACTION_MOVE, selectQX, localY)
-                assertEquals("A choice can be highlighted before cancellation", "q", key!!.keyPreviewLabel)
-                dispatchNow(MotionEvent.ACTION_CANCEL, selectQX, localY)
+                dispatchNow(MotionEvent.ACTION_CANCEL)
+                assertNull("Cancelling mid-reveal clears the active key preview", key!!.keyPreviewLabel)
+                assertNull("Cancelling mid-reveal dismisses the popup", area!!.keyPreviewGeometry)
             }
             assertEditor(before + "QP")
             assertSameBarBounds(stable, "Long-press alternate key")

@@ -15,7 +15,7 @@ Build an Android input method with an independent, customizable keyboard fronten
 - Keep the idle toolbar and active candidate row in the same permanent top-bar slot. The preedit remains a separate floating popup above that area.
 - Validate behavior on real Android IME windows, in portrait and landscape, with gesture and three-button navigation.
 
-## Current baseline: v0.8.3
+## Current baseline: v0.8.4
 
 The previous tagged release is v0.2.3. The current implementation redesigns the expanded candidate page as a scrollable browser over Rime's full candidate sequence.
 
@@ -179,6 +179,10 @@ Holding a letter key through Android's long-press timeout replaces the primary-c
 - Selecting lowercase a–z follows the ordinary key path and continues full-pinyin or Xiaohe composition. Capitals, accented characters and symbols remain literal text; an apostrophe selected from a symbol hint is literal, preserving v0.8.2 behavior.
 - Existing per-key menus take precedence in both languages. The content editor accepts up to ten entries of sixteen UTF-16 code units each; clearing the menu field restores the language defaults. Editing the main letter also changes its generated default alternates.
 - Unit checks cover language differences, duplicate removal and saved-menu precedence. Device coverage exercises ten-item menus, accented output, continued full-pinyin and Xiaohe input, literal punctuation/capitals, unchanged geometry and both orientations.
+
+## Completed in v0.8.4: consistent long-press menu reveal
+
+The floating popup keeps a fixed screen-space window from the initial key preview, so opening the menu changes only the Canvas drawing. The preview body expands inside that window with the same 170 ms animation on left and right keys; the pointer remains attached to the pressed key. Device checks observe intermediate frames on both sides and assert that popup bounds stay fixed while choices remain selectable and cancellable.
 
 ## Next: validate the everyday typing experience
 
