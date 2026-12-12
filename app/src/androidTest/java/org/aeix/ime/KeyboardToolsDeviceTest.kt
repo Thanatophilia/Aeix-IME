@@ -10,6 +10,7 @@ import android.view.ViewGroup
 import android.view.inputmethod.InputMethodManager
 import android.view.inspector.WindowInspector
 import android.widget.EditText
+import android.widget.ImageButton
 import android.widget.TextView
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.recyclerview.widget.RecyclerView
@@ -37,6 +38,25 @@ class KeyboardToolsDeviceTest {
     private fun editor(): EditText = WindowInspector.getGlobalWindowViews().firstNotNullOfOrNull {
         find(it) { view -> view is EditText && view.contentDescription == "Aeix test editor" }
     } as? EditText ?: error("Missing tools test editor")
+
+    private fun assertActiveToolbarTool(expected: String?) {
+        val labels = listOf("更多工具", "表情", "剪贴板", "输入方式", "文本编辑")
+        instrumentation.runOnMainSync {
+            val toolbar = WindowInspector.getGlobalWindowViews().firstNotNullOfOrNull {
+                find(it) { view -> view.contentDescription == "Aeix toolbar" }
+            } ?: error("Missing toolbar")
+            labels.forEach { label ->
+                val button = find(toolbar) { it is ImageButton && it.contentDescription == label } as? ImageButton
+                    ?: error("Missing toolbar button: $label")
+                assertEquals("Unexpected active toolbar icon: $label", label == expected, button.isSelected)
+                val expectedTint = if (label == expected) 0xFF24578C.toInt() else 0xFF404958.toInt()
+                if (label == expected) {
+                    assertEquals("Unexpected icon tint: $label", expectedTint, button.imageTintList?.defaultColor)
+                    assertTrue("Active toolbar icon needs a visible background", button.background is android.graphics.drawable.RippleDrawable)
+                }
+            }
+        }
+    }
 
     private fun text(): String {
         var value = ""
@@ -310,6 +330,7 @@ class KeyboardToolsDeviceTest {
             verifyToolDrawer("portrait")
             assertFalse("Settings belong in the secondary menu", device.hasObject(By.desc("输入法设置")))
             tap("更多工具")
+            assertActiveToolbarTool("更多工具")
             assertNotNull(device.wait(Until.findObject(By.desc("输入法设置")), 5000))
             assertFalse("Tool panels should not add a return-to-keyboard button",
                 device.hasObject(By.desc("返回键盘")))
@@ -318,15 +339,18 @@ class KeyboardToolsDeviceTest {
             assertGeometry(portrait)
             screenshot("secondary-menu-portrait")
             tap("更多工具")
+            assertActiveToolbarTool(null)
             assertNotNull(device.wait(Until.findObject(By.desc("Aeix keyboard")), 5000))
 
             tap("表情")
+            assertActiveToolbarTool("表情")
             assertGeometry(portrait)
             assertNotNull("The active tool toolbar should stay available while a panel is open",
                 device.wait(Until.findObject(By.desc("Aeix toolbar")), 5000))
             assertTrue("The candidate row should give way to the tool toolbar", device.wait(Until.gone(By.desc("Aeix candidates")), 5000))
             screenshot("emoji-portrait")
             tap("表情")
+            assertActiveToolbarTool(null)
             assertTrue("Tapping the active toolbar icon should close its panel",
                 device.wait(Until.gone(By.desc("Aeix tools panel")), 5000))
             tap("表情")
@@ -524,12 +548,14 @@ class KeyboardToolsDeviceTest {
             for ((description, name) in listOf("更多工具" to "menu", "表情" to "emoji", "剪贴板" to "clipboard",
                 "输入方式" to "input-mode", "文本编辑" to "text-edit")) {
                 tap(description)
+                assertActiveToolbarTool(description)
                 assertGeometry(landscape)
                 if (name == "text-edit") assertTextEditorLayout()
                 screenshot(name + "-landscape")
                 tap(description)
                 assertTrue("Tapping the same toolbar icon should close " + name,
                     device.wait(Until.gone(By.desc("Aeix tools panel")), 5000))
+                assertActiveToolbarTool(null)
                 assertNotNull(device.wait(Until.findObject(By.desc("Aeix keyboard")), 5000))
             }
             assertEquals("abc", text())

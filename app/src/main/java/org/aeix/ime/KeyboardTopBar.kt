@@ -1,8 +1,11 @@
 package org.aeix.ime
 
 import android.content.Context
+import android.content.res.ColorStateList
 import android.graphics.Color
 import android.graphics.drawable.ColorDrawable
+import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.RippleDrawable
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
@@ -30,8 +33,12 @@ internal class KeyboardTopBar(context: Context) : FrameLayout(context) {
     }
     private val previous = pageButton("‹", "上一页候选")
     private val next = pageButton("›", "下一页候选")
+    private val moreTool = toolButton(R.drawable.ic_toolbar_more, "更多工具") { onTool(KeyboardToolPage.MORE) }
+    private val emojiTool = toolButton(R.drawable.ic_toolbar_emoji, "表情") { onTool(KeyboardToolPage.EMOJI) }
     private val clipboardTool = toolButton(R.drawable.ic_toolbar_clipboard, "剪贴板") { onTool(KeyboardToolPage.CLIPBOARD) }
+    private val inputModeTool = toolButton(R.drawable.ic_toolbar_input_mode, "输入方式") { onTool(KeyboardToolPage.INPUT_MODE) }
     private val textEditTool = toolButton(R.drawable.ic_toolbar_edit, "文本编辑") { onTool(KeyboardToolPage.TEXT_EDIT) }
+    private var activeTool: KeyboardToolPage? = null
     private var expanded = false
     private var arrowInitialized = false
     private var arrowExpanded = false
@@ -49,12 +56,12 @@ internal class KeyboardTopBar(context: Context) : FrameLayout(context) {
     private val toolbar = LinearLayout(context).apply {
         orientation = LinearLayout.HORIZONTAL
         contentDescription = "Aeix toolbar"
-        addView(toolButton(R.drawable.ic_toolbar_more, "更多工具") { onTool(KeyboardToolPage.MORE) },
+        addView(moreTool,
             LinearLayout.LayoutParams(dp(40), LayoutParams.MATCH_PARENT))
-        addView(toolButton(R.drawable.ic_toolbar_emoji, "表情") { onTool(KeyboardToolPage.EMOJI) },
+        addView(emojiTool,
             LinearLayout.LayoutParams(0, LayoutParams.MATCH_PARENT, 1f))
         addView(clipboardTool, LinearLayout.LayoutParams(0, LayoutParams.MATCH_PARENT, 1f))
-        addView(toolButton(R.drawable.ic_toolbar_input_mode, "输入方式") { onTool(KeyboardToolPage.INPUT_MODE) },
+        addView(inputModeTool,
             LinearLayout.LayoutParams(0, LayoutParams.MATCH_PARENT, 1f))
         addView(textEditTool, LinearLayout.LayoutParams(0, LayoutParams.MATCH_PARENT, 1f))
         addView(toolButton(R.drawable.ic_toolbar_hide, "收起键盘") { onHideKeyboard() },
@@ -68,6 +75,30 @@ internal class KeyboardTopBar(context: Context) : FrameLayout(context) {
     private fun updateRowVisibility() {
         toolbar.visibility = if (showingCandidates) GONE else VISIBLE
         candidateRow.visibility = if (showingCandidates) VISIBLE else GONE
+    }
+
+    fun setActiveTool(page: KeyboardToolPage?) {
+        if (activeTool == page) return
+        activeTool = page
+        listOf(
+            KeyboardToolPage.MORE to moreTool,
+            KeyboardToolPage.EMOJI to emojiTool,
+            KeyboardToolPage.CLIPBOARD to clipboardTool,
+            KeyboardToolPage.INPUT_MODE to inputModeTool,
+            KeyboardToolPage.TEXT_EDIT to textEditTool
+        ).forEach { (toolPage, button) ->
+            val active = toolPage == page
+            button.isSelected = active
+            button.imageTintList = if (active) ColorStateList.valueOf(ACTIVE_TOOL_ICON) else null
+            button.background = if (active) RippleDrawable(
+                ColorStateList.valueOf(0x303F688C),
+                GradientDrawable().apply {
+                    setColor(ACTIVE_TOOL_BACKGROUND)
+                    cornerRadius = dp(9).toFloat()
+                },
+                null
+            ) else selectableBackground()
+        }
     }
 
     init {
@@ -185,4 +216,9 @@ internal class KeyboardTopBar(context: Context) : FrameLayout(context) {
             context.getDrawable(it.resourceId) else ColorDrawable(Color.TRANSPARENT)
     }
     private fun dp(value: Int) = (value * resources.displayMetrics.density + .5f).toInt()
+
+    private companion object {
+        val ACTIVE_TOOL_ICON = 0xFF24578C.toInt()
+        val ACTIVE_TOOL_BACKGROUND = 0xFFD5E2F1.toInt()
+    }
 }

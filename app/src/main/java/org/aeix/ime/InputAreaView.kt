@@ -121,6 +121,7 @@ internal class InputAreaView(context: Context, private val keyboard: AeixKeyboar
         toolTransition?.cancel()
         toolTransition = null
         toolPanelOpen = true
+        topBar.setActiveTool(page)
         candidateTransitionGeneration++
         candidateTransition?.cancel()
         candidateTransition = null
@@ -150,6 +151,7 @@ internal class InputAreaView(context: Context, private val keyboard: AeixKeyboar
         if (!isToolPanelShown) return
         if (!toolPanelOpen && toolTransition?.isRunning == true && animate) return
         toolPanelOpen = false
+        topBar.setActiveTool(null)
         val from = tools.translationY
         val to = -maxOf(keyboardArea.height, tools.height).toFloat()
         val generation = ++toolTransitionGeneration

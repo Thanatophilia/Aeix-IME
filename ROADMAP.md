@@ -15,7 +15,7 @@ Build an Android input method with an independent, customizable keyboard fronten
 - Keep the idle toolbar and active candidate row in the same permanent top-bar slot. The preedit remains a separate floating popup above that area.
 - Validate behavior on real Android IME windows, in portrait and landscape, with gesture and three-button navigation.
 
-## Current baseline: v0.8.12
+## Current baseline: v0.8.13
 
 The previous tagged release is v0.2.3. The current implementation redesigns the expanded candidate page as a scrollable browser over Rime's full candidate sequence.
 
@@ -216,6 +216,10 @@ The “输入框显示拼音” setting controls whether active pinyin compositi
 ## Completed in v0.8.12: send and input-mode icons
 
 The Enter key displays the owner's paper-plane SVG when the editor requests Send. The input-mode toolbar and secondary-menu entries share the owner's keyboard SVG. Both assets are converted to Android vectors and preserved under `artwork/keyboard`; action behavior and key geometry remain unchanged.
+
+## Completed in v0.8.13: active tool indication
+
+The toolbar keeps the icon for the open tool panel highlighted with a blue tint and soft background. The highlight clears when the panel closes, preserving a clear target for closing it again.
 
 ## Next: validate the everyday typing experience
 
