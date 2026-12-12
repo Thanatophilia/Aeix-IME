@@ -1364,6 +1364,12 @@ class KeyboardDeviceTest {
                     "ä", "$orientation-long-press-english-accents")
                 assertEditor("ä")
                 setEditorText("")
+                tap(.075f, 2)
+                selectLongPressCharacter('n', listOf("\"", "n", "N", "ñ"), "ñ",
+                    "$orientation-long-press-one-shot-shift")
+                typePinyin("q")
+                assertEditor("ñq")
+                setEditorText("")
                 tap(.28f, 3)
                 typePinyin("n")
                 assertEditor("n", timeout = 90000)

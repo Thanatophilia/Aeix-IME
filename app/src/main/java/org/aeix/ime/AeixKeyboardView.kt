@@ -287,7 +287,10 @@ class AeixKeyboardView(context: Context) : View(context) {
                     if (!touch.consumed && (insideKey || touch.alternateShown && touch.alternateOptions.size > 1)) {
                         if (touch.cell.key.action == KeyAction.TEXT && touch.alternateShown) {
                             shiftTapAt = 0
-                            touch.alternateOptions.getOrNull(touch.alternateIndex)?.let(onAlternateText)
+                            touch.alternateOptions.getOrNull(touch.alternateIndex)?.let { text ->
+                                onAlternateText(text)
+                                if (!symbols && !capsLocked && text.any { it.isLetter() }) caps = false
+                            }
                         } else if (insideKey && touch.cell.key.action != KeyAction.DELETE) {
                             activate(touch.cell.key, event.eventTime)
                         }
