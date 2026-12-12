@@ -1413,6 +1413,47 @@ class KeyboardDeviceTest {
         }
     }
 
+    @Test(timeout = 180000) fun longPressRevealBothSides() {
+        EmulatorUi.prepare(device)
+        val target = instrumentation.targetContext
+        val language = target.getSharedPreferences("input-language", android.content.Context.MODE_PRIVATE)
+        val originalChinese = language.getBoolean("chinese", false)
+        val originalContents = KeyboardLayoutPrefs.loadContents(target)
+        try {
+            instrumentation.runOnMainSync {
+                language.edit().putBoolean("chinese", false).commit()
+                PredictionPrefs.setEnabled(target, false)
+                KeyboardLayoutPrefs.resetContents(target)
+                KeyboardHeightPrefs.setPortrait(target, 34)
+                KeyboardHeightPrefs.setLandscape(target, 59)
+            }
+            device.setOrientationNatural()
+            device.executeShellCommand("ime enable org.aeix.ime/.AeixInputMethodService")
+            device.executeShellCommand("ime set org.aeix.ime/.AeixInputMethodService")
+            instrumentation.runOnMainSync {
+                target.startActivity(android.content.Intent(target, KeyboardPreviewActivity::class.java)
+                    .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_CLEAR_TASK))
+            }
+            assertNotNull("The animation test editor must open",
+                device.wait(Until.findObject(By.desc("Aeix test editor")), 15000))
+            for (landscape in listOf(false, true)) {
+                if (landscape) device.setOrientationLeft()
+                focusEditor()
+                keyboard()
+                setEditorText("")
+                val name = if (landscape) "landscape-reveal" else "portrait-reveal"
+                captureLongPressAlternateEvidence(name, landscape)
+            }
+        } finally {
+            instrumentation.runOnMainSync {
+                language.edit().putBoolean("chinese", originalChinese).commit()
+                KeyboardLayoutPrefs.saveContents(target, originalContents)
+            }
+            device.setOrientationNatural()
+            device.unfreezeRotation()
+        }
+    }
+
     @Test fun longPressMenusRespectLanguageAndContinuePinyin() {
         EmulatorUi.prepare(device)
         val target = instrumentation.targetContext
