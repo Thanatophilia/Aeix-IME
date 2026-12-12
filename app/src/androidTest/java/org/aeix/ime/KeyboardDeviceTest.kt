@@ -950,6 +950,7 @@ class KeyboardDeviceTest {
         val deadline = android.os.SystemClock.uptimeMillis() +
             android.view.ViewConfiguration.getLongPressTimeout() + 500L
         var sawIntermediateFrame = false
+        var savedIntermediateFrame = false
         var lastBounds: Rect? = null
         saveChoiceRevealFrame("$evidenceName-before")
         while (!sawIntermediateFrame && android.os.SystemClock.uptimeMillis() < deadline) {
@@ -959,15 +960,20 @@ class KeyboardDeviceTest {
                     findView(root) { it is InputAreaView && it.isShown }
                 } as? InputAreaView ?: error("The IME input area is missing during the reveal")
                 lastBounds = area.keyPreviewGeometry?.bounds?.let { Rect(it) }
-                fraction = findPreviewBubble()?.revealFraction ?: 0f
+                val bubble = findVisiblePreviewBubble()
+                fraction = bubble?.revealFraction ?: 0f
+                if (fraction in .4f.. .65f && bubble != null) {
+                    saveChoiceRevealFrameOnMain("$evidenceName-reveal")
+                    savedIntermediateFrame = true
+                }
             }
             assertEquals("The popup window must stay fixed while its contents reveal",
                 expectedBounds, lastBounds)
-            sawIntermediateFrame = fraction > .02f && fraction < .98f
+            sawIntermediateFrame = fraction in .4f.. .65f
             if (!sawIntermediateFrame) android.os.SystemClock.sleep(12)
         }
-        assertTrue("The bubble should render intermediate reveal frames", sawIntermediateFrame)
-        saveChoiceRevealFrame("$evidenceName-reveal")
+        assertTrue("The bubble should render a clearly visible intermediate reveal frame",
+            sawIntermediateFrame && savedIntermediateFrame)
 
         val settleDeadline = android.os.SystemClock.uptimeMillis() + 500L
         var fraction = 0f
@@ -988,28 +994,30 @@ class KeyboardDeviceTest {
 
     /** Save the actual Canvas output, cropped to the visible bubble and its pointer. */
     private fun saveChoiceRevealFrame(stage: String) {
-        instrumentation.runOnMainSync {
-            val bubble = findPreviewBubble()
-            val body = bubble.paintedBodyBounds
-            val padding = (4 * bubble.resources.displayMetrics.density + .5f).toInt()
-            val bitmap = Bitmap.createBitmap(
-                (body.width() + padding * 2).toInt().coerceAtLeast(1), bubble.height.coerceAtLeast(1),
-                Bitmap.Config.ARGB_8888
-            )
-            val canvas = Canvas(bitmap)
-            canvas.translate(padding - body.left, 0f)
-            bubble.draw(canvas)
-            val directory = File(instrumentation.targetContext.getExternalFilesDir(null), "aeix-tests")
-                .apply { mkdirs() }
-            File(directory, "$stage.png").outputStream().use {
-                bitmap.compress(Bitmap.CompressFormat.PNG, 100, it)
-            }
-            val tip = bubble.tailTipOnScreen()
-            File(directory, "key-preview-reveal-frames.txt").appendText(
-                "$stage fraction=${bubble.revealFraction} body=$body tip=$tip\n"
-            )
-            bitmap.recycle()
+        instrumentation.runOnMainSync { saveChoiceRevealFrameOnMain(stage) }
+    }
+
+    private fun saveChoiceRevealFrameOnMain(stage: String) {
+        val bubble = findPreviewBubble()
+        val body = bubble.paintedBodyBounds
+        val padding = (4 * bubble.resources.displayMetrics.density + .5f).toInt()
+        val bitmap = Bitmap.createBitmap(
+            (body.width() + padding * 2).toInt().coerceAtLeast(1), bubble.height.coerceAtLeast(1),
+            Bitmap.Config.ARGB_8888
+        )
+        val canvas = Canvas(bitmap)
+        canvas.translate(padding - body.left, 0f)
+        bubble.draw(canvas)
+        val directory = File(instrumentation.targetContext.getExternalFilesDir(null), "aeix-tests")
+            .apply { mkdirs() }
+        File(directory, "$stage.png").outputStream().use {
+            bitmap.compress(Bitmap.CompressFormat.PNG, 100, it)
         }
+        val tip = bubble.tailTipOnScreen()
+        File(directory, "key-preview-reveal-frames.txt").appendText(
+            "$stage fraction=${bubble.revealFraction} body=$body tip=$tip\n"
+        )
+        bitmap.recycle()
     }
 
     private fun assertPreviewPopupAboveKeyboardOnMain(keyboardBounds: Rect, expectedTipX: Int) {
