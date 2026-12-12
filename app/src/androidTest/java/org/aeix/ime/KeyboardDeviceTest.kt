@@ -1060,7 +1060,9 @@ class KeyboardDeviceTest {
         landscape: Boolean,
         captureRevealFrames: Boolean = true,
         stayBeforeFraction: Float = .25f,
-        switchAfterFraction: Float = .31f
+        switchAfterFraction: Float = .31f,
+        stayBeforeSecondFraction: Float = 1.25f,
+        switchAfterSecondFraction: Float = 1.31f
     ) {
         val target = instrumentation.targetContext
         val before = editorText()
@@ -1131,7 +1133,10 @@ class KeyboardDeviceTest {
             var selectQUpperX = localX
             var selectQSlowX = localX
             var selectQEarlyX = localX
+            var selectQSecondSlowX = localX
+            var selectQSecondEarlyX = localX
             var qNextChoice = ""
+            var qLastChoice = ""
             instrumentation.runOnMainSync {
                 assertEquals("Holding q should show its configured symbol hint", "1", key!!.keyPreviewLabel)
                 assertEquals("The floating bubble should show the long-press output", "1", findPreviewBubble().previewLabel)
@@ -1145,7 +1150,10 @@ class KeyboardDeviceTest {
                 val direction = if (nextPosition > anchorPosition) 1f else -1f
                 selectQSlowX = anchorCenter + direction * step * stayBeforeFraction - keyboardBounds.left
                 selectQEarlyX = anchorCenter + direction * step * switchAfterFraction - keyboardBounds.left
+                selectQSecondSlowX = anchorCenter + direction * step * stayBeforeSecondFraction - keyboardBounds.left
+                selectQSecondEarlyX = anchorCenter + direction * step * switchAfterSecondFraction - keyboardBounds.left
                 qNextChoice = key!!.keyPreviewAnchor()!!.choices[geometry.choiceIndices[nextPosition]]
+                qLastChoice = key!!.keyPreviewAnchor()!!.choices[geometry.choiceIndices.last()]
                 selectQUpperX = choices[2].exactCenterX() - keyboardBounds.left
             }
             assertPreviewPopupAboveKeyboard(keyboardBounds, keyboardBounds.left + localX.toInt())
@@ -1155,6 +1163,10 @@ class KeyboardDeviceTest {
                 assertEquals("The current choice stays selected before the early threshold", "1", key!!.keyPreviewLabel)
                 dispatchNow(MotionEvent.ACTION_MOVE, selectQEarlyX, localY)
                 assertEquals("A short swipe switches to the adjacent q choice", qNextChoice, key!!.keyPreviewLabel)
+                dispatchNow(MotionEvent.ACTION_MOVE, selectQSecondSlowX, localY)
+                assertEquals("The next choice stays selected before its threshold", qNextChoice, key!!.keyPreviewLabel)
+                dispatchNow(MotionEvent.ACTION_MOVE, selectQSecondEarlyX, localY)
+                assertEquals("Sensitivity scales travel across successive choices", qLastChoice, key!!.keyPreviewLabel)
                 dispatchNow(MotionEvent.ACTION_MOVE, selectQUpperX, localY)
                 assertEquals("Moving to the Q cell updates the selected choice", "Q", key!!.keyPreviewLabel)
                 assertEquals("The displayed highlight follows the selected choice", "Q", findPreviewBubble().previewLabel)
@@ -1538,16 +1550,17 @@ class KeyboardDeviceTest {
                     } as? android.widget.SeekBar ?: error("Recreated sensitivity slider is missing")
                     assertEquals("The recreated settings page must display the saved sensitivity", 7, slider.progress)
                 }
-                data class SensitivityCase(val value: Int, val before: Float, val after: Float)
+                data class SensitivityCase(val value: Int, val before: Float, val after: Float, val beforeSecond: Float, val afterSecond: Float)
                 for (case in listOf(
-                    SensitivityCase(10, .48f, .52f),
-                    SensitivityCase(25, .18f, .22f),
-                    SensitivityCase(17, .27f, .32f)
+                    SensitivityCase(10, .48f, .52f, 1.48f, 1.52f),
+                    SensitivityCase(25, .18f, .22f, .58f, .62f),
+                    SensitivityCase(17, .27f, .32f, .86f, .90f)
                 )) {
                     adjustLongPressSensitivity(case.value)
                     captureLongPressAlternateEvidence("$name-${case.value}", landscape,
                         captureRevealFrames = false, stayBeforeFraction = case.before,
-                        switchAfterFraction = case.after)
+                        switchAfterFraction = case.after, stayBeforeSecondFraction = case.beforeSecond,
+                        switchAfterSecondFraction = case.afterSecond)
                 }
             }
         } finally {

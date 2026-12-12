@@ -157,8 +157,8 @@ internal class KeyPreviewPopup(private val anchor: View) {
         }
         if (spacing <= 0f) return indices.getOrNull(anchorPosition)
         val offset = screenX - anchorCenter
-        val threshold = LongPressSelectionPrefs.switchThresholdFraction(anchor.context)
-        val steps = (abs(offset) / spacing + 1f - threshold).toInt()
+        val sensitivity = LongPressSelectionPrefs.sensitivityMultiplier(anchor.context)
+        val steps = (abs(offset) / spacing * sensitivity + .5f).toInt()
         val position = (anchorPosition + if (offset < 0f) -steps else steps).coerceIn(0, choices.lastIndex)
         return indices.getOrNull(position) ?: position
     }

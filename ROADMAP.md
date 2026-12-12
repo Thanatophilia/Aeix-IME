@@ -15,7 +15,7 @@ Build an Android input method with an independent, customizable keyboard fronten
 - Keep the idle toolbar and active candidate row in the same permanent top-bar slot. The preedit remains a separate floating popup above that area.
 - Validate behavior on real Android IME windows, in portrait and landscape, with gesture and three-button navigation.
 
-## Current baseline: v0.8.8
+## Current baseline: v0.8.9
 
 The previous tagged release is v0.2.3. The current implementation redesigns the expanded candidate page as a scrollable browser over Rime's full candidate sequence.
 
@@ -199,6 +199,11 @@ Long-press menu selection now switches after the pointer moves 30% of the distan
 ## Completed in v0.8.8: adjustable long-press selection sensitivity
 
 Input settings include an automatically saved sensitivity slider from 1.0× to 2.5×, defaulting to 1.7×. Higher values lower the pointer distance required to switch choices, and the chosen value persists across orientation changes.
+
+
+## Completed in v0.8.9: full-range sensitivity scaling
+
+The sensitivity multiplier now scales the full swipe distance before counting selection steps, so the setting shortens travel across successive choices as well as the initial transition. Device checks cover movement thresholds to the first and second adjacent options at low, default and high settings.
 
 ## Next: validate the everyday typing experience
 

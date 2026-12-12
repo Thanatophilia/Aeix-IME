@@ -14,8 +14,7 @@ internal object LongPressSelectionPrefs {
         .getInt(SENSITIVITY_KEY, DEFAULT_SENSITIVITY_TENTHS)
         .coerceIn(MIN_SENSITIVITY_TENTHS, MAX_SENSITIVITY_TENTHS)
 
-    fun switchThresholdFraction(context: Context): Float =
-        .5f / (getSensitivityTenths(context) / 10f)
+    fun sensitivityMultiplier(context: Context): Float = getSensitivityTenths(context) / 10f
 
     fun setSensitivityTenths(context: Context, value: Int) {
         context.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit()
