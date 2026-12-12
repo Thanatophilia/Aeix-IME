@@ -36,7 +36,6 @@ class KeyboardLayoutEditorActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        AeixUi.window(window)
         window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE or WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN)
         landscape = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
         // Keep the current orientation's editing draft through Activity recreation.
@@ -245,6 +244,7 @@ class KeyboardLayoutEditorActivity : Activity() {
         AeixUi.settingsControls(footer)
         AeixUi.button(saveButton, primary = true)
         setContentView(root)
+        AeixUi.window(window)
         preview.requestFocus()
         bindSelectedKey()
         savedInstanceState?.takeIf { it.getBoolean("draft_landscape") == landscape }?.let {

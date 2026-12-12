@@ -27,7 +27,6 @@ import android.widget.ScrollView
 class KeyboardPreviewActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        AeixUi.window(window)
         window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
         val density = resources.displayMetrics.density
         val landscape = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
@@ -319,6 +318,7 @@ class KeyboardPreviewActivity : Activity() {
         root.addView(editor, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
         AeixUi.settingsControls(settings)
         setContentView(root)
+        AeixUi.window(window)
         editor.requestFocus()
         editor.postDelayed({ (getSystemService(INPUT_METHOD_SERVICE) as InputMethodManager).showSoftInput(editor, InputMethodManager.SHOW_IMPLICIT) }, 400)
     }
