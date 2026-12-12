@@ -964,18 +964,18 @@ class KeyboardDeviceTest {
                 val bubble = findVisiblePreviewBubble()
                 fraction = bubble?.revealFraction ?: 0f
                 maxSampledFraction = maxOf(maxSampledFraction, fraction)
-                if (fraction > .05f && fraction < .95f && bubble != null) {
+                if (fraction > .25f && fraction < .85f && bubble != null) {
                     saveChoiceRevealFrameOnMain("$evidenceName-reveal")
                     savedIntermediateFrame = true
                 }
             }
             assertEquals("The popup window must stay fixed while its contents reveal",
                 expectedBounds, lastBounds)
-            sawIntermediateFrame = fraction > .05f && fraction < .95f
+            sawIntermediateFrame = fraction > .25f && fraction < .85f
             if (!sawIntermediateFrame) android.os.SystemClock.sleep(12)
         }
         assertTrue("The bubble should render a clearly visible intermediate reveal frame",
-            sawIntermediateFrame && savedIntermediateFrame && maxSampledFraction > .05f)
+            sawIntermediateFrame && savedIntermediateFrame && maxSampledFraction > .25f)
 
         val settleDeadline = android.os.SystemClock.uptimeMillis() + 500L
         var fraction = 0f
