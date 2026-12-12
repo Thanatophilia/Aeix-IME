@@ -1,6 +1,8 @@
 package org.aeix.ime
 
 import android.graphics.Rect
+import android.graphics.Bitmap
+import android.graphics.Canvas
 import android.view.View
 import android.view.ViewGroup
 import android.view.WindowInsets
@@ -944,11 +946,12 @@ class KeyboardDeviceTest {
     }
 
     /** Observe intermediate reveal frames and make sure long press never moves/resizes its popup. */
-    private fun assertChoiceRevealKeepsWindowStill(expectedBounds: Rect) {
+    private fun assertChoiceRevealKeepsWindowStill(expectedBounds: Rect, evidenceName: String) {
         val deadline = android.os.SystemClock.uptimeMillis() +
             android.view.ViewConfiguration.getLongPressTimeout() + 500L
         var sawIntermediateFrame = false
         var lastBounds: Rect? = null
+        saveChoiceRevealFrame("$evidenceName-before")
         while (!sawIntermediateFrame && android.os.SystemClock.uptimeMillis() < deadline) {
             var fraction = 0f
             instrumentation.runOnMainSync {
@@ -964,6 +967,7 @@ class KeyboardDeviceTest {
             if (!sawIntermediateFrame) android.os.SystemClock.sleep(12)
         }
         assertTrue("The bubble should render intermediate reveal frames", sawIntermediateFrame)
+        saveChoiceRevealFrame("$evidenceName-reveal")
 
         val settleDeadline = android.os.SystemClock.uptimeMillis() + 500L
         var fraction = 0f
@@ -978,6 +982,33 @@ class KeyboardDeviceTest {
             } as? InputAreaView ?: error("The IME input area is missing after the reveal")
             assertEquals("The final menu should occupy the same popup bounds", expectedBounds,
                 area.keyPreviewGeometry?.bounds)
+        }
+        saveChoiceRevealFrame("$evidenceName-open")
+    }
+
+    /** Save the actual Canvas output, cropped to the visible bubble and its pointer. */
+    private fun saveChoiceRevealFrame(stage: String) {
+        instrumentation.runOnMainSync {
+            val bubble = findPreviewBubble()
+            val body = bubble.paintedBodyBounds
+            val padding = (4 * bubble.resources.displayMetrics.density + .5f).toInt()
+            val bitmap = Bitmap.createBitmap(
+                (body.width() + padding * 2).toInt().coerceAtLeast(1), bubble.height.coerceAtLeast(1),
+                Bitmap.Config.ARGB_8888
+            )
+            val canvas = Canvas(bitmap)
+            canvas.translate(padding - body.left, 0f)
+            bubble.draw(canvas)
+            val directory = File(instrumentation.targetContext.getExternalFilesDir(null), "aeix-tests")
+                .apply { mkdirs() }
+            File(directory, "$stage.png").outputStream().use {
+                bitmap.compress(Bitmap.CompressFormat.PNG, 100, it)
+            }
+            val tip = bubble.tailTipOnScreen()
+            File(directory, "key-preview-reveal-frames.txt").appendText(
+                "$stage fraction=${bubble.revealFraction} body=$body tip=$tip\n"
+            )
+            bitmap.recycle()
         }
     }
 
@@ -1068,7 +1099,7 @@ class KeyboardDeviceTest {
                 initialQPopupBounds = Rect(area!!.keyPreviewGeometry?.bounds
                     ?: error("The fixed preview popup bounds are missing"))
             }
-            assertChoiceRevealKeepsWindowStill(initialQPopupBounds)
+            assertChoiceRevealKeepsWindowStill(initialQPopupBounds, "$name-left")
             var selectQUpperX = localX
             instrumentation.runOnMainSync {
                 assertEquals("Holding q should show its configured symbol hint", "1", key!!.keyPreviewLabel)
@@ -1094,7 +1125,7 @@ class KeyboardDeviceTest {
                 initialPPopupBounds = Rect(area!!.keyPreviewGeometry?.bounds
                     ?: error("The fixed right-side preview popup bounds are missing"))
             }
-            assertChoiceRevealKeepsWindowStill(initialPPopupBounds)
+            assertChoiceRevealKeepsWindowStill(initialPPopupBounds, "$name-right")
             var selectPUpperX = pX
             instrumentation.runOnMainSync {
                 assertEquals("The right edge key starts with its corner-symbol choice", "0", key!!.keyPreviewLabel)
