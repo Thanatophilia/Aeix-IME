@@ -1011,11 +1011,14 @@ class AeixInputMethodService : InputMethodService() {
             }
             val composingText = updated.displayInput
             if (!terminalEditor) {
+                val showPinyinInEditor = InputLanguagePrefs.showPinyinInEditor(this)
                 // TYPE_NULL terminal editors usually accept committed text but do not implement
                 // the composing-text protocol used by ordinary text fields.
-                if (composingText.isNotEmpty()) connection.setComposingText(composingText, 1)
+                if (composingText.isNotEmpty() && showPinyinInEditor) connection.setComposingText(composingText, 1)
                 else {
-                    if (wasComposing && updated.commit.isEmpty()) connection.setComposingText("", 1)
+                    if ((wasComposing && updated.commit.isEmpty()) || composingText.isNotEmpty()) {
+                        connection.setComposingText("", 1)
+                    }
                     connection.finishComposingText()
                 }
             }

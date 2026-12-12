@@ -132,6 +132,20 @@ class KeyboardPreviewActivity : Activity() {
             textSize = 12f
             setTextColor(Color.DKGRAY)
         })
+        val showPinyinInEditorSwitch = Switch(this).apply {
+            text = "输入框显示拼音"
+            contentDescription = "输入框显示拼音"
+            isChecked = InputLanguagePrefs.showPinyinInEditor(this@KeyboardPreviewActivity)
+            setOnCheckedChangeListener { _, checked ->
+                InputLanguagePrefs.setShowPinyinInEditor(this@KeyboardPreviewActivity, checked)
+            }
+        }
+        settings.addView(showPinyinInEditorSwitch)
+        settings.addView(TextView(this).apply {
+            text = "关闭后，组字拼音只显示在键盘上方的编码区；选词后仍正常上屏。"
+            textSize = 12f
+            setTextColor(Color.DKGRAY)
+        })
         if (!landscape) {
             settings.addView(flypyHintsSwitch)
             settings.addView(TextView(this).apply {

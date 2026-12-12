@@ -15,7 +15,7 @@ Build an Android input method with an independent, customizable keyboard fronten
 - Keep the idle toolbar and active candidate row in the same permanent top-bar slot. The preedit remains a separate floating popup above that area.
 - Validate behavior on real Android IME windows, in portrait and landscape, with gesture and three-button navigation.
 
-## Current baseline: v0.8.10
+## Current baseline: v0.8.11
 
 The previous tagged release is v0.2.3. The current implementation redesigns the expanded candidate page as a scrollable browser over Rime's full candidate sequence.
 
@@ -208,6 +208,10 @@ The sensitivity multiplier now scales the full swipe distance before counting se
 ## Completed in v0.8.10: editor-aware language defaults
 
 Editor classification now separates language defaults from language availability. Chrome search/address fields and terminal-style `TYPE_NULL` editors keep the current language; URL and email fields default to English through a setting that can be turned off. English, full pinyin, and Xiaohe remain selectable in every editor, including passwords. Terminals receive committed conversion results without relying on composing-text support, and predictions stay limited to ordinary text fields. Password clipboard restrictions remain independent.
+
+## Completed in v0.8.11: optional editor pinyin preedit
+
+The “输入框显示拼音” setting controls whether active pinyin composition is also sent as composing text to the application editor. It defaults on to preserve the existing behavior. When off, Aeix keeps the pinyin in its floating encoding area and still commits the selected Chinese candidate normally.
 
 ## Next: validate the everyday typing experience
 

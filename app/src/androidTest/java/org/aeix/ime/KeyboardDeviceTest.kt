@@ -1888,6 +1888,63 @@ class KeyboardDeviceTest {
         }
     }
 
+    @Test(timeout = 180000) fun pinyinPreeditVisibilitySwitchControlsEditorComposition() {
+        EmulatorUi.prepare(device)
+        val target = instrumentation.targetContext
+        val oldChinese = InputLanguagePrefs.isChinese(target)
+        val oldVisible = InputLanguagePrefs.showPinyinInEditor(target)
+        val oldPrediction = PredictionPrefs.isEnabled(target)
+        try {
+            InputLanguagePrefs.setChinese(target, true)
+            InputLanguagePrefs.setShowPinyinInEditor(target, false)
+            PredictionPrefs.setEnabled(target, false)
+            device.setOrientationNatural()
+            device.executeShellCommand("ime enable org.aeix.ime/.AeixInputMethodService")
+            device.executeShellCommand("ime set org.aeix.ime/.AeixInputMethodService")
+            instrumentation.runOnMainSync {
+                target.startActivity(android.content.Intent(target, KeyboardPreviewActivity::class.java)
+                    .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_CLEAR_TASK))
+            }
+            assertNotNull(device.wait(Until.findObject(By.desc("Aeix test editor")), 15000))
+            focusEditor()
+            keyboard()
+            assertFalse("The switch should reflect the saved disabled state", pinyinSwitchForTest().isChecked)
+            typePinyin("nihao")
+            assertTrue("Candidates should remain available", device.wait(Until.hasObject(By.desc("候选 1 你好")), 90000))
+            assertEquals("Hidden pinyin must not appear in the editor", "", editorText())
+            device.findObject(By.desc("候选 1 你好")).click()
+            awaitEditorTextForTest("你好")
+            instrumentation.runOnMainSync { pinyinSwitchForTest().isChecked = true }
+            val settingDeadline = android.os.SystemClock.uptimeMillis() + 5000
+            while (!InputLanguagePrefs.showPinyinInEditor(target) && android.os.SystemClock.uptimeMillis() < settingDeadline) {
+                android.os.SystemClock.sleep(50)
+            }
+            assertTrue(InputLanguagePrefs.showPinyinInEditor(target))
+            setEditorText("")
+            typePinyin("nihao")
+            awaitEditorTextForTest("nihao")
+        } finally {
+            InputLanguagePrefs.setChinese(target, oldChinese)
+            InputLanguagePrefs.setShowPinyinInEditor(target, oldVisible)
+            PredictionPrefs.setEnabled(target, oldPrediction)
+            device.setOrientationNatural()
+            device.unfreezeRotation()
+        }
+    }
+
+    private fun pinyinSwitchForTest(): android.widget.Switch {
+        val view = WindowInspector.getGlobalWindowViews().firstNotNullOfOrNull { root ->
+            findView(root) { it.contentDescription == "输入框显示拼音" }
+        }
+        return view as? android.widget.Switch ?: error("Pinyin visibility switch is missing")
+    }
+
+    private fun awaitEditorTextForTest(expected: String) {
+        val deadline = android.os.SystemClock.uptimeMillis() + 5000
+        while (editorText() != expected && android.os.SystemClock.uptimeMillis() < deadline) android.os.SystemClock.sleep(50)
+        assertEquals(expected, editorText())
+    }
+
     @Test fun realImePortraitAndLandscape() {
         EmulatorUi.prepare(device)
         try {
