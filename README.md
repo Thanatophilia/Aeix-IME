@@ -14,7 +14,7 @@ Tap the globe to switch English/Chinese and hold it to open Android's input-meth
 
 The engine and its full dictionary ship in the APK. The first launch deploys the dictionary on a worker thread; Chinese key input waits for readiness, while English input remains available. Subsequent engine calls are serialized on that worker. When the expanded-page pinyin rail has manual syllable choices, Backspace first undoes those choices from the last one back while preserving the raw pinyin; only then does it delete pinyin letters or committed text. Repeat events waiting for the worker are removed when the finger releases. Ending input clears the session, and callbacks from an old editor cannot write into a newly focused editor.
 
-## Tools, keyboard and pinyin (0.8.11)
+## Tools, keyboard and pinyin (0.8.12)
 
 The “输入框显示拼音” setting controls whether active pinyin also appears as composing text in the application editor. It defaults on. When off, pinyin stays in Aeix's floating encoding area; selecting a candidate still commits its converted text normally.
 
@@ -42,7 +42,7 @@ Text keys show an enlarged character preview above the pressed key. It follows t
 
 At the screen edges, only the bubble body shifts inward; its pointer stays centered over the pressed key.
 
-The bottom-row widths share the third letter row's 10-unit grid: symbol/Enter each span 1.5 units; comma, language and period each span one; space spans four. Comma aligns with Z, language with X, space with C through N, and period with M. Shift, Enter and language icons are vector conversions of the owner-supplied SVGs preserved under `artwork/keyboard`. The candidate expand control shares the toolbar's Hide Keyboard chevron and rotates counterclockwise to up while opening, then clockwise back to down while closing. Editor actions such as Search/Send still display their action labels.
+The bottom-row widths share the third letter row's 10-unit grid: symbol/Enter each span 1.5 units; comma, language and period each span one; space spans four. Comma aligns with Z, language with X, space with C through N, and period with M. Shift, Enter and language icons are vector conversions of the owner-supplied SVGs preserved under `artwork/keyboard`. Send uses the owner's paper-plane icon; other editor actions such as Search, Go and Done retain their action labels. The input-mode toolbar and secondary-menu entries use the owner's keyboard icon. The candidate expand control shares the toolbar's Hide Keyboard chevron and rotates counterclockwise to up while opening, then clockwise back to down while closing.
 
 The keys and user-adjustable bottom spacer are separate views. Bottom spacer defaults to 0 dp and can be adjusted from 0 to 64 dp in the launcher; portrait and landscape values are stored separately. System navigation and mandatory-gesture insets define the safe bottom edge; when those are unavailable, the app falls back to system-gesture insets and the Android navigation-bar frame height. Extra spacing is added below that safe edge, after subtracting any space already reserved by the IME window.
 

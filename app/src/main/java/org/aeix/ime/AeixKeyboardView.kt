@@ -51,6 +51,7 @@ class AeixKeyboardView(context: Context) : View(context) {
     private val shiftLowercaseIcon = requireNotNull(context.getDrawable(R.drawable.ic_key_shift))
     private val shiftUppercaseIcon = requireNotNull(context.getDrawable(R.drawable.ic_key_shift_filled))
     private val enterIcon = requireNotNull(context.getDrawable(R.drawable.ic_key_enter))
+    private val sendIcon = requireNotNull(context.getDrawable(R.drawable.ic_key_send))
     private val languageIcon = requireNotNull(context.getDrawable(R.drawable.ic_key_language))
     private val longPress = Runnable {
         touches.values.firstOrNull { it.cell.key.action == KeyAction.LANGUAGE && !it.consumed }?.let {
@@ -151,7 +152,11 @@ class AeixKeyboardView(context: Context) : View(context) {
             val icon = when (key.action) {
                 KeyAction.SHIFT -> if (caps) shiftUppercaseIcon else shiftLowercaseIcon
                 KeyAction.LANGUAGE -> languageIcon
-                KeyAction.ENTER -> enterIcon.takeIf { enterLabel == "↵" }
+                KeyAction.ENTER -> when (enterLabel) {
+                    "↵" -> enterIcon
+                    "发送" -> sendIcon
+                    else -> null
+                }
                 else -> null
             }
             if (icon != null) {

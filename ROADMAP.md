@@ -15,7 +15,7 @@ Build an Android input method with an independent, customizable keyboard fronten
 - Keep the idle toolbar and active candidate row in the same permanent top-bar slot. The preedit remains a separate floating popup above that area.
 - Validate behavior on real Android IME windows, in portrait and landscape, with gesture and three-button navigation.
 
-## Current baseline: v0.8.11
+## Current baseline: v0.8.12
 
 The previous tagged release is v0.2.3. The current implementation redesigns the expanded candidate page as a scrollable browser over Rime's full candidate sequence.
 
@@ -212,6 +212,10 @@ Editor classification now separates language defaults from language availability
 ## Completed in v0.8.11: optional editor pinyin preedit
 
 The “输入框显示拼音” setting controls whether active pinyin composition is also sent as composing text to the application editor. It defaults on to preserve the existing behavior. When off, Aeix keeps the pinyin in its floating encoding area and still commits the selected Chinese candidate normally.
+
+## Completed in v0.8.12: send and input-mode icons
+
+The Enter key displays the owner's paper-plane SVG when the editor requests Send. The input-mode toolbar and secondary-menu entries share the owner's keyboard SVG. Both assets are converted to Android vectors and preserved under `artwork/keyboard`; action behavior and key geometry remain unchanged.
 
 ## Next: validate the everyday typing experience
 
