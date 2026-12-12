@@ -1061,8 +1061,8 @@ class KeyboardDeviceTest {
         captureRevealFrames: Boolean = true,
         stayBeforeFraction: Float = .25f,
         switchAfterFraction: Float = .31f,
-        stayBeforeSecondFraction: Float = 1.25f,
-        switchAfterSecondFraction: Float = 1.31f
+        stayBeforeSecondFraction: Float = .86f,
+        switchAfterSecondFraction: Float = .90f
     ) {
         val target = instrumentation.targetContext
         val before = editorText()
@@ -1154,7 +1154,8 @@ class KeyboardDeviceTest {
                 selectQSecondEarlyX = anchorCenter + direction * step * switchAfterSecondFraction - keyboardBounds.left
                 qNextChoice = key!!.keyPreviewAnchor()!!.choices[geometry.choiceIndices[nextPosition]]
                 qLastChoice = key!!.keyPreviewAnchor()!!.choices[geometry.choiceIndices.last()]
-                selectQUpperX = choices[2].exactCenterX() - keyboardBounds.left
+                val sensitivity = LongPressSelectionPrefs.sensitivityMultiplier(target)
+                selectQUpperX = anchorCenter + (choices[2].exactCenterX() - anchorCenter) / sensitivity - keyboardBounds.left
             }
             assertPreviewPopupAboveKeyboard(keyboardBounds, keyboardBounds.left + localX.toInt())
             screenshot(name)
@@ -1168,7 +1169,12 @@ class KeyboardDeviceTest {
                 dispatchNow(MotionEvent.ACTION_MOVE, selectQSecondEarlyX, localY)
                 assertEquals("Sensitivity scales travel across successive choices", qLastChoice, key!!.keyPreviewLabel)
                 dispatchNow(MotionEvent.ACTION_MOVE, selectQUpperX, localY)
-                assertEquals("Moving to the Q cell updates the selected choice", "Q", key!!.keyPreviewLabel)
+                dispatchNow(MotionEvent.ACTION_MOVE, selectQEarlyX, localY)
+                assertEquals("Sliding back returns to the adjacent q choice", qNextChoice, key!!.keyPreviewLabel)
+                dispatchNow(MotionEvent.ACTION_MOVE, selectQSlowX, localY)
+                assertEquals("Sliding back to the anchor restores its q choice", "1", key!!.keyPreviewLabel)
+                dispatchNow(MotionEvent.ACTION_MOVE, selectQUpperX, localY)
+                assertEquals("The scaled swipe selects Q", "Q", key!!.keyPreviewLabel)
                 assertEquals("The displayed highlight follows the selected choice", "Q", findPreviewBubble().previewLabel)
             }
             dispatch(MotionEvent.ACTION_UP, selectQUpperX, localY)
@@ -1186,6 +1192,8 @@ class KeyboardDeviceTest {
             var selectPUpperX = pX
             var selectPSlowX = pX
             var selectPEarlyX = pX
+            var selectPSecondSlowX = pX
+            var selectPSecondEarlyX = pX
             instrumentation.runOnMainSync {
                 assertEquals("The right edge key starts with its corner-symbol choice", "0", key!!.keyPreviewLabel)
                 val geometry = area!!.keyPreviewGeometry ?: error("The right-edge choice bubble is missing")
@@ -1195,13 +1203,15 @@ class KeyboardDeviceTest {
                 val tipX = keyboardBounds.left + pX.toInt()
                 assertTrue("The default option should remain aligned with the key pointer",
                     geometry.choiceBounds[2].contains(tipX, geometry.choiceBounds[2].centerY()))
-                selectPUpperX = geometry.choiceBounds[1].exactCenterX() - keyboardBounds.left
                 val anchorPosition = geometry.choiceIndices.indexOf(key!!.keyPreviewAnchor()!!.anchorIndex)
                 val nextPosition = anchorPosition - 1
                 val anchorCenter = geometry.choiceBounds[anchorPosition].exactCenterX()
                 val step = kotlin.math.abs(geometry.choiceBounds[nextPosition].exactCenterX() - anchorCenter)
                 selectPSlowX = anchorCenter - step * stayBeforeFraction - keyboardBounds.left
                 selectPEarlyX = anchorCenter - step * switchAfterFraction - keyboardBounds.left
+                selectPSecondSlowX = anchorCenter - step * stayBeforeSecondFraction - keyboardBounds.left
+                selectPSecondEarlyX = anchorCenter - step * switchAfterSecondFraction - keyboardBounds.left
+                selectPUpperX = anchorCenter - step / LongPressSelectionPrefs.sensitivityMultiplier(target) - keyboardBounds.left
             }
             assertPreviewPopupAboveKeyboard(keyboardBounds, keyboardBounds.left + pX.toInt())
             instrumentation.runOnMainSync {
@@ -1209,6 +1219,14 @@ class KeyboardDeviceTest {
                 assertEquals("The mirrored choice stays selected before the threshold", "0", key!!.keyPreviewLabel)
                 dispatchNow(MotionEvent.ACTION_MOVE, selectPEarlyX, localY)
                 assertEquals("A short inward swipe switches the mirrored p choice", "P", key!!.keyPreviewLabel)
+                dispatchNow(MotionEvent.ACTION_MOVE, selectPSecondSlowX, localY)
+                assertEquals("The next mirrored choice stays selected before its threshold", "P", key!!.keyPreviewLabel)
+                dispatchNow(MotionEvent.ACTION_MOVE, selectPSecondEarlyX, localY)
+                assertEquals("Sensitivity scales travel across successive mirrored choices", "p", key!!.keyPreviewLabel)
+                dispatchNow(MotionEvent.ACTION_MOVE, selectPEarlyX, localY)
+                assertEquals("Sliding back returns to the adjacent p choice", "P", key!!.keyPreviewLabel)
+                dispatchNow(MotionEvent.ACTION_MOVE, selectPSlowX, localY)
+                assertEquals("Sliding back to the anchor restores its p choice", "0", key!!.keyPreviewLabel)
                 dispatchNow(MotionEvent.ACTION_MOVE, selectPUpperX, localY)
                 assertEquals("The mirrored right-side option remains selectable", "P", key!!.keyPreviewLabel)
             }
@@ -1487,7 +1505,10 @@ class KeyboardDeviceTest {
                     geometry.bounds.right <= key!!.resources.displayMetrics.widthPixels)
                 val position = geometry.choiceIndices.indexOf(expected.indexOf(selected))
                 assertTrue("The chosen character needs its own visible cell", position >= 0)
-                selectedX = geometry.choiceBounds[position].exactCenterX() - bounds.left
+                val anchorPosition = geometry.choiceIndices.indexOf(key!!.keyPreviewAnchor()!!.anchorIndex)
+                val anchorCenter = geometry.choiceBounds[anchorPosition].exactCenterX()
+                val distance = geometry.choiceBounds[position].exactCenterX() - anchorCenter
+                selectedX = anchorCenter + distance / LongPressSelectionPrefs.sensitivityMultiplier(instrumentation.targetContext) - bounds.left
             }
             assertEditor(before)
             dispatch(MotionEvent.ACTION_MOVE, selectedX)
