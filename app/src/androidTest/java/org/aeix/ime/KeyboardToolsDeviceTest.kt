@@ -41,21 +41,29 @@ class KeyboardToolsDeviceTest {
 
     private fun assertActiveToolbarTool(expected: String?) {
         val labels = listOf("更多工具", "表情", "剪贴板", "输入方式", "文本编辑")
-        instrumentation.runOnMainSync {
-            val toolbar = WindowInspector.getGlobalWindowViews().firstNotNullOfOrNull {
-                find(it) { view -> view.contentDescription == "Aeix toolbar" }
-            } ?: error("Missing toolbar")
-            labels.forEach { label ->
-                val button = find(toolbar) { it is ImageButton && it.contentDescription == label } as? ImageButton
-                    ?: error("Missing toolbar button: $label")
-                assertEquals("Unexpected active toolbar icon: $label", label == expected, button.isSelected)
-                val expectedTint = if (label == expected) 0xFF24578C.toInt() else 0xFF404958.toInt()
-                if (label == expected) {
-                    assertEquals("Unexpected icon tint: $label", expectedTint, button.imageTintList?.defaultColor)
-                    assertTrue("Active toolbar icon needs a visible background", button.background is android.graphics.drawable.RippleDrawable)
+        val deadline = SystemClock.uptimeMillis() + 5000
+        var matched = false
+        while (!matched && SystemClock.uptimeMillis() < deadline) {
+            instrumentation.runOnMainSync {
+                val toolbar = WindowInspector.getGlobalWindowViews().firstNotNullOfOrNull {
+                    find(it) { view -> view.contentDescription == "Aeix toolbar" }
+                } ?: error("Missing toolbar")
+                val buttons = labels.associateWith { label ->
+                    find(toolbar) { it is ImageButton && it.contentDescription == label } as? ImageButton
+                        ?: error("Missing toolbar button: $label")
+                }
+                matched = buttons.all { (label, button) -> button.isSelected == (label == expected) }
+                if (matched && expected != null) {
+                    val button = buttons.getValue(expected)
+                    assertEquals("Unexpected icon tint: $expected", 0xFF24578C.toInt(),
+                        button.imageTintList?.defaultColor)
+                    assertTrue("Active toolbar icon needs a visible background",
+                        button.background is android.graphics.drawable.RippleDrawable)
                 }
             }
+            if (!matched) SystemClock.sleep(50)
         }
+        assertTrue("Toolbar did not update active icon to $expected", matched)
     }
 
     private fun text(): String {
