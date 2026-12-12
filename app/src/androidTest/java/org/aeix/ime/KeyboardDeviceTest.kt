@@ -994,6 +994,17 @@ class KeyboardDeviceTest {
         saveChoiceRevealFrame("$evidenceName-open")
     }
 
+    private fun awaitChoiceMenuOpen() {
+        val deadline = android.os.SystemClock.uptimeMillis() +
+            android.view.ViewConfiguration.getLongPressTimeout() + 1000L
+        var fraction = 0f
+        while (fraction < .999f && android.os.SystemClock.uptimeMillis() < deadline) {
+            instrumentation.runOnMainSync { fraction = findVisiblePreviewBubble()?.revealFraction ?: 0f }
+            if (fraction < .999f) android.os.SystemClock.sleep(12)
+        }
+        assertTrue("The long-press choices should finish expanding", fraction >= .999f)
+    }
+
     /** Save the actual Canvas output, cropped to the visible bubble and its pointer. */
     private fun saveChoiceRevealFrame(stage: String) {
         instrumentation.runOnMainSync { saveChoiceRevealFrameOnMain(stage) }
@@ -1044,7 +1055,11 @@ class KeyboardDeviceTest {
         assertTrue("The popup coordinates should match the reported geometry", preview.bounds == actualBounds)
     }
 
-    private fun captureLongPressAlternateEvidence(name: String, landscape: Boolean) {
+    private fun captureLongPressAlternateEvidence(
+        name: String,
+        landscape: Boolean,
+        captureRevealFrames: Boolean = true
+    ) {
         val target = instrumentation.targetContext
         val before = editorText()
         val originalContents = KeyboardLayoutPrefs.loadContents(target)
@@ -1109,7 +1124,8 @@ class KeyboardDeviceTest {
                 initialQPopupBounds = Rect(area!!.keyPreviewGeometry?.bounds
                     ?: error("The fixed preview popup bounds are missing"))
             }
-            assertChoiceRevealKeepsWindowStill(initialQPopupBounds, "$name-left")
+            if (captureRevealFrames) assertChoiceRevealKeepsWindowStill(initialQPopupBounds, "$name-left")
+            else awaitChoiceMenuOpen()
             var selectQUpperX = localX
             var selectQSlowX = localX
             var selectQEarlyX = localX
@@ -1151,7 +1167,8 @@ class KeyboardDeviceTest {
                 initialPPopupBounds = Rect(area!!.keyPreviewGeometry?.bounds
                     ?: error("The fixed right-side preview popup bounds are missing"))
             }
-            assertChoiceRevealKeepsWindowStill(initialPPopupBounds, "$name-right")
+            if (captureRevealFrames) assertChoiceRevealKeepsWindowStill(initialPPopupBounds, "$name-right")
+            else awaitChoiceMenuOpen()
             var selectPUpperX = pX
             var selectPEarlyX = pX
             instrumentation.runOnMainSync {
@@ -1444,6 +1461,47 @@ class KeyboardDeviceTest {
             dispatch(MotionEvent.ACTION_UP, selectedX)
         } finally {
             dispatch(MotionEvent.ACTION_CANCEL)
+        }
+    }
+
+    @Test(timeout = 180000) fun longPressChoiceSensitivityBothSides() {
+        EmulatorUi.prepare(device)
+        val target = instrumentation.targetContext
+        val language = target.getSharedPreferences("input-language", android.content.Context.MODE_PRIVATE)
+        val originalChinese = language.getBoolean("chinese", false)
+        val originalContents = KeyboardLayoutPrefs.loadContents(target)
+        try {
+            instrumentation.runOnMainSync {
+                language.edit().putBoolean("chinese", false).commit()
+                PredictionPrefs.setEnabled(target, false)
+                KeyboardLayoutPrefs.resetContents(target)
+                KeyboardHeightPrefs.setPortrait(target, 34)
+                KeyboardHeightPrefs.setLandscape(target, 59)
+            }
+            device.setOrientationNatural()
+            device.executeShellCommand("ime enable org.aeix.ime/.AeixInputMethodService")
+            device.executeShellCommand("ime set org.aeix.ime/.AeixInputMethodService")
+            instrumentation.runOnMainSync {
+                target.startActivity(android.content.Intent(target, KeyboardPreviewActivity::class.java)
+                    .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_CLEAR_TASK))
+            }
+            assertNotNull("The selection test editor must open",
+                device.wait(Until.findObject(By.desc("Aeix test editor")), 15000))
+            for (landscape in listOf(false, true)) {
+                if (landscape) device.setOrientationLeft()
+                focusEditor()
+                keyboard()
+                setEditorText("")
+                val name = if (landscape) "landscape-selection" else "portrait-selection"
+                captureLongPressAlternateEvidence(name, landscape, captureRevealFrames = false)
+            }
+        } finally {
+            instrumentation.runOnMainSync {
+                language.edit().putBoolean("chinese", originalChinese).commit()
+                KeyboardLayoutPrefs.saveContents(target, originalContents)
+            }
+            device.setOrientationNatural()
+            device.unfreezeRotation()
         }
     }
 
