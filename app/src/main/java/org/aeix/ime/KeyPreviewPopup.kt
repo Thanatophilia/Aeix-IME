@@ -21,8 +21,6 @@ import kotlin.math.ceil
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
-private const val CHOICE_SWITCH_THRESHOLD_FRACTION = .30f
-
 internal data class KeyPreviewAnchor(
     val label: String,
     val centerX: Float,
@@ -159,7 +157,8 @@ internal class KeyPreviewPopup(private val anchor: View) {
         }
         if (spacing <= 0f) return indices.getOrNull(anchorPosition)
         val offset = screenX - anchorCenter
-        val steps = (abs(offset) / spacing + 1f - CHOICE_SWITCH_THRESHOLD_FRACTION).toInt()
+        val threshold = LongPressSelectionPrefs.switchThresholdFraction(anchor.context)
+        val steps = (abs(offset) / spacing + 1f - threshold).toInt()
         val position = (anchorPosition + if (offset < 0f) -steps else steps).coerceIn(0, choices.lastIndex)
         return indices.getOrNull(position) ?: position
     }

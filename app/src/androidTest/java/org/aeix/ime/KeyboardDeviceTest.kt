@@ -1058,7 +1058,9 @@ class KeyboardDeviceTest {
     private fun captureLongPressAlternateEvidence(
         name: String,
         landscape: Boolean,
-        captureRevealFrames: Boolean = true
+        captureRevealFrames: Boolean = true,
+        stayBeforeFraction: Float = .25f,
+        switchAfterFraction: Float = .31f
     ) {
         val target = instrumentation.targetContext
         val before = editorText()
@@ -1141,8 +1143,8 @@ class KeyboardDeviceTest {
                 val anchorCenter = choices[anchorPosition].exactCenterX()
                 val step = kotlin.math.abs(choices[nextPosition].exactCenterX() - anchorCenter)
                 val direction = if (nextPosition > anchorPosition) 1f else -1f
-                selectQSlowX = anchorCenter + direction * step * .25f - keyboardBounds.left
-                selectQEarlyX = anchorCenter + direction * step * .31f - keyboardBounds.left
+                selectQSlowX = anchorCenter + direction * step * stayBeforeFraction - keyboardBounds.left
+                selectQEarlyX = anchorCenter + direction * step * switchAfterFraction - keyboardBounds.left
                 qNextChoice = key!!.keyPreviewAnchor()!!.choices[geometry.choiceIndices[nextPosition]]
                 selectQUpperX = choices[2].exactCenterX() - keyboardBounds.left
             }
@@ -1170,6 +1172,7 @@ class KeyboardDeviceTest {
             if (captureRevealFrames) assertChoiceRevealKeepsWindowStill(initialPPopupBounds, "$name-right")
             else awaitChoiceMenuOpen()
             var selectPUpperX = pX
+            var selectPSlowX = pX
             var selectPEarlyX = pX
             instrumentation.runOnMainSync {
                 assertEquals("The right edge key starts with its corner-symbol choice", "0", key!!.keyPreviewLabel)
@@ -1185,10 +1188,13 @@ class KeyboardDeviceTest {
                 val nextPosition = anchorPosition - 1
                 val anchorCenter = geometry.choiceBounds[anchorPosition].exactCenterX()
                 val step = kotlin.math.abs(geometry.choiceBounds[nextPosition].exactCenterX() - anchorCenter)
-                selectPEarlyX = anchorCenter - step * .31f - keyboardBounds.left
+                selectPSlowX = anchorCenter - step * stayBeforeFraction - keyboardBounds.left
+                selectPEarlyX = anchorCenter - step * switchAfterFraction - keyboardBounds.left
             }
             assertPreviewPopupAboveKeyboard(keyboardBounds, keyboardBounds.left + pX.toInt())
             instrumentation.runOnMainSync {
+                dispatchNow(MotionEvent.ACTION_MOVE, selectPSlowX, localY)
+                assertEquals("The mirrored choice stays selected before the threshold", "0", key!!.keyPreviewLabel)
                 dispatchNow(MotionEvent.ACTION_MOVE, selectPEarlyX, localY)
                 assertEquals("A short inward swipe switches the mirrored p choice", "P", key!!.keyPreviewLabel)
                 dispatchNow(MotionEvent.ACTION_MOVE, selectPUpperX, localY)
@@ -1198,18 +1204,20 @@ class KeyboardDeviceTest {
             assertEditor(before + "QP")
 
             instrumentation.runOnMainSync { dispatchNow(MotionEvent.ACTION_DOWN) }
-            val cancelDeadline = android.os.SystemClock.uptimeMillis() +
-                android.view.ViewConfiguration.getLongPressTimeout() + 500L
-            var cancelFrameFraction = 0f
-            while ((cancelFrameFraction <= .02f || cancelFrameFraction >= .98f) &&
-                android.os.SystemClock.uptimeMillis() < cancelDeadline) {
-                instrumentation.runOnMainSync {
-                    cancelFrameFraction = findPreviewBubble()?.revealFraction ?: 0f
+            if (captureRevealFrames) {
+                val cancelDeadline = android.os.SystemClock.uptimeMillis() +
+                    android.view.ViewConfiguration.getLongPressTimeout() + 500L
+                var cancelFrameFraction = 0f
+                while ((cancelFrameFraction <= .02f || cancelFrameFraction >= .98f) &&
+                    android.os.SystemClock.uptimeMillis() < cancelDeadline) {
+                    instrumentation.runOnMainSync {
+                        cancelFrameFraction = findPreviewBubble()?.revealFraction ?: 0f
+                    }
+                    if (cancelFrameFraction <= .02f || cancelFrameFraction >= .98f) android.os.SystemClock.sleep(12)
                 }
-                if (cancelFrameFraction <= .02f || cancelFrameFraction >= .98f) android.os.SystemClock.sleep(12)
-            }
-            assertTrue("The cancellation case should reach an in-progress reveal",
-                cancelFrameFraction > .02f && cancelFrameFraction < .98f)
+                assertTrue("The cancellation case should reach an in-progress reveal",
+                    cancelFrameFraction > .02f && cancelFrameFraction < .98f)
+            } else awaitChoiceMenuOpen()
             instrumentation.runOnMainSync {
                 assertEquals("A second hold should show the alternate", "1", key!!.keyPreviewLabel)
                 assertEquals("The floating bubble should show the long-press output", "1", findPreviewBubble().previewLabel)
@@ -1401,6 +1409,24 @@ class KeyboardDeviceTest {
         }
     }
 
+    private fun adjustLongPressSensitivity(value: Int) {
+        instrumentation.runOnMainSync {
+            val slider = WindowInspector.getGlobalWindowViews().firstNotNullOfOrNull { root ->
+                findView(root) { it.contentDescription == "长按字符滑动灵敏度" }
+            } ?: error("Long-press sensitivity slider is missing")
+            val progress = value - LongPressSelectionPrefs.MIN_SENSITIVITY_TENTHS
+            assertTrue("The long-press sensitivity slider must accept a new value",
+                slider.performAccessibilityAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_SET_PROGRESS.id,
+                    Bundle().apply { putFloat(AccessibilityNodeInfo.ACTION_ARGUMENT_PROGRESS_VALUE, progress.toFloat()) }))
+            assertEquals("The sensitivity setting must be saved", value,
+                LongPressSelectionPrefs.getSensitivityTenths(instrumentation.targetContext))
+            val label = WindowInspector.getGlobalWindowViews().firstNotNullOfOrNull { root ->
+                findView(root) { it is android.widget.TextView && it.text == "长按字符滑动灵敏度：${value / 10f}×" }
+            }
+            assertNotNull("The sensitivity label must show the saved value", label)
+        }
+    }
+
     private fun setLegacyLandscapeHeightPreference() {
         instrumentation.targetContext.getSharedPreferences("keyboard-layout", android.content.Context.MODE_PRIVATE)
             .edit()
@@ -1470,6 +1496,7 @@ class KeyboardDeviceTest {
         val language = target.getSharedPreferences("input-language", android.content.Context.MODE_PRIVATE)
         val originalChinese = language.getBoolean("chinese", false)
         val originalContents = KeyboardLayoutPrefs.loadContents(target)
+        val originalSensitivity = LongPressSelectionPrefs.getSensitivityTenths(target)
         try {
             instrumentation.runOnMainSync {
                 language.edit().putBoolean("chinese", false).commit()
@@ -1477,6 +1504,7 @@ class KeyboardDeviceTest {
                 KeyboardLayoutPrefs.resetContents(target)
                 KeyboardHeightPrefs.setPortrait(target, 34)
                 KeyboardHeightPrefs.setLandscape(target, 59)
+                LongPressSelectionPrefs.setSensitivityTenths(target, LongPressSelectionPrefs.DEFAULT_SENSITIVITY_TENTHS)
             }
             device.setOrientationNatural()
             device.executeShellCommand("ime enable org.aeix.ime/.AeixInputMethodService")
@@ -1493,12 +1521,32 @@ class KeyboardDeviceTest {
                 keyboard()
                 setEditorText("")
                 val name = if (landscape) "landscape-selection" else "portrait-selection"
-                captureLongPressAlternateEvidence(name, landscape, captureRevealFrames = false)
+                assertEquals("Sensitivity must survive Activity recreation",
+                    LongPressSelectionPrefs.DEFAULT_SENSITIVITY_TENTHS,
+                    LongPressSelectionPrefs.getSensitivityTenths(target))
+                instrumentation.runOnMainSync {
+                    val slider = WindowInspector.getGlobalWindowViews().firstNotNullOfOrNull { root ->
+                        findView(root) { it.contentDescription == "长按字符滑动灵敏度" }
+                    } as? android.widget.SeekBar ?: error("Recreated sensitivity slider is missing")
+                    assertEquals("The recreated settings page must display the saved sensitivity", 7, slider.progress)
+                }
+                data class SensitivityCase(val value: Int, val before: Float, val after: Float)
+                for (case in listOf(
+                    SensitivityCase(10, .48f, .52f),
+                    SensitivityCase(25, .18f, .22f),
+                    SensitivityCase(17, .27f, .32f)
+                )) {
+                    adjustLongPressSensitivity(case.value)
+                    captureLongPressAlternateEvidence("$name-${case.value}", landscape,
+                        captureRevealFrames = false, stayBeforeFraction = case.before,
+                        switchAfterFraction = case.after)
+                }
             }
         } finally {
             instrumentation.runOnMainSync {
                 language.edit().putBoolean("chinese", originalChinese).commit()
                 KeyboardLayoutPrefs.saveContents(target, originalContents)
+                LongPressSelectionPrefs.setSensitivityTenths(target, originalSensitivity)
             }
             device.setOrientationNatural()
             device.unfreezeRotation()

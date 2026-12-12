@@ -136,6 +136,36 @@ class KeyboardPreviewActivity : Activity() {
             }
         }
         settings.addView(predictionSwitch)
+        val sensitivityControl = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        val sensitivityTenths = LongPressSelectionPrefs.getSensitivityTenths(this)
+        val sensitivityLabel = TextView(this).apply {
+            text = "长按字符滑动灵敏度：${sensitivityTenths / 10f}×"
+            textSize = 14f
+            setTextColor(Color.DKGRAY)
+        }
+        val sensitivitySlider = SeekBar(this).apply {
+            isFocusable = false
+            max = LongPressSelectionPrefs.MAX_SENSITIVITY_TENTHS - LongPressSelectionPrefs.MIN_SENSITIVITY_TENTHS
+            progress = sensitivityTenths - LongPressSelectionPrefs.MIN_SENSITIVITY_TENTHS
+            contentDescription = "长按字符滑动灵敏度"
+            setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                override fun onProgressChanged(seekBar: SeekBar, progress: Int, fromUser: Boolean) {
+                    val value = progress + LongPressSelectionPrefs.MIN_SENSITIVITY_TENTHS
+                    sensitivityLabel.text = "长按字符滑动灵敏度：${value / 10f}×"
+                    if (fromUser) LongPressSelectionPrefs.setSensitivityTenths(this@KeyboardPreviewActivity, value)
+                }
+                override fun onStartTrackingTouch(seekBar: SeekBar) = Unit
+                override fun onStopTrackingTouch(seekBar: SeekBar) = Unit
+            })
+        }
+        sensitivityControl.addView(sensitivityLabel)
+        sensitivityControl.addView(sensitivitySlider)
+        sensitivityControl.addView(TextView(this).apply {
+            text = "1.0×–2.5×，数值越高，滑动更短距离即可切换字符。默认 1.7×。"
+            textSize = 12f
+            setTextColor(Color.DKGRAY)
+        })
+        settings.addView(sensitivityControl)
         if (!PredictionPrefs.isIndexAvailable(this)) {
             settings.addView(TextView(this).apply {
                 text = "尚未安装联想数据"
