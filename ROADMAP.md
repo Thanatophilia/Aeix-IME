@@ -33,9 +33,9 @@ The previous tagged release is v0.2.3. The current implementation redesigns the 
 - Emoji data is bundled and offline. Recent emoji are local preferences. Text clipboard history is bounded to the running IME service session and disabled for password editors.
 - Tool panels occupy the existing key area and retain editor focus and geometry. Inserting text and changing input mode are serialized with active Rime composition.
 
-## Implemented in v0.8.16: nine-key numeric page and symbol categories
+## Completed in v0.8.16: nine-key numeric page and symbol categories
 
-The owner clarified that numbers should use a nine-key layout and symbols should be a categorized browser. The numeric page has a left vertical symbol selector, a central 1–9 grid, and %, Space, and Backspace on the right. Seven bottom keys are Return, comma, Symbols, 0, equals, period, and the live editor action. The symbol page has category tabs, vertical browsing, horizontal group switching, and a fixed Backspace. Its former globe-key slot is a two-line 12/34 numeric shortcut. Both pages return directly to letters and `?123` remembers the last page, symbol group, and browsing position. Number/phone editors still open the numeric layout automatically. Device verification is pending for this revision.
+The owner clarified that numbers should use a nine-key layout and symbols should be a categorized browser. The numeric page has a left vertical symbol selector, a central 1–9 grid, and %, Space, and Backspace on the right. Seven bottom keys are Return, comma, Symbols, 0, equals, period, and the live editor action. The symbol page has category tabs, vertical browsing, horizontal group switching, and a fixed Backspace. Its former globe-key slot is a two-line 12/34 numeric shortcut. Both pages return directly to letters and `?123` remembers the last page, symbol group, and browsing position. Number/phone editors still open the numeric layout automatically. Each vertical swipe advances one symbol row or one numeric symbol, preventing a long gesture from skipping choices. Focused Android 35 checks for symbol browsing and numeric/phone keypads pass in both gestural and three-button navigation modes (runs 49106600995 and 49108992431).
 
 ## Completed in v0.8.15: initial numeric and extended symbol pages
 
