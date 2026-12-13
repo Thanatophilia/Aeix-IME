@@ -2046,7 +2046,6 @@ class KeyboardDeviceTest {
             InputModePrefs.setFlypyHintsEnabled(instrumentation.targetContext, true)
             device.setOrientationNatural()
             setSpacing(0)
-            device.executeShellCommand("am force-stop org.aeix.ime")
             device.executeShellCommand("ime enable org.aeix.ime/.AeixInputMethodService")
             device.executeShellCommand("ime set org.aeix.ime/.AeixInputMethodService")
             device.executeShellCommand("am start -W -n org.aeix.ime/.KeyboardPreviewActivity")
