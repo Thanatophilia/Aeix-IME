@@ -889,6 +889,21 @@ class KeyboardDeviceTest {
     private fun openToolbarSettings() {
         clickDescription("更多工具")
         clickDescription("输入法设置")
+        val deadline = android.os.SystemClock.uptimeMillis() + 5000
+        var scrolled = false
+        while (!scrolled && android.os.SystemClock.uptimeMillis() < deadline) {
+            instrumentation.runOnMainSync {
+                val settings = WindowInspector.getGlobalWindowViews().firstNotNullOfOrNull { root ->
+                    findView(root) { it is android.widget.ScrollView && it.childCount == 1 && it.isShown }
+                } as? android.widget.ScrollView
+                if (settings != null) {
+                    settings.fullScroll(View.FOCUS_UP)
+                    scrolled = true
+                }
+            }
+            if (!scrolled) android.os.SystemClock.sleep(50)
+        }
+        assertTrue("Settings should return to the start of its scrollable content", scrolled)
     }
     private fun doubleTap(x: Int, y: Int) {
         // Preserve the physical tap interval regardless of emulator dispatch load.
