@@ -399,12 +399,13 @@ class AeixKeyboardView(context: Context) : View(context) {
         if (touch.consumed && !touch.pageGestureConsumed) return true
         val threshold = maxOf(dp(12f), ViewConfiguration.get(context).scaledTouchSlop * 1.25f)
         if (key.action == KeyAction.NUMBER_SYMBOL) {
-            val steps = ((touch.gestureY - y) / threshold).toInt()
-            if (steps != 0) {
-                numberSymbolIndex = (numberSymbolIndex + steps).mod(KeyboardLayout.numberSymbols.size)
-                touch.gestureY -= steps * threshold
+            val delta = touch.gestureY - y
+            if (!touch.pageGestureConsumed && kotlin.math.abs(delta) > threshold) {
+                val step = if (delta > 0f) 1 else -1
+                numberSymbolIndex = (numberSymbolIndex + step).mod(KeyboardLayout.numberSymbols.size)
                 touch.consumed = true
                 touch.pageGestureConsumed = true
+                touch.pageGestureAxis = 1
                 rebuildCells()
                 invalidate()
                 return true
