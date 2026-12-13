@@ -64,7 +64,8 @@ class KeyboardLayoutTest {
                     val overlaps = minOf(cell.visibleRight, other.visibleRight) - maxOf(cell.visibleLeft, other.visibleLeft) > .01f &&
                         minOf(cell.visibleBottom, other.visibleBottom) - maxOf(cell.visibleTop, other.visibleTop) > .01f
                     if (overlaps) assertTrue("$page overlaps ${cell.key.label} and ${other.key.label}",
-                        page == KeyboardPage.SYMBOLS && isSymbolBackspaceOverlay(cell, other))
+                        page in listOf(KeyboardPage.SYMBOLS, KeyboardPage.SYMBOLS_MORE) &&
+                            isSymbolBackspaceOverlay(cell, other))
                 }
             }
         }

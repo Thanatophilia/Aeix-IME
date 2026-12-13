@@ -253,7 +253,7 @@ class AeixKeyboardView(context: Context) : View(context) {
         cells.forEach { cell ->
             if (page == KeyboardPage.SYMBOLS && cell.key.action == KeyAction.TEXT && cell.viewport != null) {
                 drawSymbolPageCell(canvas, cell, pageDragX)
-            } else drawKey(canvas, cell)
+            } else if (page != KeyboardPage.SYMBOLS) drawKey(canvas, cell)
         }
         if (page == KeyboardPage.SYMBOLS && pageDragX != 0f) {
             val viewport = KeyboardLayout.symbolViewport(width.toFloat(), height.toFloat())
@@ -263,6 +263,11 @@ class AeixKeyboardView(context: Context) : View(context) {
                 symbolCategory = next, symbolScrollRows = KeyboardPagePrefs.symbolOffset(context, next))
                 .filter { it.key.action == KeyAction.TEXT && it.viewport != null }
                 .forEach { drawSymbolPageCell(canvas, it, pageDragX + direction * viewport.width) }
+        }
+        if (page == KeyboardPage.SYMBOLS) {
+            // Keep the fixed controls above both grids during category transitions.
+            cells.filterNot { it.key.action == KeyAction.TEXT && it.viewport != null }
+                .forEach { drawKey(canvas, it) }
         }
     }
     private fun drawSymbolPageCell(canvas: Canvas, cell: KeyCell, offset: Float) {
