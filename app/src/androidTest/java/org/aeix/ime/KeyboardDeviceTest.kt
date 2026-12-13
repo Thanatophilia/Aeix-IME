@@ -30,6 +30,7 @@ import org.junit.runner.RunWith
 import java.io.File
 
 private class TerminalTestEditText(context: Context) : EditText(context) {
+    var inputTypeOverride: Int? = null
     init {
         inputType = InputType.TYPE_CLASS_TEXT
         contentDescription = "Aeix test editor"
@@ -40,7 +41,7 @@ private class TerminalTestEditText(context: Context) : EditText(context) {
 
     override fun onCreateInputConnection(outAttrs: EditorInfo): InputConnection? {
         val delegate = super.onCreateInputConnection(outAttrs) ?: return null
-        outAttrs.inputType = InputType.TYPE_NULL
+        outAttrs.inputType = inputTypeOverride ?: InputType.TYPE_NULL
         outAttrs.imeOptions = EditorInfo.IME_ACTION_NONE
         return object : InputConnectionWrapper(delegate, false) {
             override fun setComposingText(text: CharSequence?, newCursorPosition: Int): Boolean = false
@@ -165,6 +166,31 @@ class KeyboardDeviceTest {
             hint = view.secondaryHintForLetter(letter)
         }
         return hint
+    }
+    private fun keyboardPage(): KeyboardPage {
+        var page = KeyboardPage.LETTERS
+        instrumentation.runOnMainSync {
+            val view = WindowInspector.getGlobalWindowViews().firstNotNullOfOrNull { root ->
+                findView(root) { it is AeixKeyboardView && it.isShown }
+            } as? AeixKeyboardView ?: return@runOnMainSync
+            page = view.currentPage()
+        }
+        return page
+    }
+    private fun setEditorInputType(inputType: Int) {
+        instrumentation.runOnMainSync {
+            val editor = testEditor() as TerminalTestEditText
+            editor.inputTypeOverride = inputType
+            val manager = editor.context.getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
+            manager.restartInput(editor)
+        }
+    }
+    private fun awaitKeyboardPage(expected: KeyboardPage) {
+        val deadline = android.os.SystemClock.uptimeMillis() + 5000
+        while (android.os.SystemClock.uptimeMillis() < deadline && keyboardPage() != expected) {
+            android.os.SystemClock.sleep(50)
+        }
+        assertEquals("Keyboard page follows the active editor type", expected, keyboardPage())
     }
     private fun awaitKeyboardSecondaryHint(letter: String, expected: String) {
         val deadline = android.os.SystemClock.uptimeMillis() + 5000
@@ -1945,6 +1971,68 @@ class KeyboardDeviceTest {
         assertEquals(expected, editorText())
     }
 
+    @Test fun numericAndPhoneFieldsUseTheirOwnKeypads() {
+        EmulatorUi.prepare(device)
+        val target = instrumentation.targetContext
+        val oldChinese = InputLanguagePrefs.isChinese(target)
+        try {
+            InputLanguagePrefs.setChinese(target, false)
+            device.setOrientationNatural()
+            device.executeShellCommand("ime enable org.aeix.ime/.AeixInputMethodService")
+            device.executeShellCommand("ime set org.aeix.ime/.AeixInputMethodService")
+            device.executeShellCommand("am start -W -n org.aeix.ime/.KeyboardPreviewActivity")
+            assertNotNull(device.wait(Until.findObject(By.desc("Aeix test editor")), 15000))
+            focusEditor()
+
+            val numberType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_SIGNED or
+                InputType.TYPE_NUMBER_FLAG_DECIMAL
+            setEditorInputType(numberType)
+            awaitKeyboardPage(KeyboardPage.NUMERIC)
+            screenshot("numeric-keypad")
+            setEditorText("")
+            tap(.25f, 0)
+            tap(.5f, 1)
+            tap(.75f, 2)
+            tap(3.5f / 7, 3)
+            tap(4.5f / 7, 3)
+            assertEditor("1590.")
+            tap(.5f / 7, 3)
+            awaitKeyboardPage(KeyboardPage.LETTERS)
+            tap(.075f, 3)
+            awaitKeyboardPage(KeyboardPage.NUMERIC)
+
+            setEditorText("")
+            setEditorInputType(InputType.TYPE_CLASS_PHONE)
+            awaitKeyboardPage(KeyboardPage.PHONE)
+            screenshot("phone-keypad")
+            tap(.5f, 0)
+            tap(3.5f / 7, 3)
+            tap(4.5f / 7, 3)
+            assertEditor("20#")
+            tap(.5f / 7, 3)
+            awaitKeyboardPage(KeyboardPage.LETTERS)
+            tap(.075f, 3)
+            awaitKeyboardPage(KeyboardPage.PHONE)
+            tap(.5f / 7, 3)
+            awaitKeyboardPage(KeyboardPage.LETTERS)
+            tap(.05f, 0)
+            assertEditor("20#q")
+        } finally {
+            runCatching {
+                instrumentation.runOnMainSync {
+                    val editor = testEditor() as TerminalTestEditText
+                    editor.inputTypeOverride = null
+                    editor.setText("")
+                    val manager = editor.context.getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
+                    manager.restartInput(editor)
+                }
+            }
+            InputLanguagePrefs.setChinese(target, oldChinese)
+            device.setOrientationNatural()
+            device.unfreezeRotation()
+        }
+    }
+
     @Test fun realImePortraitAndLandscape() {
         EmulatorUi.prepare(device)
         try {
@@ -2025,7 +2113,15 @@ class KeyboardDeviceTest {
             screenshot("portrait-symbols")
             tap(.05f, 0)
             tap(.95f, 0)
-            tap(.07f, 3) // Back to letters
+            tap(.75f, 2) // Extended symbols
+            assertEquals(KeyboardPage.SYMBOLS_MORE, keyboardPage())
+            screenshot("portrait-symbols-more")
+            tap(.05f, 0) // [
+            tap(.75f, 2) // Back to first symbols
+            assertEquals(KeyboardPage.SYMBOLS, keyboardPage())
+            tap(.075f, 3) // ABC
+            assertEquals(KeyboardPage.LETTERS, keyboardPage())
+            assertEditor(alphabet + "QwQW10[")
             tap(.185f, 3) // comma
             tap(.545f, 3) // space
             tap(.805f, 3) // period

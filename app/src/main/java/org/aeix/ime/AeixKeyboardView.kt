@@ -5,6 +5,7 @@ import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.RectF
 import android.graphics.drawable.Drawable
+import android.text.InputType
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewConfiguration
@@ -18,7 +19,8 @@ class AeixKeyboardView(context: Context) : View(context) {
     internal var onKeyPreviewChanged: () -> Unit = {}
     private var caps = false
     private var capsLocked = false
-    private var symbols = false
+    private var page = KeyboardPage.LETTERS
+    private var inputType = InputType.TYPE_CLASS_TEXT
     private var chineseMode = false
     private var flypyMode = false
     private var showFlypyHints = true
@@ -92,13 +94,23 @@ class AeixKeyboardView(context: Context) : View(context) {
         cancelTouches()
         rebuildCells()
     }
-    fun resetForEditor(actionLabel: String) {
+    fun resetForEditor(actionLabel: String, editorInputType: Int = InputType.TYPE_CLASS_TEXT) {
         cancelTouches()
         caps = false
         capsLocked = false
-        symbols = false
+        inputType = editorInputType
+        page = KeyboardLayout.pageForInputType(editorInputType)
         shiftTapAt = 0
         enterLabel = actionLabel
+        rebuildCells()
+        invalidate()
+    }
+    internal fun setEditorInputType(editorInputType: Int, resetPage: Boolean = true) {
+        val nextPage = KeyboardLayout.pageForInputType(editorInputType)
+        if (inputType == editorInputType && (!resetPage || page == nextPage)) return
+        cancelTouches()
+        inputType = editorInputType
+        page = nextPage
         rebuildCells()
         invalidate()
     }
@@ -114,18 +126,19 @@ class AeixKeyboardView(context: Context) : View(context) {
         invalidate()
     }
     internal fun secondaryHintForLetter(letter: String): String? {
-        if (symbols) return null
+        if (page != KeyboardPage.LETTERS) return null
         val key = cells.firstOrNull { it.key.action == KeyAction.TEXT && it.key.label == letter }?.key ?: return null
         return if (flypyMode && showFlypyHints) key.flypyHint else key.symbolHint
     }
+    internal fun currentPage() = page
     internal fun setInputEnabled(enabled: Boolean) {
         if (inputEnabled == enabled) return
         inputEnabled = enabled
         if (!enabled) cancelTouches()
     }
     private fun rebuildCells() {
-        cells = KeyboardLayout.cells(width.toFloat(), height.toFloat(), symbols, KeyboardLayoutPrefs.current(context),
-            KeyboardLayoutPrefs.loadContents(context))
+        cells = KeyboardLayout.cells(width.toFloat(), height.toFloat(), page, KeyboardLayoutPrefs.current(context),
+            KeyboardLayoutPrefs.loadContents(context), inputType)
         conflicts = KeyConflicts.find(cells.map { it.key })
     }
     internal fun reloadCustomLayout() {
@@ -163,9 +176,15 @@ class AeixKeyboardView(context: Context) : View(context) {
                 drawIcon(canvas, icon, rect, key.action == KeyAction.SHIFT && capsLocked)
             } else {
                 val label = when (key.action) {
-                    KeyAction.TEXT -> if (caps && !symbols) key.label.uppercase() else key.label
+                    KeyAction.TEXT -> if (caps && page == KeyboardPage.LETTERS) key.label.uppercase() else key.label
                     KeyAction.SPACE -> if (chineseMode) "中文" else "English"
-                    KeyAction.SYMBOLS -> if (symbols) "ABC" else "?123"
+                    KeyAction.SYMBOLS -> when (page) {
+                        KeyboardPage.LETTERS -> "?123"
+                        KeyboardPage.SYMBOLS -> "#+="
+                        KeyboardPage.SYMBOLS_MORE -> "123"
+                        else -> key.label
+                    }
+                    KeyAction.ALPHABET -> "ABC"
                     KeyAction.ENTER -> enterLabel
                     else -> key.label
                 }
@@ -173,7 +192,7 @@ class AeixKeyboardView(context: Context) : View(context) {
                 val maxTextWidth = (rect.width() - dp(6f)).coerceAtLeast(1f)
                 val textWidth = textPaint.measureText(label)
                 if (textWidth > maxTextWidth) textPaint.textSize *= maxTextWidth / textWidth
-                val mappingHint = !symbols && flypyMode && showFlypyHints
+                val mappingHint = page == KeyboardPage.LETTERS && flypyMode && showFlypyHints
                 val hint = if (key.action == KeyAction.TEXT) {
                     if (mappingHint) key.flypyHint else key.symbolHint
                 } else null
@@ -196,7 +215,7 @@ class AeixKeyboardView(context: Context) : View(context) {
             val touch = previewPointerId?.let(touches::get) ?: return null
             if (touch.consumed || touch.cell.key.action != KeyAction.TEXT) return null
             if (touch.alternateShown) return touch.alternateOptions.getOrNull(touch.alternateIndex)
-            return if (caps && !symbols) touch.cell.key.label.uppercase() else touch.cell.key.label
+            return if (caps && page == KeyboardPage.LETTERS) touch.cell.key.label.uppercase() else touch.cell.key.label
         }
 
     internal fun keyPreviewAnchor(): KeyPreviewAnchor? {
@@ -297,7 +316,7 @@ class AeixKeyboardView(context: Context) : View(context) {
                             shiftTapAt = 0
                             touch.alternateOptions.getOrNull(touch.alternateIndex)?.let { text ->
                                 onAlternateText(text)
-                                if (!symbols && !capsLocked && text.any { it.isLetter() }) caps = false
+                                if (page == KeyboardPage.LETTERS && !capsLocked && text.any { it.isLetter() }) caps = false
                             }
                         } else if (insideKey && touch.cell.key.action != KeyAction.DELETE) {
                             activate(touch.cell.key, event.eventTime)
@@ -363,8 +382,8 @@ class AeixKeyboardView(context: Context) : View(context) {
         if (key.action != KeyAction.SHIFT) shiftTapAt = 0
         when (key.action) {
             KeyAction.TEXT -> {
-                onKey(key.action, if (caps && !symbols) key.label.uppercase() else key.label)
-                if (!symbols && !capsLocked) caps = false
+                onKey(key.action, if (caps && page == KeyboardPage.LETTERS) key.label.uppercase() else key.label)
+                if (page == KeyboardPage.LETTERS && !capsLocked) caps = false
             }
             KeyAction.SHIFT -> {
                 // Use touch timestamps so a busy UI thread cannot turn a physical
@@ -378,7 +397,26 @@ class AeixKeyboardView(context: Context) : View(context) {
                     else -> { caps = !caps; shiftTapAt = now }
                 }
             }
-            KeyAction.SYMBOLS -> { symbols = !symbols; cancelTouches(); rebuildCells(); onKey(key.action, key.label) }
+            KeyAction.SYMBOLS -> {
+                val nextPage = when (page) {
+                    KeyboardPage.LETTERS -> KeyboardLayout.pageForInputType(inputType).takeIf {
+                        it == KeyboardPage.NUMERIC || it == KeyboardPage.PHONE
+                    } ?: KeyboardPage.SYMBOLS
+                    KeyboardPage.SYMBOLS -> KeyboardPage.SYMBOLS_MORE
+                    KeyboardPage.SYMBOLS_MORE -> KeyboardPage.SYMBOLS
+                    KeyboardPage.NUMERIC, KeyboardPage.PHONE -> KeyboardPage.SYMBOLS
+                }
+                page = nextPage
+                cancelTouches()
+                rebuildCells()
+                onKey(key.action, key.label)
+            }
+            KeyAction.ALPHABET -> {
+                page = KeyboardPage.LETTERS
+                cancelTouches()
+                rebuildCells()
+                onKey(key.action, key.label)
+            }
             KeyAction.LANGUAGE -> onKey(key.action, "toggle")
             else -> onKey(key.action, key.label)
         }

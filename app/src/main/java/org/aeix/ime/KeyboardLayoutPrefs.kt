@@ -12,18 +12,27 @@ internal object KeyboardLayoutPrefs {
     const val LANDSCAPE_KEY = "custom_layout_landscape"
     const val CONTENT_KEY = "custom_key_contents"
 
+    private fun migrateKeyId(id: String) = when (id) {
+        // The question mark moved to the second symbol page; retain existing edits.
+        "symbols:TEXT:?" -> "symbols-more:TEXT:?"
+        else -> id
+    }
+
     fun loadContents(context: Context): Map<String, KeyContent> {
         val encoded = context.getSharedPreferences(FILE, Context.MODE_PRIVATE).getString(CONTENT_KEY, null)
             ?: return emptyMap()
         return runCatching {
             val json = JSONObject(encoded)
-            val allowed = (KeyboardLayout.cells(1f, 1f, false) + KeyboardLayout.cells(1f, 1f, true))
+            val allowed = (KeyboardLayout.cells(1f, 1f, KeyboardPage.LETTERS) +
+                KeyboardLayout.cells(1f, 1f, KeyboardPage.SYMBOLS) +
+                KeyboardLayout.cells(1f, 1f, KeyboardPage.SYMBOLS_MORE))
                 .filter { it.key.action == KeyAction.TEXT }.map { it.key.id }.toSet()
             buildMap {
                 val keys = json.keys()
                 while (keys.hasNext()) {
                     val id = keys.next()
-                    if (id !in allowed) continue
+                    val migratedId = migrateKeyId(id)
+                    if (migratedId !in allowed) continue
                     val value = json.optJSONObject(id) ?: continue
                     val label = if (value.has("text")) value.getString("text") else null
                     val hint = if (value.has("hint")) value.getString("hint") else null
@@ -38,7 +47,7 @@ internal object KeyboardLayoutPrefs {
                     }
                     if (label != null && (label.isBlank() || label.length > 32)) continue
                     if (hint != null && hint.length > 32) continue
-                    put(id, KeyContent(label, hint, options))
+                    put(migratedId, KeyContent(label, hint, options))
                 }
             }
         }.getOrDefault(emptyMap())
@@ -77,6 +86,7 @@ internal object KeyboardLayoutPrefs {
                     val id = keys.next()
                     val bounds = json.optJSONArray(id) ?: continue
                     if (bounds.length() != 4) continue
+                    val migratedId = migrateKeyId(id)
                     val placement = KeyPlacement(
                         bounds.getDouble(0).toFloat(), bounds.getDouble(1).toFloat(),
                         bounds.getDouble(2).toFloat(), bounds.getDouble(3).toFloat()
@@ -85,7 +95,7 @@ internal object KeyboardLayoutPrefs {
                     // for a .05-wide key. The renderer clamps that tiny rounding error.
                     if (placement.x >= 0f && placement.y >= 0f && placement.width >= .0499f &&
                         placement.height >= .1249f && placement.x + placement.width <= 1.001f &&
-                        placement.y + placement.height <= 1.001f) put(id, placement)
+                        placement.y + placement.height <= 1.001f) put(migratedId, placement)
                 }
             }
         }.getOrDefault(emptyMap())

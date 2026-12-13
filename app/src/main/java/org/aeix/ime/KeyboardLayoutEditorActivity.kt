@@ -78,7 +78,8 @@ class KeyboardLayoutEditorActivity : Activity() {
                     id to KeyPlacement(bounds[index * 4], bounds[index * 4 + 1], bounds[index * 4 + 2], bounds[index * 4 + 3])
                 }.toMap())
             }
-            preview.setSymbolPage(saved.getBoolean("draft_symbols"))
+            val savedPage = saved.getString("draft_page")?.let { runCatching { KeyboardPage.valueOf(it) }.getOrNull() }
+            preview.setPage(savedPage ?: if (saved.getBoolean("draft_symbols")) KeyboardPage.SYMBOLS else KeyboardPage.LETTERS)
         }
         savedInstanceState?.getBundle("content_draft")?.let { draft ->
             preview.replaceContentDraft(draft.keySet().associateWith { id ->
@@ -189,7 +190,7 @@ class KeyboardLayoutEditorActivity : Activity() {
         pageButton = Button(this).apply {
             contentDescription = "切换布局预览页"
             setOnClickListener {
-                preview.setSymbolPage(!preview.isSymbolPage())
+                preview.cyclePage()
                 updatePageButton()
             }
         }
@@ -253,7 +254,7 @@ class KeyboardLayoutEditorActivity : Activity() {
     }
 
     private fun updatePageButton() {
-        pageButton.text = if (preview.isSymbolPage()) "切到字母" else "切到符号"
+        pageButton.text = "切到${preview.nextPageLabel()}"
     }
 
     private fun bindSelectedKey() {
@@ -295,6 +296,7 @@ class KeyboardLayoutEditorActivity : Activity() {
         val draft = preview.layoutSnapshot()
         outState.putBoolean("draft_landscape", landscape)
         outState.putBoolean("draft_symbols", preview.isSymbolPage())
+        outState.putString("draft_page", preview.currentPage().name)
         outState.putString("selected_key", preview.selectedKey()?.id)
         outState.putStringArrayList("draft_keys", ArrayList(draft.keys))
         outState.putFloatArray("draft_bounds", draft.values.flatMap { listOf(it.x, it.y, it.width, it.height) }.toFloatArray())

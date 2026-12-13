@@ -2,6 +2,7 @@ package org.aeix.ime
 
 import org.junit.Assert.*
 import org.junit.Test
+import android.text.InputType
 
 class KeyboardLayoutTest {
     @Test fun candidateBatchPreservesTextCommentsAndWhetherMoreItemsRemain() {
@@ -31,6 +32,63 @@ class KeyboardLayoutTest {
                 }
             }
         }
+    }
+
+    @Test fun numberPhoneAndExtendedSymbolPagesHaveUsableNonOverlappingKeys() {
+        val numberType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_SIGNED or
+            InputType.TYPE_NUMBER_FLAG_DECIMAL
+        assertEquals(KeyboardPage.LETTERS, KeyboardLayout.pageForInputType(InputType.TYPE_CLASS_TEXT))
+        assertEquals(KeyboardPage.NUMERIC, KeyboardLayout.pageForInputType(numberType))
+        assertEquals(KeyboardPage.NUMERIC, KeyboardLayout.pageForInputType(InputType.TYPE_CLASS_DATETIME))
+        assertEquals(KeyboardPage.PHONE, KeyboardLayout.pageForInputType(InputType.TYPE_CLASS_PHONE))
+
+        val cases = listOf(
+            KeyboardPage.SYMBOLS to InputType.TYPE_CLASS_NUMBER,
+            KeyboardPage.SYMBOLS_MORE to InputType.TYPE_CLASS_NUMBER,
+            KeyboardPage.NUMERIC to numberType,
+            KeyboardPage.PHONE to InputType.TYPE_CLASS_PHONE
+        )
+        for ((page, inputType) in cases) {
+            val cells = KeyboardLayout.cells(360f, 240f, page, inputType = inputType)
+            cells.forEachIndexed { index, cell ->
+                assertTrue("$page has a positive key target", cell.right > cell.left && cell.bottom > cell.top)
+                for (other in cells.drop(index + 1)) {
+                    assertFalse("$page overlaps ${cell.key.label} and ${other.key.label}",
+                        minOf(cell.right, other.right) - maxOf(cell.left, other.left) > .01f &&
+                            minOf(cell.bottom, other.bottom) - maxOf(cell.top, other.top) > .01f)
+                }
+            }
+        }
+
+        val firstSymbols = KeyboardLayout.cells(360f, 240f, KeyboardPage.SYMBOLS)
+        val moreSymbols = KeyboardLayout.cells(360f, 240f, KeyboardPage.SYMBOLS_MORE)
+        assertEquals("#+=", firstSymbols.first { it.key.action == KeyAction.SYMBOLS }.key.label)
+        assertEquals("123", moreSymbols.first { it.key.action == KeyAction.SYMBOLS }.key.label)
+        for (symbol in listOf("[", "]", "{", "}", "<", ">", "\\", "|", "€", "£", "¥")) {
+            assertTrue("Extended symbols include $symbol", moreSymbols.any { it.key.label == symbol })
+        }
+        assertTrue(firstSymbols.any { it.key.action == KeyAction.ALPHABET })
+        assertTrue(moreSymbols.any { it.key.action == KeyAction.ALPHABET })
+
+        val numeric = KeyboardLayout.cells(360f, 240f, KeyboardPage.NUMERIC, inputType = numberType)
+        assertEquals("1", numeric.first().key.label)
+        assertEquals(KeyAction.TEXT, numeric.first { it.key.label == "-" }.key.action)
+        assertEquals(KeyAction.TEXT, numeric.first { it.key.label == "." }.key.action)
+        assertTrue(numeric.any { it.key.action == KeyAction.ALPHABET })
+        assertTrue(numeric.any { it.key.action == KeyAction.LANGUAGE })
+        val integerOnly = KeyboardLayout.cells(360f, 240f, KeyboardPage.NUMERIC,
+            inputType = InputType.TYPE_CLASS_NUMBER)
+        assertFalse(integerOnly.any { it.key.label == "-" || it.key.label == "." })
+        val phone = KeyboardLayout.cells(360f, 240f, KeyboardPage.PHONE, inputType = InputType.TYPE_CLASS_PHONE)
+        assertTrue(listOf("*", "0", "#").all { label -> phone.any { it.key.label == label } })
+        assertTrue(phone.any { it.key.action == KeyAction.LANGUAGE })
+        assertEquals(listOf("0", "+"), phone.first { it.key.label == "0" }.key.longPressChoices())
+        val date = KeyboardLayout.cells(360f, 240f, KeyboardPage.NUMERIC,
+            inputType = InputType.TYPE_CLASS_DATETIME or InputType.TYPE_DATETIME_VARIATION_DATE)
+        val time = KeyboardLayout.cells(360f, 240f, KeyboardPage.NUMERIC,
+            inputType = InputType.TYPE_CLASS_DATETIME or InputType.TYPE_DATETIME_VARIATION_TIME)
+        assertTrue(date.any { it.key.label == "/" })
+        assertTrue(time.any { it.key.label == ":" })
     }
 
     @Test fun customKeyBoundsDriveBothTheVisibleCellAndItsHitArea() {

@@ -39,7 +39,7 @@ internal class KeyboardLayoutEditorView(context: Context) : View(context) {
     }
     private val handlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF168C83.toInt() }
     private val rect = RectF()
-    private var symbols = false
+    private var page = KeyboardPage.LETTERS
     private var selectedId: String? = null
     private var activePointer = -1
     private var resizing = false
@@ -55,17 +55,36 @@ internal class KeyboardLayoutEditorView(context: Context) : View(context) {
     }
 
     fun setSymbolPage(value: Boolean) {
-        if (symbols == value) return
-        symbols = value
+        setPage(if (value) KeyboardPage.SYMBOLS else KeyboardPage.LETTERS)
+    }
+
+    fun setPage(value: KeyboardPage) {
+        if (page == value) return
+        page = value
         selectedId = null
         onSelectionChanged(null)
         invalidate()
     }
 
-    fun isSymbolPage() = symbols
+    fun cyclePage() {
+        setPage(when (page) {
+            KeyboardPage.LETTERS -> KeyboardPage.SYMBOLS
+            KeyboardPage.SYMBOLS -> KeyboardPage.SYMBOLS_MORE
+            KeyboardPage.SYMBOLS_MORE -> KeyboardPage.LETTERS
+            else -> KeyboardPage.LETTERS
+        })
+    }
+
+    fun currentPage() = page
+    fun isSymbolPage() = page == KeyboardPage.SYMBOLS || page == KeyboardPage.SYMBOLS_MORE
+    fun nextPageLabel() = when (page) {
+        KeyboardPage.LETTERS -> "符号"
+        KeyboardPage.SYMBOLS -> "扩展符号"
+        else -> "字母"
+    }
     fun layoutSnapshot(): Map<String, KeyPlacement> = placements.toMap()
     fun contentSnapshot(): Map<String, KeyContent> = contents.toMap()
-    fun pageKeys(): List<KeySpec> = KeyboardLayout.cells(1f, 1f, symbols, contents = contents).map { it.key }
+    fun pageKeys(): List<KeySpec> = KeyboardLayout.cells(1f, 1f, page, contents = contents).map { it.key }
     fun selectedKey(): KeySpec? = pageKeys().firstOrNull { it.id == selectedId }
     fun conflicts(): KeyConflicts = KeyConflicts.find(pageKeys())
     fun canSave(): Boolean = contents.values.none {
@@ -80,11 +99,11 @@ internal class KeyboardLayoutEditorView(context: Context) : View(context) {
         invalidate()
     }
 
-    private fun currentCells() = KeyboardLayout.cells(width.toFloat(), height.toFloat(), symbols, placements, contents)
+    private fun currentCells() = KeyboardLayout.cells(width.toFloat(), height.toFloat(), page, placements, contents)
 
     fun updateSelectedContent(text: String, hint: String, longPressOptionsText: String) {
         val key = selectedKey()?.takeIf { it.action == KeyAction.TEXT } ?: return
-        val original = KeyboardLayout.cells(1f, 1f, symbols).single { it.key.id == key.id }.key
+        val original = KeyboardLayout.cells(1f, 1f, page).single { it.key.id == key.id }.key
         val longPressOptions = longPressOptionsText.lineSequence().map(String::trim).filter(String::isNotEmpty)
             .distinct().toList().takeIf { it.isNotEmpty() }
         val content = KeyContent(text.takeUnless { it == original.label },
@@ -254,8 +273,8 @@ internal class KeyboardLayoutEditorView(context: Context) : View(context) {
     private fun hasVisibleOverlap(test: Map<String, KeyPlacement>): Boolean {
         if (test.values.any { it.x < 0f || it.y < 0f || it.x + it.width > 1.0001f ||
                 it.y + it.height > 1.0001f }) return true
-        for (page in listOf(false, true)) {
-            val cells = KeyboardLayout.cells(width.toFloat(), height.toFloat(), page, test)
+        for (visiblePage in listOf(KeyboardPage.LETTERS, KeyboardPage.SYMBOLS, KeyboardPage.SYMBOLS_MORE)) {
+            val cells = KeyboardLayout.cells(width.toFloat(), height.toFloat(), visiblePage, test)
             for (i in cells.indices) for (j in i + 1 until cells.size) {
                 val first = cells[i]
                 val second = cells[j]
@@ -270,7 +289,7 @@ internal class KeyboardLayoutEditorView(context: Context) : View(context) {
         val id = selectedId ?: return
         if (resizing) return
         val moved = placements[id] ?: return
-        val cells = KeyboardLayout.cells(width.toFloat(), height.toFloat(), symbols, placements)
+        val cells = KeyboardLayout.cells(width.toFloat(), height.toFloat(), page, placements)
         val collisions = cells.filter { cell ->
             cell.key.id != id && minOf(cell.right, moved.x * width + moved.width * width) -
                 maxOf(cell.left, moved.x * width) > dp(1f) &&
@@ -310,7 +329,12 @@ internal class KeyboardLayoutEditorView(context: Context) : View(context) {
         KeyAction.LANGUAGE -> "🌐"
         KeyAction.SPACE -> "空格"
         KeyAction.ENTER -> "↵"
-        KeyAction.SYMBOLS -> if (symbols) "ABC" else "?123"
+        KeyAction.SYMBOLS -> when (page) {
+            KeyboardPage.LETTERS -> "?123"
+            KeyboardPage.SYMBOLS -> "#+="
+            else -> "123"
+        }
+        KeyAction.ALPHABET -> "ABC"
         else -> key.label
     }
 

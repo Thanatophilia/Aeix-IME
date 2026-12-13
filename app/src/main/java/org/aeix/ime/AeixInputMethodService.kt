@@ -375,6 +375,9 @@ class AeixInputMethodService : InputMethodService() {
 
     override fun onStartInput(attribute: EditorInfo, restarting: Boolean) {
         super.onStartInput(attribute, restarting)
+        val editorIdentity = attribute.packageName to attribute.fieldId
+        val sameRestartedEditor = restarting && activeEditorIdentity == editorIdentity
+        keyboard?.setEditorInputType(attribute.inputType, resetPage = !sameRestartedEditor)
         val policy = EditorInputPolicy.from(attribute)
         supportsPredictions = policy.supportsPredictions
         terminalEditor = policy.usesTerminalInput
@@ -383,8 +386,6 @@ class AeixInputMethodService : InputMethodService() {
         editorHasSelection = false
         editorSelectionMode = false
         editorSelectionEnd = -1
-        val editorIdentity = attribute.packageName to attribute.fieldId
-        val sameRestartedEditor = restarting && activeEditorIdentity == editorIdentity
         if (!sameRestartedEditor) languageManuallyOverridden = false
         activeEditorIdentity = editorIdentity
         if (passwordEditor) {
@@ -489,7 +490,7 @@ class AeixInputMethodService : InputMethodService() {
             EditorInfo.IME_ACTION_DONE -> "完成"
             else -> "↵"
         }
-        keyboard?.resetForEditor(label)
+        keyboard?.resetForEditor(label, info.inputType)
         renderComposition()
     }
 
@@ -615,7 +616,9 @@ class AeixInputMethodService : InputMethodService() {
         if (command is Command.Key && command.action != KeyAction.SHIFT) {
             invalidatePredictions()
             val committedDelete = command.action == KeyAction.DELETE && state?.input.isNullOrEmpty()
-            if (committedDelete || command.action in setOf(KeyAction.ENTER, KeyAction.SYMBOLS, KeyAction.LANGUAGE)) {
+            if (committedDelete || command.action in setOf(
+                    KeyAction.ENTER, KeyAction.SYMBOLS, KeyAction.ALPHABET, KeyAction.LANGUAGE
+                )) {
                 predictionContext = ""
             }
         }
@@ -976,7 +979,7 @@ class AeixInputMethodService : InputMethodService() {
                     if (chineseMode && state?.input?.isNotEmpty() == true) engine!!.finish(false) { accept(it) }
                     else { if (!sendDefaultEditorAction(true)) sendDownUpKeyEvents(KeyEvent.KEYCODE_ENTER); complete() }
                 }
-                KeyAction.SYMBOLS -> {
+                KeyAction.SYMBOLS, KeyAction.ALPHABET -> {
                     if (chineseMode && state?.input?.isNotEmpty() == true) engine!!.finish(true) { result ->
                         accept(result) {
                             predictionContext = ""
