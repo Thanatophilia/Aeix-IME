@@ -316,6 +316,8 @@ class AeixKeyboardView(context: Context) : View(context) {
             }
             if (icon != null) {
                 drawIcon(canvas, icon, rect, key.action == KeyAction.SHIFT && capsLocked)
+            } else if (key.id == "SYMBOLS:NUMERIC") {
+                drawNumberPageLabel(canvas, rect)
             } else {
                 val label = when (key.action) {
                     KeyAction.TEXT -> if (caps && page == KeyboardPage.LETTERS) key.label.uppercase() else key.label
@@ -352,6 +354,17 @@ class AeixKeyboardView(context: Context) : View(context) {
                 }
             }
             canvas.restoreToCount(saved)
+    }
+    private fun drawNumberPageLabel(canvas: Canvas, bounds: RectF) {
+        textPaint.color = 0xFF20242A.toInt()
+        textPaint.textSize = minOf(dp(14f), bounds.width() * .4f, bounds.height() * .24f)
+        val columnOffset = bounds.width() * .20f
+        val rowOffset = bounds.height() * .22f
+        val baselineOffset = (textPaint.ascent() + textPaint.descent()) / 2f
+        canvas.drawText("1", bounds.centerX() - columnOffset, bounds.centerY() - rowOffset - baselineOffset, textPaint)
+        canvas.drawText("2", bounds.centerX() + columnOffset, bounds.centerY() - rowOffset - baselineOffset, textPaint)
+        canvas.drawText("3", bounds.centerX() - columnOffset, bounds.centerY() + rowOffset - baselineOffset, textPaint)
+        canvas.drawText("4", bounds.centerX() + columnOffset, bounds.centerY() + rowOffset - baselineOffset, textPaint)
     }
     internal val keyPreviewLabel: String?
         get() {

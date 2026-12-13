@@ -69,6 +69,25 @@ class KeyboardLayoutTest {
         assertTrue(firstSymbols.any { it.key.action == KeyAction.DELETE })
         assertTrue(firstSymbols.any { it.key.action == KeyAction.ALPHABET && it.key.label == "返回" })
         assertTrue(firstSymbols.any { it.key.action == KeyAction.SYMBOLS && it.key.label == "12\n34" })
+        val letterKeys = KeyboardLayout.cells(360f, 240f, KeyboardPage.LETTERS)
+        val letterDelete = letterKeys.single { it.key.action == KeyAction.DELETE }
+        val letterMode = letterKeys.first { it.key.action == KeyAction.SYMBOLS }
+        val letterEnter = letterKeys.single { it.key.action == KeyAction.ENTER }
+        val symbolViewport = firstSymbols.first { it.viewport != null }.viewport!!
+        val symbolDelete = firstSymbols.single { it.key.action == KeyAction.DELETE }
+        val symbolBack = firstSymbols.single { it.key.id == "SYMBOLS:BACK" }
+        val symbolNumeric = firstSymbols.single { it.key.id == "SYMBOLS:NUMERIC" }
+        val symbolEnter = firstSymbols.single { it.key.action == KeyAction.ENTER }
+        assertEquals(360f, symbolViewport.right, .01f)
+        assertEquals(letterDelete.left, symbolDelete.left, .01f)
+        assertEquals(letterDelete.top, symbolDelete.top, .01f)
+        assertEquals(letterDelete.right, symbolDelete.right, .01f)
+        assertEquals(letterDelete.bottom, symbolDelete.bottom, .01f)
+        assertEquals(letterMode.right - letterMode.left, symbolBack.right - symbolBack.left, .01f)
+        assertEquals(letterEnter.right - letterEnter.left, symbolEnter.right - symbolEnter.left, .01f)
+        assertEquals(36f, symbolNumeric.right - symbolNumeric.left, .01f)
+        assertTrue(firstSymbols.any { it.key.action == KeyAction.TEXT && it.viewport != null &&
+            it.left >= symbolDelete.left && it.top >= symbolDelete.top && it.bottom <= symbolDelete.bottom })
         assertTrue(KeyboardLayout.cells(360f, 240f, KeyboardPage.SYMBOLS, symbolCategory = 2)
             .any { it.key.label == "@" })
         assertTrue(KeyboardLayout.cells(360f, 240f, KeyboardPage.SYMBOLS, symbolCategory = 3)
@@ -95,6 +114,17 @@ class KeyboardLayoutTest {
         val middleDigit = numeric.first { it.key.label == "2" }
         assertEquals(middleDigit.left, zero.left, .01f)
         assertEquals(middleDigit.right, zero.right, .01f)
+        val numericDelete = numeric.single { it.key.action == KeyAction.DELETE }
+        val numericBack = numeric.single { it.key.action == KeyAction.ALPHABET }
+        val numericEnter = numeric.single { it.key.action == KeyAction.ENTER }
+        val numericRail = KeyboardLayout.numberViewport(360f, 240f)
+        assertEquals(54f, numericRail.right, .01f)
+        assertEquals(letterMode.right - letterMode.left, numericBack.right - numericBack.left, .01f)
+        assertEquals(letterEnter.right - letterEnter.left, numericEnter.right - numericEnter.left, .01f)
+        assertEquals(letterDelete.left, numericDelete.left, .01f)
+        assertEquals(letterDelete.top, numericDelete.top, .01f)
+        assertEquals(letterDelete.right, numericDelete.right, .01f)
+        assertEquals(letterDelete.bottom, numericDelete.bottom, .01f)
         assertEquals(4, numeric.count { it.key.action == KeyAction.NUMBER_SYMBOL })
         assertEquals("1 2 3 4 5 6 7 8 9", (1..9).joinToString(" ") { digit ->
             numeric.first { it.key.label == digit.toString() }.key.label

@@ -208,14 +208,14 @@ internal object KeyboardLayout {
         }
     }
 
-    const val SYMBOL_COLUMNS = 9
+    const val SYMBOL_COLUMNS = 10
     const val SYMBOL_VISIBLE_ROWS = 3
     const val CATEGORY_VISIBLE_TABS = 5.25f
     const val NUMBER_VISIBLE_SYMBOLS = 4
 
-    internal fun symbolViewport(width: Float, height: Float) = KeyViewport(0f, height * .10f, width * .9f, height * .75f)
+    internal fun symbolViewport(width: Float, height: Float) = KeyViewport(0f, height * .10f, width, height * .75f)
     internal fun categoryViewport(width: Float, height: Float) = KeyViewport(0f, 0f, width, height * .10f)
-    internal fun numberViewport(width: Float, height: Float) = KeyViewport(0f, 0f, width / 7f, height * .75f)
+    internal fun numberViewport(width: Float, height: Float) = KeyViewport(0f, 0f, width * .15f, height * .75f)
     internal fun symbolRowHeight(height: Float) = (height * .65f) / SYMBOL_VISIBLE_ROWS
     internal fun numberSymbolRowHeight(height: Float) = (height * .75f) / NUMBER_VISIBLE_SYMBOLS
     internal fun maxNumberSymbolRows() = (numberSymbols.size - NUMBER_VISIBLE_SYMBOLS).coerceAtLeast(0).toFloat()
@@ -258,9 +258,9 @@ internal object KeyboardLayout {
                     left, top, left + unit, top + symbolRowHeight, viewport)
             }
         }
-        // Backspace remains pinned to its original bottom-right symbol cell while the grid moves.
+        // The full symbol grid continues behind the fixed-size Backspace key.
         result += KeyCell(KeySpec("⌫", KeyAction.DELETE, layoutId = "symbols:DELETE"),
-            9f * unit, height * .47f, width, bottomTop)
+            width - 1.5f * unit, height * .50f, width, bottomTop)
         val bottom = listOf(
             KeySpec("返回", KeyAction.ALPHABET, 1.5f, layoutId = "SYMBOLS:BACK"),
             KeySpec(",", KeyAction.COMMA), KeySpec("12\n34", KeyAction.SYMBOLS, layoutId = "SYMBOLS:NUMERIC"),
@@ -276,11 +276,12 @@ internal object KeyboardLayout {
         return result
     }
 
-    /** Three central digit columns align the zero in the middle of the seven-key footer. */
+    /** Fixed 1.5-key side rails leave a centered three-column digit field. */
     private fun numericCells(width: Float, height: Float, page: KeyboardPage, numberSymbolOffset: Float): List<KeyCell> {
-        val unit = width / 7f
+        val unit = width / 10f
         val rowHeight = height / 4f
-        val digitWidth = 5f * unit / 3f
+        val sideWidth = 1.5f * unit
+        val digitWidth = (width - sideWidth * 2f) / 3f
         fun cell(key: KeySpec, left: Float, top: Float, right: Float, bottom: Float): KeyCell {
             val id = when (key.action) {
                 KeyAction.NUMBER_SYMBOL -> key.layoutId ?: "number:symbol-picker"
@@ -295,7 +296,7 @@ internal object KeyboardLayout {
         }
         return buildList {
             for (row in 0..2) for (column in 0..2) {
-                val left = unit + column * digitWidth
+                val left = sideWidth + column * digitWidth
                 add(cell(KeySpec((row * 3 + column + 1).toString(), KeyAction.TEXT),
                     left, row * rowHeight, left + digitWidth, (row + 1) * rowHeight))
             }
@@ -310,14 +311,15 @@ internal object KeyboardLayout {
                 val top = (row - partialNumber) * symbolRowHeight
                 numberSymbols.getOrNull(symbolIndex)?.let { symbol ->
                     if (top < viewport.bottom - .01f) add(cell(KeySpec(symbol, KeyAction.NUMBER_SYMBOL, layoutId = "number:symbol-picker:$symbolIndex"),
-                        0f, top, unit, top + symbolRowHeight).copy(viewport = viewport))
+                        0f, top, sideWidth, top + symbolRowHeight).copy(viewport = viewport))
                 }
             }
             listOf(KeySpec("%", KeyAction.LITERAL), KeySpec("空格", KeyAction.LITERAL, outputText = " "), KeySpec("⌫", KeyAction.DELETE))
                 .forEachIndexed { row, key ->
-                    add(cell(key, 6 * unit, row * rowHeight, width, (row + 1) * rowHeight))
+                    add(cell(key, width - sideWidth, row * rowHeight, width, (row + 1) * rowHeight))
                 }
-            val shortKeyWidth = (width - digitWidth) / 6f
+            val footerSideKeyWidth = 1.5f * unit
+            val footerMiddleKeyWidth = (width - footerSideKeyWidth * 2f - digitWidth) / 4f
             val bottomKeys = listOf(
                 KeySpec("返回", KeyAction.ALPHABET), KeySpec(",", KeyAction.LITERAL),
                 KeySpec("！？#", KeyAction.SYMBOLS),
@@ -326,9 +328,13 @@ internal object KeyboardLayout {
             )
             var x = 0f
             bottomKeys.forEachIndexed { index, key ->
-                val keyWidth = if (index == 3) digitWidth else shortKeyWidth
+                val keyWidth = when (index) {
+                    0, bottomKeys.lastIndex -> footerSideKeyWidth
+                    3 -> digitWidth
+                    else -> footerMiddleKeyWidth
+                }
                 val left = x
-                val right = if (index == bottomKeys.lastIndex) width else left + keyWidth
+                val right = left + keyWidth
                 add(cell(key, left, 3 * rowHeight, right, height))
                 x = right
             }
