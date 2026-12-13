@@ -2015,13 +2015,17 @@ class KeyboardDeviceTest {
             awaitKeyboardPage(KeyboardPage.PHONE)
             tap(.5f / 7, 3)
             awaitKeyboardPage(KeyboardPage.LETTERS)
+            setEditorInputType(InputType.TYPE_CLASS_TEXT)
+            awaitKeyboardPage(KeyboardPage.LETTERS)
+            setEditorText("20#")
             tap(.05f, 0)
             assertEditor("20#q")
         } finally {
             runCatching {
                 instrumentation.runOnMainSync {
                     val editor = testEditor()
-                    editor.inputType = InputType.TYPE_CLASS_TEXT
+                    editor.inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE
+                    editor.imeOptions = EditorInfo.IME_ACTION_NONE
                     editor.setText("")
                     val manager = editor.context.getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
                     manager.restartInput(editor)
@@ -2042,6 +2046,7 @@ class KeyboardDeviceTest {
             InputModePrefs.setFlypyHintsEnabled(instrumentation.targetContext, true)
             device.setOrientationNatural()
             setSpacing(0)
+            device.executeShellCommand("am force-stop org.aeix.ime")
             device.executeShellCommand("ime enable org.aeix.ime/.AeixInputMethodService")
             device.executeShellCommand("ime set org.aeix.ime/.AeixInputMethodService")
             device.executeShellCommand("am start -W -n org.aeix.ime/.KeyboardPreviewActivity")
