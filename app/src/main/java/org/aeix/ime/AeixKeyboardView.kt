@@ -423,7 +423,7 @@ class AeixKeyboardView(context: Context) : View(context) {
             selectSymbolCategory(next, key.label)
             return true
         }
-        if (touch.pageGestureAxis != 2 && kotlin.math.abs(dy) > threshold && kotlin.math.abs(dy) > kotlin.math.abs(dx) * 1.3f) {
+        if (touch.pageGestureAxis == 0 && kotlin.math.abs(dy) > threshold && kotlin.math.abs(dy) > kotlin.math.abs(dx) * 1.3f) {
             val maxOffset = ((KeyboardLayout.symbolGroups[symbolCategory].size - 19).coerceAtLeast(0) + 9) / 10 * 10
             if (maxOffset == 0) {
                 touch.consumed = true
