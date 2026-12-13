@@ -2061,6 +2061,12 @@ class KeyboardDeviceTest {
             screenshot("portrait-height-34-percent")
             assertToolbar(assertHeight(false), "Initial English keyboard")
             awaitKeyboardSecondaryHint("q", "1")
+            instrumentation.runOnMainSync {
+                val settings = WindowInspector.getGlobalWindowViews().firstNotNullOfOrNull { root ->
+                    findView(root) { it is android.widget.ScrollView && it.childCount == 1 }
+                } as? android.widget.ScrollView ?: error("Scrollable settings are missing")
+                settings.fullScroll(View.FOCUS_DOWN)
+            }
             assertNotNull("A separate landscape height slider must be visible in portrait",
                 device.wait(Until.findObject(By.desc("横屏输入区高度百分比")), 5000))
             adjustHeightSlider(landscape = true, percent = 42)
