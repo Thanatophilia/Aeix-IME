@@ -897,13 +897,14 @@ class KeyboardDeviceTest {
                     findView(root) { it is android.widget.ScrollView && it.childCount == 1 && it.isShown }
                 } as? android.widget.ScrollView
                 if (settings != null) {
-                    settings.fullScroll(View.FOCUS_UP)
+                    val targetScroll = (48 * settings.resources.displayMetrics.density + .5f).toInt()
+                    settings.scrollTo(0, targetScroll)
                     scrolled = true
                 }
             }
             if (!scrolled) android.os.SystemClock.sleep(50)
         }
-        assertTrue("Settings should return to the start of its scrollable content", scrolled)
+        assertTrue("Settings should scroll to the input controls", scrolled)
     }
     private fun doubleTap(x: Int, y: Int) {
         // Preserve the physical tap interval regardless of emulator dispatch load.
