@@ -254,7 +254,7 @@ internal object KeyboardLayout {
             val left = column * unit
             symbols.getOrNull(index)?.let { label ->
                 val top = symbolsTop + (row - partialRow) * symbolRowHeight
-                if (top < viewport.bottom) result += KeyCell(KeySpec(label, KeyAction.TEXT, layoutId = "symbols:$group:TEXT:$label"),
+                if (top < viewport.bottom - .01f) result += KeyCell(KeySpec(label, KeyAction.TEXT, layoutId = "symbols:$group:TEXT:$label"),
                     left, top, left + unit, top + symbolRowHeight, viewport)
             }
         }
@@ -309,7 +309,7 @@ internal object KeyboardLayout {
                 val symbolIndex = firstNumber + row
                 val top = (row - partialNumber) * symbolRowHeight
                 numberSymbols.getOrNull(symbolIndex)?.let { symbol ->
-                    if (top < viewport.bottom) add(cell(KeySpec(symbol, KeyAction.NUMBER_SYMBOL, layoutId = "number:symbol-picker:$symbolIndex"),
+                    if (top < viewport.bottom - .01f) add(cell(KeySpec(symbol, KeyAction.NUMBER_SYMBOL, layoutId = "number:symbol-picker:$symbolIndex"),
                         0f, top, unit, top + symbolRowHeight).copy(viewport = viewport))
                 }
             }
