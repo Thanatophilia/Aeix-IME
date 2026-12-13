@@ -22,13 +22,21 @@ class KeyboardLayoutTest {
                     assertTrue(cell.visibleLeft >= 0 && cell.visibleTop >= 0 && cell.visibleRight <= width + .01f && cell.visibleBottom <= height + .01f)
                     val centerX = (cell.visibleLeft + cell.visibleRight) / 2
                     val centerY = (cell.visibleTop + cell.visibleBottom) / 2
-                    assertEquals(listOf(cell), keys.filter { it.contains(centerX, centerY) })
+                    val hit = keys.asReversed().firstOrNull { it.contains(centerX, centerY) }
+                    val backspace = keys.lastOrNull { it.key.action == KeyAction.DELETE }
+                    if (symbols && cell.key.action == KeyAction.TEXT && cell.viewport != null &&
+                        backspace?.contains(centerX, centerY) == true) {
+                        assertSame(backspace, hit)
+                    } else {
+                        assertSame(cell, hit)
+                    }
                 }
                 for (i in keys.indices) for (j in i + 1 until keys.size) {
                     val a = keys[i]; val b = keys[j]
-                    assertFalse("Overlapping ${a.key.label} and ${b.key.label}",
-                        minOf(a.visibleRight, b.visibleRight) - maxOf(a.visibleLeft, b.visibleLeft) > .01f &&
-                        minOf(a.visibleBottom, b.visibleBottom) - maxOf(a.visibleTop, b.visibleTop) > .01f)
+                    val overlaps = minOf(a.visibleRight, b.visibleRight) - maxOf(a.visibleLeft, b.visibleLeft) > .01f &&
+                        minOf(a.visibleBottom, b.visibleBottom) - maxOf(a.visibleTop, b.visibleTop) > .01f
+                    if (overlaps) assertTrue("Only symbol cells beneath Backspace may overlap",
+                        symbols && isSymbolBackspaceOverlay(a, b))
                 }
             }
         }
@@ -53,9 +61,10 @@ class KeyboardLayoutTest {
             cells.forEachIndexed { index, cell ->
                 assertTrue("$page has a positive key target", cell.right > cell.left && cell.bottom > cell.top)
                 for (other in cells.drop(index + 1)) {
-                    assertFalse("$page overlaps ${cell.key.label} and ${other.key.label}",
-                        minOf(cell.visibleRight, other.visibleRight) - maxOf(cell.visibleLeft, other.visibleLeft) > .01f &&
-                            minOf(cell.visibleBottom, other.visibleBottom) - maxOf(cell.visibleTop, other.visibleTop) > .01f)
+                    val overlaps = minOf(cell.visibleRight, other.visibleRight) - maxOf(cell.visibleLeft, other.visibleLeft) > .01f &&
+                        minOf(cell.visibleBottom, other.visibleBottom) - maxOf(cell.visibleTop, other.visibleTop) > .01f
+                    if (overlaps) assertTrue("$page overlaps ${cell.key.label} and ${other.key.label}",
+                        page == KeyboardPage.SYMBOLS && isSymbolBackspaceOverlay(cell, other))
                 }
             }
         }
@@ -78,6 +87,8 @@ class KeyboardLayoutTest {
         val symbolBack = firstSymbols.single { it.key.id == "SYMBOLS:BACK" }
         val symbolNumeric = firstSymbols.single { it.key.id == "SYMBOLS:NUMERIC" }
         val symbolEnter = firstSymbols.single { it.key.action == KeyAction.ENTER }
+        assertSame(symbolDelete, firstSymbols.asReversed().first { it.contains(
+            (symbolDelete.left + symbolDelete.right) / 2f, (symbolDelete.top + symbolDelete.bottom) / 2f) })
         assertEquals(360f, symbolViewport.right, .01f)
         assertEquals(letterDelete.left, symbolDelete.left, .01f)
         assertEquals(letterDelete.top, symbolDelete.top, .01f)
@@ -373,5 +384,21 @@ class KeyboardLayoutTest {
         assertEquals(367, KeyboardHeightPrefs.heightPx(1080, 34))
         assertEquals(672, KeyboardHeightPrefs.heightPx(1920, 35))
         assertEquals(1344, KeyboardHeightPrefs.heightPx(1920, 70, KeyboardHeightPrefs.MAX_LANDSCAPE_PERCENT))
+    }
+
+    private fun isSymbolBackspaceOverlay(a: KeyCell, b: KeyCell): Boolean {
+        val backspace = when {
+            a.key.action == KeyAction.DELETE -> a
+            b.key.action == KeyAction.DELETE -> b
+            else -> return false
+        }
+        val symbol = if (backspace === a) b else a
+        if (symbol.key.action != KeyAction.TEXT || symbol.viewport == null) return false
+        val overlapLeft = maxOf(a.visibleLeft, b.visibleLeft)
+        val overlapTop = maxOf(a.visibleTop, b.visibleTop)
+        val overlapRight = minOf(a.visibleRight, b.visibleRight)
+        val overlapBottom = minOf(a.visibleBottom, b.visibleBottom)
+        return overlapLeft >= backspace.left - .01f && overlapTop >= backspace.top - .01f &&
+            overlapRight <= backspace.right + .01f && overlapBottom <= backspace.bottom + .01f
     }
 }
