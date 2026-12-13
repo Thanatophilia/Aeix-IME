@@ -12,10 +12,20 @@ internal object KeyboardLayoutPrefs {
     const val LANDSCAPE_KEY = "custom_layout_landscape"
     const val CONTENT_KEY = "custom_key_contents"
 
-    private fun migrateKeyId(id: String) = when (id) {
-        // The question mark moved to the second symbol page; retain existing edits.
-        "symbols:TEXT:?" -> "symbols-more:TEXT:?"
-        else -> id
+    private fun migrateKeyId(id: String): String {
+        if (id.startsWith("numeric:TEXT:") || id.startsWith("phone:TEXT:")) {
+            val label = id.substringAfter(":TEXT:")
+            if (label.length == 1 && label[0].isDigit()) return "number:TEXT:$label"
+            return id
+        }
+        val label = when {
+            id.startsWith("symbols:TEXT:") -> id.removePrefix("symbols:TEXT:")
+            id.startsWith("symbols-more:TEXT:") -> id.removePrefix("symbols-more:TEXT:")
+            else -> return id
+        }
+        val group = KeyboardLayout.symbolGroups.indexOfFirst { label in it }
+            .takeIf { it >= 0 } ?: 2
+        return "symbols:$group:TEXT:$label"
     }
 
     fun loadContents(context: Context): Map<String, KeyContent> {
@@ -24,8 +34,10 @@ internal object KeyboardLayoutPrefs {
         return runCatching {
             val json = JSONObject(encoded)
             val allowed = (KeyboardLayout.cells(1f, 1f, KeyboardPage.LETTERS) +
-                KeyboardLayout.cells(1f, 1f, KeyboardPage.SYMBOLS) +
-                KeyboardLayout.cells(1f, 1f, KeyboardPage.SYMBOLS_MORE))
+                KeyboardLayout.cells(1f, 1f, KeyboardPage.NUMERIC) +
+                KeyboardLayout.symbolGroups.indices.flatMap { category ->
+                    KeyboardLayout.cells(1f, 1f, KeyboardPage.SYMBOLS, symbolCategory = category)
+                })
                 .filter { it.key.action == KeyAction.TEXT }.map { it.key.id }.toSet()
             buildMap {
                 val keys = json.keys()
@@ -86,7 +98,8 @@ internal object KeyboardLayoutPrefs {
                     val id = keys.next()
                     val bounds = json.optJSONArray(id) ?: continue
                     if (bounds.length() != 4) continue
-                    val migratedId = migrateKeyId(id)
+                    // Old symbol-row positions used a different keyboard geometry. Keep the
+                    // shared letter/bottom-row positions and let new symbol cells use defaults.
                     val placement = KeyPlacement(
                         bounds.getDouble(0).toFloat(), bounds.getDouble(1).toFloat(),
                         bounds.getDouble(2).toFloat(), bounds.getDouble(3).toFloat()
@@ -95,7 +108,14 @@ internal object KeyboardLayoutPrefs {
                     // for a .05-wide key. The renderer clamps that tiny rounding error.
                     if (placement.x >= 0f && placement.y >= 0f && placement.width >= .0499f &&
                         placement.height >= .1249f && placement.x + placement.width <= 1.001f &&
-                        placement.y + placement.height <= 1.001f) put(migratedId, placement)
+                        placement.y + placement.height <= 1.001f) {
+                        val migratedIds = when (id) {
+                            "LANGUAGE:🌐" -> listOf(id, "SYMBOLS:NUMERIC")
+                            "SYMBOLS:?123" -> listOf(id, "SYMBOLS:BACK")
+                            else -> listOf(id)
+                        }
+                        migratedIds.forEach { put(it, placement) }
+                    }
                 }
             }
         }.getOrDefault(emptyMap())
@@ -118,4 +138,39 @@ internal object KeyboardLayoutPrefs {
             .apply()
     }
 
+}
+
+/** Remembers the last digit/symbol page and the reader's position in each symbol group. */
+internal object KeyboardPagePrefs {
+    private const val FILE = "keyboard-pages"
+    private const val PAGE = "last_non_letter_page"
+    private const val CATEGORY = "symbol_category"
+
+    fun lastPage(context: Context): KeyboardPage = runCatching {
+        KeyboardPage.valueOf(context.getSharedPreferences(FILE, Context.MODE_PRIVATE).getString(PAGE, null)
+            ?: KeyboardPage.SYMBOLS.name).takeIf { it != KeyboardPage.LETTERS && it != KeyboardPage.SYMBOLS_MORE }
+            ?: KeyboardPage.SYMBOLS
+    }.getOrDefault(KeyboardPage.SYMBOLS)
+
+    fun rememberPage(context: Context, page: KeyboardPage) {
+        if (page == KeyboardPage.LETTERS || page == KeyboardPage.SYMBOLS_MORE) return
+        context.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit().putString(PAGE, page.name).apply()
+    }
+
+    fun category(context: Context): Int = context.getSharedPreferences(FILE, Context.MODE_PRIVATE)
+        .getInt(CATEGORY, 0).coerceIn(KeyboardLayout.symbolCategories.indices)
+
+    fun rememberCategory(context: Context, category: Int) {
+        context.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit()
+            .putInt(CATEGORY, category.coerceIn(KeyboardLayout.symbolCategories.indices)).apply()
+    }
+
+    fun symbolOffset(context: Context, category: Int): Int = context.getSharedPreferences(FILE, Context.MODE_PRIVATE)
+        .getInt("symbol_offset_${category.coerceIn(KeyboardLayout.symbolCategories.indices)}", 0)
+
+    fun rememberSymbolOffset(context: Context, category: Int, offset: Int) {
+        val key = category.coerceIn(KeyboardLayout.symbolCategories.indices)
+        context.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit()
+            .putInt("symbol_offset_$key", offset.coerceAtLeast(0)).apply()
+    }
 }

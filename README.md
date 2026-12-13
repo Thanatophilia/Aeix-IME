@@ -14,7 +14,7 @@ Tap the globe to switch English/Chinese and hold it to open Android's input-meth
 
 The engine and its full dictionary ship in the APK. The first launch deploys the dictionary on a worker thread; Chinese key input waits for readiness, while English input remains available. Subsequent engine calls are serialized on that worker. When the expanded-page pinyin rail has manual syllable choices, Backspace first undoes those choices from the last one back while preserving the raw pinyin; only then does it delete pinyin letters or committed text. Repeat events waiting for the worker are removed when the finger releases. Ending input clears the session, and callbacks from an old editor cannot write into a newly focused editor.
 
-## Tools, keyboard and pinyin (0.8.15)
+## Tools, keyboard and pinyin (0.8.16)
 
 The “输入框显示拼音” setting controls whether active pinyin also appears as composing text in the application editor. It defaults on. When off, pinyin stays in Aeix's floating encoding area; selecting a candidate still commits its converted text normally.
 
@@ -44,7 +44,7 @@ Text keys show an enlarged character preview above the pressed key. It follows t
 
 At the screen edges, only the bubble body shifts inward; its pointer stays centered over the pressed key.
 
-The regular symbol key opens two symbol pages. The first includes digits and common punctuation; the second includes brackets, operators, currency signs, and other marks. Both pages have direct `ABC` and previous-symbol-page controls. Android number and phone editors automatically show dedicated keypads; decimal and minus keys follow the input field flags, while phone input adds `*`, `#`, and long-press `+`. These pages keep Delete, Enter, and an `ABC` switch. The layout editor cycles through letters and both symbol pages.
+The `?123` key reopens the last-used symbol or numeric page. Both pages use `返回` to return to letters. The categorized symbol page has Chinese punctuation, digits and Chinese numerals, English symbols, Katakana, and mathematical symbols. Tap a category or swipe horizontally to change groups; swipe vertically to browse the current group. Backspace stays fixed while browsing. At the former globe-key position, a two-line `12` / `34` key opens the numeric page. The numeric page has a 1–9 grid, a left symbol selector (swipe vertically to select, tap to insert), and fixed %, Space, and Backspace on the right. Its seven bottom keys are Return, comma, Symbols, 0, equals, period, and the current editor action. Number/phone fields open this keypad automatically. The layout editor cycles through letters, symbols, and numbers.
 
 The bottom-row widths share the third letter row's 10-unit grid: symbol/Enter each span 1.5 units; comma, language, and period each span one; Space spans four. Comma aligns with Z, language with X, Space with C through N, and period with M. Shift, Enter, and language icons are vector conversions of the owner-supplied SVGs preserved under `artwork/keyboard`. Send uses the owner's paper-plane icon; other editor actions such as Search, Go, and Done retain their action labels. The input-mode toolbar and secondary-menu entries use the owner's keyboard icon. The candidate expand control shares the toolbar's Hide Keyboard chevron and rotates counterclockwise to up while opening, then clockwise back to down while closing.
 

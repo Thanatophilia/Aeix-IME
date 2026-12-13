@@ -958,6 +958,7 @@ class AeixInputMethodService : InputMethodService() {
                         }
                     } else literal(command.text)
                 }
+                KeyAction.LITERAL -> literal(command.text)
                 KeyAction.SPACE -> {
                     if (chineseMode && state?.input?.isNotEmpty() == true) {
                         engine!!.key(' '.code) { result -> accept(result) }

@@ -16,7 +16,7 @@ class KeyboardLayoutTest {
         for ((width, height) in listOf(320f to 256f, 412f to 256f, 900f to 184f)) {
             for (symbols in listOf(false, true)) {
                 val keys = KeyboardLayout.cells(width, height, symbols)
-                assertEquals(if (symbols) 35 else 34, keys.size)
+                assertEquals(if (symbols) 31 else 34, keys.size)
                 keys.forEach { cell ->
                     assertTrue(cell.right > cell.left && cell.bottom > cell.top)
                     assertTrue(cell.left >= 0 && cell.top >= 0 && cell.right <= width + .01f && cell.bottom <= height + .01f)
@@ -34,7 +34,7 @@ class KeyboardLayoutTest {
         }
     }
 
-    @Test fun numberPhoneAndExtendedSymbolPagesHaveUsableNonOverlappingKeys() {
+    @Test fun categorizedSymbolAndNineKeyNumericPagesHaveUsableNonOverlappingKeys() {
         val numberType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_SIGNED or
             InputType.TYPE_NUMBER_FLAG_DECIMAL
         assertEquals(KeyboardPage.LETTERS, KeyboardLayout.pageForInputType(InputType.TYPE_CLASS_TEXT))
@@ -43,8 +43,8 @@ class KeyboardLayoutTest {
         assertEquals(KeyboardPage.PHONE, KeyboardLayout.pageForInputType(InputType.TYPE_CLASS_PHONE))
 
         val cases = listOf(
-            KeyboardPage.SYMBOLS to InputType.TYPE_CLASS_NUMBER,
-            KeyboardPage.SYMBOLS_MORE to InputType.TYPE_CLASS_NUMBER,
+            KeyboardPage.SYMBOLS to InputType.TYPE_CLASS_TEXT,
+            KeyboardPage.SYMBOLS_MORE to InputType.TYPE_CLASS_TEXT,
             KeyboardPage.NUMERIC to numberType,
             KeyboardPage.PHONE to InputType.TYPE_CLASS_PHONE
         )
@@ -61,34 +61,44 @@ class KeyboardLayoutTest {
         }
 
         val firstSymbols = KeyboardLayout.cells(360f, 240f, KeyboardPage.SYMBOLS)
-        val moreSymbols = KeyboardLayout.cells(360f, 240f, KeyboardPage.SYMBOLS_MORE)
-        assertEquals("#+=", firstSymbols.first { it.key.action == KeyAction.SYMBOLS }.key.label)
-        assertEquals("123", moreSymbols.first { it.key.action == KeyAction.SYMBOLS }.key.label)
-        for (symbol in listOf("[", "]", "{", "}", "<", ">", "\\", "|", "€", "£", "¥")) {
-            assertTrue("Extended symbols include $symbol", moreSymbols.any { it.key.label == symbol })
-        }
-        assertTrue(firstSymbols.any { it.key.action == KeyAction.ALPHABET })
-        assertTrue(moreSymbols.any { it.key.action == KeyAction.ALPHABET })
+        assertEquals(KeyboardLayout.symbolCategories.size,
+            firstSymbols.count { it.key.action == KeyAction.SYMBOL_CATEGORY })
+        assertTrue(firstSymbols.any { it.key.label == "，" })
+        assertTrue(firstSymbols.any { it.key.action == KeyAction.DELETE })
+        assertTrue(firstSymbols.any { it.key.action == KeyAction.ALPHABET && it.key.label == "返回" })
+        assertTrue(firstSymbols.any { it.key.action == KeyAction.SYMBOLS && it.key.label == "12\n34" })
+        assertTrue(KeyboardLayout.cells(360f, 240f, KeyboardPage.SYMBOLS, symbolCategory = 2)
+            .any { it.key.label == "@" })
+        assertTrue(KeyboardLayout.cells(360f, 240f, KeyboardPage.SYMBOLS, symbolCategory = 3)
+            .any { it.key.label == "ア" })
+        assertTrue(KeyboardLayout.cells(360f, 240f, KeyboardPage.SYMBOLS, symbolCategory = 4)
+            .any { it.key.label == "√" })
+        val scrolled = KeyboardLayout.cells(360f, 240f, KeyboardPage.SYMBOLS, symbolCategory = 0, symbolOffset = 10)
+        assertTrue("Chinese punctuation can scroll vertically", scrolled.any { it.key.label == "〈" })
 
         val numeric = KeyboardLayout.cells(360f, 240f, KeyboardPage.NUMERIC, inputType = numberType)
         assertEquals("1", numeric.first().key.label)
-        assertEquals(KeyAction.TEXT, numeric.first { it.key.label == "-" }.key.action)
-        assertEquals(KeyAction.TEXT, numeric.first { it.key.label == "." }.key.action)
+        assertEquals(KeyAction.NUMBER_SYMBOL, numeric.first { it.key.action == KeyAction.NUMBER_SYMBOL }.key.action)
+        assertTrue(numeric.any { it.key.label == "." && it.key.action == KeyAction.LITERAL })
         assertTrue(numeric.any { it.key.action == KeyAction.ALPHABET })
-        assertTrue(numeric.any { it.key.action == KeyAction.LANGUAGE })
-        val integerOnly = KeyboardLayout.cells(360f, 240f, KeyboardPage.NUMERIC,
-            inputType = InputType.TYPE_CLASS_NUMBER)
-        assertFalse(integerOnly.any { it.key.label == "-" || it.key.label == "." })
+        assertEquals(7, numeric.filter { it.top >= 180f }.size)
+        assertTrue(numeric.any { it.key.label == "%" })
+        assertEquals(" ", numeric.first { it.key.label == "空格" }.key.outputText)
+        val zero = numeric.first { it.key.label == "0" }
+        assertEquals(180f, zero.top, .01f)
+        assertEquals(360f / 2, (zero.left + zero.right) / 2, .01f)
+        assertEquals("1 2 3 4 5 6 7 8 9", (1..9).joinToString(" ") { digit ->
+            numeric.first { it.key.label == digit.toString() }.key.label
+        })
         val phone = KeyboardLayout.cells(360f, 240f, KeyboardPage.PHONE, inputType = InputType.TYPE_CLASS_PHONE)
-        assertTrue(listOf("*", "0", "#").all { label -> phone.any { it.key.label == label } })
-        assertTrue(phone.any { it.key.action == KeyAction.LANGUAGE })
+        assertTrue(listOf("*", "0", "！？#").all { label -> phone.any { it.key.label == label } })
         assertEquals(listOf("0", "+"), phone.first { it.key.label == "0" }.key.longPressChoices())
         val date = KeyboardLayout.cells(360f, 240f, KeyboardPage.NUMERIC,
             inputType = InputType.TYPE_CLASS_DATETIME or InputType.TYPE_DATETIME_VARIATION_DATE)
         val time = KeyboardLayout.cells(360f, 240f, KeyboardPage.NUMERIC,
             inputType = InputType.TYPE_CLASS_DATETIME or InputType.TYPE_DATETIME_VARIATION_TIME)
-        assertTrue(date.any { it.key.label == "/" })
-        assertTrue(time.any { it.key.label == ":" })
+        assertEquals("/", date.first { it.key.action == KeyAction.NUMBER_SYMBOL }.key.label)
+        assertEquals(":", time.first { it.key.action == KeyAction.NUMBER_SYMBOL }.key.label)
     }
 
     @Test fun customKeyBoundsDriveBothTheVisibleCellAndItsHitArea() {
@@ -113,9 +123,9 @@ class KeyboardLayoutTest {
         val letterKeys = KeyboardLayout.cells(400f, 240f, symbolPage = false)
         val symbolKeys = KeyboardLayout.cells(400f, 240f, symbolPage = true)
         assertNotEquals(letterKeys.first { it.key.label == "q" }.key.id,
-            symbolKeys.first { it.key.label == "1" }.key.id)
-        assertEquals(letterKeys.first { it.key.action == KeyAction.LANGUAGE }.key.id,
-            symbolKeys.first { it.key.action == KeyAction.LANGUAGE }.key.id)
+            symbolKeys.first { it.key.label == "，" }.key.id)
+        assertEquals(letterKeys.first { it.key.action == KeyAction.LANGUAGE }.left,
+            symbolKeys.first { it.key.action == KeyAction.SYMBOLS }.left, .01f)
 
         for ((isSymbols, page) in listOf(false to letterKeys, true to symbolKeys)) {
             val configured = KeyboardLayout.cells(400f, 240f, isSymbols, defaults)
@@ -159,8 +169,8 @@ class KeyboardLayoutTest {
         assertEquals("a", changed.key.label)
         assertEquals("★", changed.key.symbolHint)
         assertEquals("a", changed.key.flypyHint)
-        assertEquals("1", KeyboardLayout.cells(400f, 240f, true,
-            contents = mapOf(original.key.id to KeyContent("a", "★"))).first().key.label)
+        assertTrue(KeyboardLayout.cells(400f, 240f, true,
+            contents = mapOf(original.key.id to KeyContent("a", "★"))).any { it.key.label == "，" })
 
         val hiddenHint = KeyboardLayout.cells(400f, 240f, false,
             contents = mapOf(original.key.id to KeyContent(hint = ""))).first().key
@@ -268,7 +278,7 @@ class KeyboardLayoutTest {
             for (symbols in listOf(false, true)) {
                 val bottom = KeyboardLayout.cells(width, 256f, symbols).filter { it.top >= 192f }
                 for ((action, first, last) in listOf(
-                    Triple(KeyAction.COMMA, "z", "z"), Triple(KeyAction.LANGUAGE, "x", "x"),
+                    Triple(KeyAction.COMMA, "z", "z"),
                     Triple(KeyAction.SPACE, "c", "n"), Triple(KeyAction.PERIOD, "m", "m")
                 )) {
                     val cell = bottom.first { it.key.action == action }

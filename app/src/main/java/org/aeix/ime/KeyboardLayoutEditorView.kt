@@ -69,8 +69,8 @@ internal class KeyboardLayoutEditorView(context: Context) : View(context) {
     fun cyclePage() {
         setPage(when (page) {
             KeyboardPage.LETTERS -> KeyboardPage.SYMBOLS
-            KeyboardPage.SYMBOLS -> KeyboardPage.SYMBOLS_MORE
-            KeyboardPage.SYMBOLS_MORE -> KeyboardPage.LETTERS
+            KeyboardPage.SYMBOLS, KeyboardPage.SYMBOLS_MORE -> KeyboardPage.NUMERIC
+            KeyboardPage.NUMERIC -> KeyboardPage.LETTERS
             else -> KeyboardPage.LETTERS
         })
     }
@@ -79,7 +79,7 @@ internal class KeyboardLayoutEditorView(context: Context) : View(context) {
     fun isSymbolPage() = page == KeyboardPage.SYMBOLS || page == KeyboardPage.SYMBOLS_MORE
     fun nextPageLabel() = when (page) {
         KeyboardPage.LETTERS -> "符号"
-        KeyboardPage.SYMBOLS -> "扩展符号"
+        KeyboardPage.SYMBOLS, KeyboardPage.SYMBOLS_MORE -> "数字"
         else -> "字母"
     }
     fun layoutSnapshot(): Map<String, KeyPlacement> = placements.toMap()
@@ -273,8 +273,15 @@ internal class KeyboardLayoutEditorView(context: Context) : View(context) {
     private fun hasVisibleOverlap(test: Map<String, KeyPlacement>): Boolean {
         if (test.values.any { it.x < 0f || it.y < 0f || it.x + it.width > 1.0001f ||
                 it.y + it.height > 1.0001f }) return true
-        for (visiblePage in listOf(KeyboardPage.LETTERS, KeyboardPage.SYMBOLS, KeyboardPage.SYMBOLS_MORE)) {
-            val cells = KeyboardLayout.cells(width.toFloat(), height.toFloat(), visiblePage, test)
+        val visibleCells = buildList {
+            add(KeyboardLayout.cells(width.toFloat(), height.toFloat(), KeyboardPage.LETTERS, test))
+            for (category in KeyboardLayout.symbolGroups.indices) {
+                add(KeyboardLayout.cells(width.toFloat(), height.toFloat(), KeyboardPage.SYMBOLS,
+                    test, symbolCategory = category))
+            }
+            add(KeyboardLayout.cells(width.toFloat(), height.toFloat(), KeyboardPage.NUMERIC, test))
+        }
+        for (cells in visibleCells) {
             for (i in cells.indices) for (j in i + 1 until cells.size) {
                 val first = cells[i]
                 val second = cells[j]
@@ -329,12 +336,9 @@ internal class KeyboardLayoutEditorView(context: Context) : View(context) {
         KeyAction.LANGUAGE -> "🌐"
         KeyAction.SPACE -> "空格"
         KeyAction.ENTER -> "↵"
-        KeyAction.SYMBOLS -> when (page) {
-            KeyboardPage.LETTERS -> "?123"
-            KeyboardPage.SYMBOLS -> "#+="
-            else -> "123"
-        }
-        KeyAction.ALPHABET -> "ABC"
+        KeyAction.SYMBOLS -> key.label
+        KeyAction.ALPHABET -> key.label
+        KeyAction.LITERAL, KeyAction.NUMBER_SYMBOL, KeyAction.SYMBOL_CATEGORY -> key.outputText ?: key.label
         else -> key.label
     }
 

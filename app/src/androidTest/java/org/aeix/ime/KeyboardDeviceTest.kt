@@ -177,6 +177,16 @@ class KeyboardDeviceTest {
         }
         return page
     }
+    private fun keyboardSymbolCategory(): Int {
+        var category = -1
+        instrumentation.runOnMainSync {
+            val view = WindowInspector.getGlobalWindowViews().firstNotNullOfOrNull { root ->
+                findView(root) { it is AeixKeyboardView && it.isShown }
+            } as? AeixKeyboardView ?: return@runOnMainSync
+            category = view.currentSymbolCategory()
+        }
+        return category
+    }
     private fun setEditorInputType(inputType: Int) {
         instrumentation.runOnMainSync {
             val editor = testEditor()
@@ -204,8 +214,18 @@ class KeyboardDeviceTest {
     }
     // Deliberately independent of the production geometry: real screen taps.
     private fun tap(x: Float, row: Int) {
+        tapFraction(x, (row + .5f) / 4f)
+    }
+    private fun tapFraction(x: Float, y: Float) {
         val rect = keyboard()
-        assertTrue(device.click((rect.left + rect.width() * x).toInt(), (rect.top + rect.height() * (row + .5f) / 4).toInt()))
+        assertTrue(device.click((rect.left + rect.width() * x).toInt(), (rect.top + rect.height() * y).toInt()))
+    }
+    private fun swipeKeyboard(fromX: Float, fromY: Float, toX: Float, toY: Float, steps: Int = 5) {
+        val rect = keyboard()
+        assertTrue(device.swipe(
+            (rect.left + rect.width() * fromX).toInt(), (rect.top + rect.height() * fromY).toInt(),
+            (rect.left + rect.width() * toX).toInt(), (rect.top + rect.height() * toY).toInt(), steps
+        ))
     }
     private fun tapCandidate(index: Int) {
         awaitCandidatePageSettled(true)
@@ -1991,7 +2011,10 @@ class KeyboardDeviceTest {
         EmulatorUi.prepare(device)
         val target = instrumentation.targetContext
         val oldChinese = InputLanguagePrefs.isChinese(target)
+        val pagePrefs = target.getSharedPreferences("keyboard-pages", Context.MODE_PRIVATE)
+        val oldPageState = pagePrefs.all
         try {
+            pagePrefs.edit().clear().commit()
             InputLanguagePrefs.setChinese(target, false)
             device.setOrientationNatural()
             device.executeShellCommand("ime enable org.aeix.ime/.AeixInputMethodService")
@@ -2006,11 +2029,11 @@ class KeyboardDeviceTest {
             awaitKeyboardPage(KeyboardPage.NUMERIC)
             screenshot("numeric-keypad")
             setEditorText("")
-            tap(2f / 6, 0)
+            tap(.26f, 0)
             tap(.5f, 1)
-            tap(4f / 6, 2)
-            tap(3.5f / 7, 3)
-            tap(4.5f / 7, 3)
+            tap(.74f, 2)
+            tap(.5f, 3)
+            tap(5.5f / 7, 3)
             assertEditor("1590.")
             tap(.5f / 7, 3)
             awaitKeyboardPage(KeyboardPage.LETTERS)
@@ -2022,8 +2045,9 @@ class KeyboardDeviceTest {
             awaitKeyboardPage(KeyboardPage.PHONE)
             screenshot("phone-keypad")
             tap(.5f, 0)
-            tap(3.5f / 7, 3)
-            tap(4.5f / 7, 3)
+            tap(.5f, 3)
+            swipeKeyboard(.07f, .42f, .07f, .22f, steps = 2)
+            tap(.07f, 1)
             assertEditor("20#")
             tap(.5f / 7, 3)
             awaitKeyboardPage(KeyboardPage.LETTERS)
@@ -2048,6 +2072,95 @@ class KeyboardDeviceTest {
                 }
             }
             InputLanguagePrefs.setChinese(target, oldChinese)
+            pagePrefs.edit().clear().apply()
+            oldPageState.forEach { (key, value) ->
+                when (value) {
+                    is String -> pagePrefs.edit().putString(key, value).apply()
+                    is Int -> pagePrefs.edit().putInt(key, value).apply()
+                    is Boolean -> pagePrefs.edit().putBoolean(key, value).apply()
+                }
+            }
+            device.setOrientationNatural()
+            device.unfreezeRotation()
+        }
+    }
+
+    @Test fun symbolGroupsScrollAndSwitchByTapAndSwipe() {
+        EmulatorUi.prepare(device)
+        val target = instrumentation.targetContext
+        val oldChinese = InputLanguagePrefs.isChinese(target)
+        val pagePrefs = target.getSharedPreferences("keyboard-pages", Context.MODE_PRIVATE)
+        val oldPageState = pagePrefs.all
+        try {
+            pagePrefs.edit().clear().commit()
+            InputLanguagePrefs.setChinese(target, false)
+            device.setOrientationNatural()
+            device.executeShellCommand("ime enable org.aeix.ime/.AeixInputMethodService")
+            device.executeShellCommand("ime set org.aeix.ime/.AeixInputMethodService")
+            device.executeShellCommand("am start -W -n org.aeix.ime/.KeyboardPreviewActivity")
+            assertNotNull(device.wait(Until.findObject(By.desc("Aeix test editor")), 15000))
+            focusEditor()
+            setEditorText("")
+            tap(.075f, 3)
+            awaitKeyboardPage(KeyboardPage.SYMBOLS)
+
+            swipeKeyboard(.05f, .42f, .05f, .22f, steps = 2)
+            tapFraction(.05f, .33f)
+            assertEditor("“")
+            screenshot("symbol-group-scrolled")
+            tapFraction(.95f, .61f)
+            assertEditor("")
+
+            swipeKeyboard(.35f, .33f, .05f, .33f, steps = 5)
+            assertEquals("A left swipe advances from Chinese marks to the digit group", 1, keyboardSymbolCategory())
+            tapFraction(.3f, .095f)
+            assertEquals(KeyboardPage.SYMBOLS, keyboardPage())
+            assertEquals(1, keyboardSymbolCategory())
+            tapFraction(.05f, .33f)
+            assertEditor("0")
+            tapFraction(.95f, .61f)
+
+            swipeKeyboard(.35f, .33f, .05f, .33f, steps = 5)
+            assertEquals("A left swipe advances from digits to English symbols", 2, keyboardSymbolCategory())
+            tapFraction(.05f, .33f)
+            assertEditor("@")
+            tapFraction(.95f, .61f)
+
+            tapFraction(.7f, .095f)
+            assertEquals(3, keyboardSymbolCategory())
+            tapFraction(.05f, .33f)
+            assertEditor("ア")
+            screenshot("symbol-group-katakana")
+            tapFraction(.27f, .875f)
+            awaitKeyboardPage(KeyboardPage.NUMERIC)
+            tapFraction(.357f, .875f)
+            awaitKeyboardPage(KeyboardPage.SYMBOLS)
+            assertEquals("The numeric page returns to the last symbol group", 3, keyboardSymbolCategory())
+            tapFraction(.075f, .875f)
+            awaitKeyboardPage(KeyboardPage.LETTERS)
+            tap(.075f, 3)
+            awaitKeyboardPage(KeyboardPage.SYMBOLS)
+            assertEquals("The symbol page restores the last group", 3, keyboardSymbolCategory())
+        } finally {
+            runCatching {
+                instrumentation.runOnMainSync {
+                    val editor = testEditor()
+                    editor.inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE
+                    editor.imeOptions = EditorInfo.IME_ACTION_NONE
+                    editor.setText("")
+                    val manager = editor.context.getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
+                    manager.restartInput(editor)
+                }
+            }
+            InputLanguagePrefs.setChinese(target, oldChinese)
+            pagePrefs.edit().clear().apply()
+            oldPageState.forEach { (key, value) ->
+                when (value) {
+                    is String -> pagePrefs.edit().putString(key, value).apply()
+                    is Int -> pagePrefs.edit().putInt(key, value).apply()
+                    is Boolean -> pagePrefs.edit().putBoolean(key, value).apply()
+                }
+            }
             device.setOrientationNatural()
             device.unfreezeRotation()
         }
@@ -2137,24 +2250,37 @@ class KeyboardDeviceTest {
             tap(.07f, 3) // Symbols
             assertToolbar(assertHeight(false), "English symbols")
             screenshot("portrait-symbols")
-            tap(.05f, 0)
-            tap(.95f, 0)
-            tap(.75f, 2) // Extended symbols
-            assertEquals(KeyboardPage.SYMBOLS_MORE, keyboardPage())
-            screenshot("portrait-symbols-more")
-            tap(.05f, 0) // [
-            tap(.75f, 2) // Back to first symbols
+            tapFraction(.3f, .095f) // Digit category stays within the symbol page.
             assertEquals(KeyboardPage.SYMBOLS, keyboardPage())
-            tap(.075f, 3) // ABC
+            assertEquals(1, keyboardSymbolCategory())
+            tapFraction(.05f, .33f) // 0
+            tapFraction(.95f, .61f) // Fixed Backspace
+            tapFraction(.27f, .875f) // Open the nine-key page.
+            assertEquals(KeyboardPage.NUMERIC, keyboardPage())
+            screenshot("portrait-numeric")
+            tap(.26f, 0) // 1
+            tap(.5f, 3) // 0
+            tap(2.5f / 7, 3) // Return to the categorized symbol page.
+            assertEquals(KeyboardPage.SYMBOLS, keyboardPage())
+            tapFraction(.7f, .095f) // Katakana category
+            assertEquals(3, keyboardSymbolCategory())
+            screenshot("portrait-symbols-katakana")
+            tapFraction(.05f, .33f) // ア
+            tapFraction(.95f, .61f) // Fixed Backspace
+            tapFraction(.075f, .875f) // Return to letters
             assertEquals(KeyboardPage.LETTERS, keyboardPage())
-            assertEditor(alphabet + "QwQW10[")
+            assertEditor(alphabet + "QwQW10")
+            tap(.07f, 3)
+            assertEquals(KeyboardPage.SYMBOLS, keyboardPage())
+            assertEquals(3, keyboardSymbolCategory())
+            tapFraction(.075f, .875f)
             tap(.185f, 3) // comma
             tap(.545f, 3) // space
             tap(.805f, 3) // period
-            assertEditor(alphabet + "QwQW10[, .")
+            assertEditor(alphabet + "QwQW10, .")
             tap(.925f, 3) // Newline in a multiline editor
             tap(.05f, 0)
-            val typed = alphabet + "QwQW10[, .\nq"
+            val typed = alphabet + "QwQW10, .\nq"
             assertEditor(typed)
             // A tap toggles language without opening a picker.
             tap(.28f, 3)
