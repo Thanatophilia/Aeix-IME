@@ -187,8 +187,8 @@ class KeyboardDeviceTest {
         }
         return category
     }
-    private fun keyboardSymbolOffset(): Int {
-        var offset = -1
+    private fun keyboardSymbolOffset(): Float {
+        var offset = -1f
         instrumentation.runOnMainSync {
             val view = WindowInspector.getGlobalWindowViews().firstNotNullOfOrNull { root ->
                 findView(root) { it is AeixKeyboardView && it.isShown }
@@ -2056,8 +2056,7 @@ class KeyboardDeviceTest {
             screenshot("phone-keypad")
             tap(.5f, 0)
             tap(.5f, 3)
-            swipeKeyboard(.07f, .42f, .07f, .22f, steps = 2)
-            tap(.07f, 1)
+            tapFraction(.07f, .28f)
             assertEditor("20#")
             tap(.5f / 7, 3)
             awaitKeyboardPage(KeyboardPage.LETTERS)
@@ -2115,36 +2114,35 @@ class KeyboardDeviceTest {
             awaitKeyboardPage(KeyboardPage.SYMBOLS)
 
             swipeKeyboard(.05f, .42f, .05f, .12f, steps = 3)
-            assertEquals("A vertical swipe advances the current group", 10, keyboardSymbolOffset())
-            tapFraction(.05f, .33f)
-            assertEditor("“")
-            screenshot("symbol-group-scrolled")
-            tapFraction(.95f, .61f)
+            assertTrue("A vertical swipe continuously scrolls the current group", keyboardSymbolOffset() > 0f)
             assertEditor("")
+            screenshot("symbol-group-scrolled")
 
             swipeKeyboard(.35f, .33f, .05f, .33f, steps = 5)
-            assertEquals("A left swipe advances from Chinese marks to the digit group", 1, keyboardSymbolCategory())
-            tapFraction(.3f, .095f)
+            android.os.SystemClock.sleep(220)
+            assertEquals("A left swipe advances from Chinese punctuation to digits", 1, keyboardSymbolCategory())
+            tapFraction(.28f, .05f)
             assertEquals(KeyboardPage.SYMBOLS, keyboardPage())
             assertEquals(1, keyboardSymbolCategory())
-            tapFraction(.05f, .33f)
+            tapFraction(.05f, .2f)
             assertEditor("0")
             tapFraction(.95f, .61f)
 
             swipeKeyboard(.35f, .33f, .05f, .33f, steps = 5)
-            assertEquals("A left swipe advances from digits to English symbols", 2, keyboardSymbolCategory())
-            tapFraction(.05f, .33f)
-            assertEditor("@")
+            android.os.SystemClock.sleep(220)
+            assertEquals("A left swipe advances from digits to English", 2, keyboardSymbolCategory())
+            tapFraction(.05f, .2f)
+            assertEditor(",")
             tapFraction(.95f, .61f)
 
-            tapFraction(.7f, .095f)
+            tapFraction(.66f, .05f)
             assertEquals(3, keyboardSymbolCategory())
-            tapFraction(.05f, .33f)
-            assertEditor("ア")
+            tapFraction(.05f, .2f)
+            assertEditor("ァ")
             screenshot("symbol-group-katakana")
             tapFraction(.27f, .875f)
             awaitKeyboardPage(KeyboardPage.NUMERIC)
-            tapFraction(.357f, .875f)
+            tapFraction(.317f, .875f)
             awaitKeyboardPage(KeyboardPage.SYMBOLS)
             assertEquals("The numeric page returns to the last symbol group", 3, keyboardSymbolCategory())
             tapFraction(.075f, .875f)
@@ -2261,29 +2259,29 @@ class KeyboardDeviceTest {
             tap(.07f, 3) // Symbols
             assertToolbar(assertHeight(false), "English symbols")
             screenshot("portrait-symbols")
-            tapFraction(.3f, .095f) // Digit category stays within the symbol page.
+            tapFraction(.28f, .05f) // Digit category stays within the symbol page.
             assertEquals(KeyboardPage.SYMBOLS, keyboardPage())
             assertEquals(1, keyboardSymbolCategory())
-            tapFraction(.05f, .33f) // 0
+            tapFraction(.05f, .2f) // 0
             tapFraction(.95f, .61f) // Fixed Backspace
             tapFraction(.27f, .875f) // Open the nine-key page.
             assertEquals(KeyboardPage.NUMERIC, keyboardPage())
             screenshot("portrait-numeric")
             tap(.26f, 0) // 1
             tap(.5f, 3) // 0
-            tap(2.5f / 7, 3) // Return to the categorized symbol page.
+            tap(.317f, 3) // Return to the categorized symbol page.
             assertEquals(KeyboardPage.SYMBOLS, keyboardPage())
-            tapFraction(.7f, .095f) // Katakana category
-            assertEquals(3, keyboardSymbolCategory())
-            screenshot("portrait-symbols-katakana")
-            tapFraction(.05f, .33f) // ア
+            tapFraction(.47f, .05f) // English category
+            assertEquals(2, keyboardSymbolCategory())
+            screenshot("portrait-symbols-english")
+            tapFraction(.05f, .2f) // comma
             tapFraction(.95f, .61f) // Fixed Backspace
             tapFraction(.075f, .875f) // Return to letters
             assertEquals(KeyboardPage.LETTERS, keyboardPage())
             assertEditor(alphabet + "QwQW10")
             tap(.07f, 3)
             assertEquals(KeyboardPage.SYMBOLS, keyboardPage())
-            assertEquals(3, keyboardSymbolCategory())
+            assertEquals(2, keyboardSymbolCategory())
             tapFraction(.075f, .875f)
             tap(.185f, 3) // comma
             tap(.545f, 3) // space

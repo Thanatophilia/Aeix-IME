@@ -16,19 +16,19 @@ class KeyboardLayoutTest {
         for ((width, height) in listOf(320f to 256f, 412f to 256f, 900f to 184f)) {
             for (symbols in listOf(false, true)) {
                 val keys = KeyboardLayout.cells(width, height, symbols)
-                assertEquals(if (symbols) 31 else 34, keys.size)
+                if (!symbols) assertEquals(34, keys.size)
                 keys.forEach { cell ->
                     assertTrue(cell.right > cell.left && cell.bottom > cell.top)
-                    assertTrue(cell.left >= 0 && cell.top >= 0 && cell.right <= width + .01f && cell.bottom <= height + .01f)
-                    val centerX = (cell.left + cell.right) / 2
-                    val centerY = (cell.top + cell.bottom) / 2
+                    assertTrue(cell.visibleLeft >= 0 && cell.visibleTop >= 0 && cell.visibleRight <= width + .01f && cell.visibleBottom <= height + .01f)
+                    val centerX = (cell.visibleLeft + cell.visibleRight) / 2
+                    val centerY = (cell.visibleTop + cell.visibleBottom) / 2
                     assertEquals(listOf(cell), keys.filter { it.contains(centerX, centerY) })
                 }
                 for (i in keys.indices) for (j in i + 1 until keys.size) {
                     val a = keys[i]; val b = keys[j]
                     assertFalse("Overlapping ${a.key.label} and ${b.key.label}",
-                        minOf(a.right, b.right) - maxOf(a.left, b.left) > .01f &&
-                        minOf(a.bottom, b.bottom) - maxOf(a.top, b.top) > .01f)
+                        minOf(a.visibleRight, b.visibleRight) - maxOf(a.visibleLeft, b.visibleLeft) > .01f &&
+                        minOf(a.visibleBottom, b.visibleBottom) - maxOf(a.visibleTop, b.visibleTop) > .01f)
                 }
             }
         }
@@ -54,14 +54,16 @@ class KeyboardLayoutTest {
                 assertTrue("$page has a positive key target", cell.right > cell.left && cell.bottom > cell.top)
                 for (other in cells.drop(index + 1)) {
                     assertFalse("$page overlaps ${cell.key.label} and ${other.key.label}",
-                        minOf(cell.right, other.right) - maxOf(cell.left, other.left) > .01f &&
-                            minOf(cell.bottom, other.bottom) - maxOf(cell.top, other.top) > .01f)
+                        minOf(cell.visibleRight, other.visibleRight) - maxOf(cell.visibleLeft, other.visibleLeft) > .01f &&
+                            minOf(cell.visibleBottom, other.visibleBottom) - maxOf(cell.visibleTop, other.visibleTop) > .01f)
                 }
             }
         }
 
         val firstSymbols = KeyboardLayout.cells(360f, 240f, KeyboardPage.SYMBOLS)
-        assertEquals(KeyboardLayout.symbolCategories.size,
+        assertEquals(listOf("中文", "数字", "英文", "片假"), KeyboardLayout.symbolCategories.take(4))
+        assertEquals(KeyboardLayout.symbolCategories.size, KeyboardLayout.symbolGroups.size)
+        assertEquals(6,
             firstSymbols.count { it.key.action == KeyAction.SYMBOL_CATEGORY })
         assertTrue(firstSymbols.any { it.key.label == "，" })
         assertTrue(firstSymbols.any { it.key.action == KeyAction.DELETE })
@@ -70,11 +72,14 @@ class KeyboardLayoutTest {
         assertTrue(KeyboardLayout.cells(360f, 240f, KeyboardPage.SYMBOLS, symbolCategory = 2)
             .any { it.key.label == "@" })
         assertTrue(KeyboardLayout.cells(360f, 240f, KeyboardPage.SYMBOLS, symbolCategory = 3)
-            .any { it.key.label == "ア" })
-        assertTrue(KeyboardLayout.cells(360f, 240f, KeyboardPage.SYMBOLS, symbolCategory = 4)
+            .any { it.key.label == "ァ" })
+        assertTrue(KeyboardLayout.cells(360f, 240f, KeyboardPage.SYMBOLS, symbolCategory = 6)
             .any { it.key.label == "√" })
-        val scrolled = KeyboardLayout.cells(360f, 240f, KeyboardPage.SYMBOLS, symbolCategory = 0, symbolOffset = 10)
-        assertTrue("Chinese punctuation can scroll vertically", scrolled.any { it.key.label == "〈" })
+        val scrolled = KeyboardLayout.cells(360f, 240f, KeyboardPage.SYMBOLS, symbolCategory = 0, symbolScrollRows = .5f)
+        val comma = firstSymbols.first { it.key.label == "，" }
+        val movedComma = scrolled.first { it.key.label == "，" }
+        assertEquals(KeyboardLayout.symbolRowHeight(240f) * .5f, comma.top - movedComma.top, .01f)
+        assertFalse("Clipped symbols cannot steal the header touch area", movedComma.contains(18f, 12f))
 
         val numeric = KeyboardLayout.cells(360f, 240f, KeyboardPage.NUMERIC, inputType = numberType)
         assertEquals("1", numeric.first().key.label)
@@ -87,6 +92,10 @@ class KeyboardLayoutTest {
         val zero = numeric.first { it.key.label == "0" }
         assertEquals(180f, zero.top, .01f)
         assertEquals(360f / 2, (zero.left + zero.right) / 2, .01f)
+        val middleDigit = numeric.first { it.key.label == "2" }
+        assertEquals(middleDigit.left, zero.left, .01f)
+        assertEquals(middleDigit.right, zero.right, .01f)
+        assertEquals(4, numeric.count { it.key.action == KeyAction.NUMBER_SYMBOL })
         assertEquals("1 2 3 4 5 6 7 8 9", (1..9).joinToString(" ") { digit ->
             numeric.first { it.key.label == digit.toString() }.key.label
         })
@@ -99,6 +108,30 @@ class KeyboardLayoutTest {
             inputType = InputType.TYPE_CLASS_DATETIME or InputType.TYPE_DATETIME_VARIATION_TIME)
         assertEquals("/", date.first { it.key.action == KeyAction.NUMBER_SYMBOL }.key.label)
         assertEquals(":", time.first { it.key.action == KeyAction.NUMBER_SYMBOL }.key.label)
+    }
+
+    @Test fun browsingKeepsFooterAndDeleteGeometryAndMovesOnlyTheRequestedRail() {
+        for ((width, height) in listOf(320f to 256f, 412f to 256f, 900f to 184f)) {
+            val letters = KeyboardLayout.cells(width, height, KeyboardPage.LETTERS)
+            val symbols = KeyboardLayout.cells(width, height, KeyboardPage.SYMBOLS)
+            val moving = KeyboardLayout.cells(width, height, KeyboardPage.SYMBOLS,
+                symbolCategory = 4, symbolScrollRows = .37f, categoryScrollOffset = 8.25f)
+            val originalFooter = letters.filter { it.top >= height * .75f }
+            val footer = symbols.filter { it.top >= height * .75f && it.viewport == null }
+            originalFooter.zip(footer).forEach { (original, actual) ->
+                assertEquals(original.left, actual.left, .01f)
+                assertEquals(original.top, actual.top, .01f)
+                assertEquals(original.right, actual.right, .01f)
+                assertEquals(original.bottom, actual.bottom, .01f)
+            }
+            assertEquals(footer.map { it.key.id }, moving.filter { it.viewport == null && it.top >= height * .75f }.map { it.key.id })
+            assertEquals(symbols.single { it.key.action == KeyAction.DELETE }, moving.single { it.key.action == KeyAction.DELETE })
+            assertTrue(moving.any { it.key.action == KeyAction.SYMBOL_CATEGORY && it.key.label == "箭头" })
+            assertTrue(KeyboardLayout.symbolCategories.size >= 18)
+            assertTrue(KeyboardLayout.symbolGroups.flatten().all { it.codePointCount(0, it.length) == 1 })
+            val rail = KeyboardLayout.cells(width, height, KeyboardPage.NUMERIC, numberSymbolOffset = .4f)
+            assertEquals(KeyboardLayout.numberSymbolRowHeight(height) * -.4f, rail.first { it.key.action == KeyAction.NUMBER_SYMBOL }.top, .01f)
+        }
     }
 
     @Test fun customKeyBoundsDriveBothTheVisibleCellAndItsHitArea() {

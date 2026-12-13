@@ -15,7 +15,7 @@ Build an Android input method with an independent, customizable keyboard fronten
 - Keep the idle toolbar and active candidate row in the same permanent top-bar slot. The preedit remains a separate floating popup above that area.
 - Validate behavior on real Android IME windows, in portrait and landscape, with gesture and three-button navigation.
 
-## Current baseline: v0.8.16
+## Current baseline: v0.8.17
 
 The previous tagged release is v0.2.3. The current implementation redesigns the expanded candidate page as a scrollable browser over Rime's full candidate sequence.
 
@@ -32,6 +32,10 @@ The previous tagged release is v0.2.3. The current implementation redesigns the 
 - The idle toolbar has Aeix's own set of Emoji, clipboard, input mode, text editing, secondary menu, and hide-keyboard actions. The secondary menu contains settings and layout editing.
 - Emoji data is bundled and offline. Recent emoji are local preferences. Text clipboard history is bounded to the running IME service session and disabled for password editors.
 - Tool panels occupy the existing key area and retain editor focus and geometry. Inserting text and changing input mode are serialized with active Rime composition.
+
+## v0.8.17: continuous symbol browsing and aligned numeric zero
+
+The symbol page now uses a compact, horizontally scrollable category rail on one shared background. Eighteen categories cover punctuation, brackets, digits, sequences, mathematics, Greek, units, currency, arrows, shapes, pinyin, Zhuyin, kana, Korean, music, and miscellaneous marks. The separate symbol area scrolls continuously vertically and follows horizontal drags into the adjacent category; Backspace and the original footer remain fixed. The numeric page shows several independently tappable symbols in a continuously scrolling left rail, without arrows. Its seven-key footer gives 0 exactly the width and horizontal bounds of the 2/5/8 column, with the other six keys sharing the remaining width. Existing category and scroll preferences are migrated. This follows CyIME's scrolling and grouping approach while retaining the owner's Aeix layout requirements.
 
 ## Completed in v0.8.16: nine-key numeric page and symbol categories
 

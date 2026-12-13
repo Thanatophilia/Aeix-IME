@@ -18,13 +18,20 @@ internal object KeyboardLayoutPrefs {
             if (label.length == 1 && label[0].isDigit()) return "number:TEXT:$label"
             return id
         }
+        var legacyGroup: Int? = null
         val label = when {
             id.startsWith("symbols:TEXT:") -> id.removePrefix("symbols:TEXT:")
             id.startsWith("symbols-more:TEXT:") -> id.removePrefix("symbols-more:TEXT:")
-            else -> return id
+            else -> {
+                val match = Regex("""^symbols:(\d+):TEXT:(.+)$""").matchEntire(id) ?: return id
+                legacyGroup = match.groupValues[1].toIntOrNull()
+                match.groupValues[2]
+            }
         }
-        val group = KeyboardLayout.symbolGroups.indexOfFirst { label in it }
-            .takeIf { it >= 0 } ?: 2
+        val legacyToCurrent = listOf(0, 1, 2, 3, 6)
+        val mappedGroup = legacyGroup?.let { legacyToCurrent.getOrNull(it) }
+        val group = mappedGroup?.takeIf { label in KeyboardLayout.symbolGroups[it] }
+            ?: KeyboardLayout.symbolGroups.indexOfFirst { label in it }.takeIf { it >= 0 } ?: 2
         return "symbols:$group:TEXT:$label"
     }
 
@@ -157,20 +164,32 @@ internal object KeyboardPagePrefs {
         context.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit().putString(PAGE, page.name).apply()
     }
 
-    fun category(context: Context): Int = context.getSharedPreferences(FILE, Context.MODE_PRIVATE)
-        .getInt(CATEGORY, 0).coerceIn(KeyboardLayout.symbolCategories.indices)
+    private val previousCategories = listOf(0, 1, 2, 3, 6)
+    fun category(context: Context): Int {
+        val preferences = context.getSharedPreferences(FILE, Context.MODE_PRIVATE)
+        val name = preferences.getString("symbol_category_name", null)
+        return if (name != null) KeyboardLayout.symbolCategories.indexOf(name).coerceAtLeast(0)
+            else previousCategories.getOrElse(preferences.getInt(CATEGORY, 0)) { 0 }
+    }
 
     fun rememberCategory(context: Context, category: Int) {
         context.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit()
-            .putInt(CATEGORY, category.coerceIn(KeyboardLayout.symbolCategories.indices)).apply()
+            .putInt(CATEGORY, category.coerceIn(KeyboardLayout.symbolCategories.indices))
+            .putString("symbol_category_name", KeyboardLayout.symbolCategories[category.coerceIn(KeyboardLayout.symbolCategories.indices)]).apply()
     }
 
-    fun symbolOffset(context: Context, category: Int): Int = context.getSharedPreferences(FILE, Context.MODE_PRIVATE)
-        .getInt("symbol_offset_${category.coerceIn(KeyboardLayout.symbolCategories.indices)}", 0)
+    fun symbolOffset(context: Context, category: Int): Float {
+        val key = category.coerceIn(KeyboardLayout.symbolCategories.indices)
+        val preferences = context.getSharedPreferences(FILE, Context.MODE_PRIVATE)
+        val name = KeyboardLayout.symbolCategories[key]
+        val legacyKey = previousCategories.indexOf(key)
+        return preferences.getString("symbol_scroll_rows_$name", null)?.toFloatOrNull()?.takeIf { it.isFinite() }
+            ?: if (legacyKey >= 0) preferences.getInt("symbol_offset_$legacyKey", 0).coerceAtLeast(0) / 10f else 0f
+    }
 
-    fun rememberSymbolOffset(context: Context, category: Int, offset: Int) {
+    fun rememberSymbolOffset(context: Context, category: Int, offset: Float) {
         val key = category.coerceIn(KeyboardLayout.symbolCategories.indices)
         context.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit()
-            .putInt("symbol_offset_$key", offset.coerceAtLeast(0)).apply()
+            .putString("symbol_scroll_rows_" + KeyboardLayout.symbolCategories[key], offset.coerceAtLeast(0f).toString()).apply()
     }
 }

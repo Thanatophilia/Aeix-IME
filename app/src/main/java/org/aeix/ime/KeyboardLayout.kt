@@ -18,8 +18,20 @@ internal data class KeySpec(
     val id: String get() = layoutId ?: action.name + ":" + label
 }
 internal data class KeyRow(val keys: List<KeySpec>, val leading: Float = 0f, val trailing: Float = 0f)
-internal data class KeyCell(val key: KeySpec, val left: Float, val top: Float, val right: Float, val bottom: Float) {
+internal data class KeyViewport(val left: Float, val top: Float, val right: Float, val bottom: Float) {
+    val width get() = right - left
+    val height get() = bottom - top
     fun contains(x: Float, y: Float) = x >= left && x < right && y >= top && y < bottom
+}
+internal data class KeyCell(val key: KeySpec, val left: Float, val top: Float, val right: Float, val bottom: Float,
+    val viewport: KeyViewport? = null) {
+    val visibleLeft get() = maxOf(left, viewport?.left ?: left)
+    val visibleTop get() = maxOf(top, viewport?.top ?: top)
+    val visibleRight get() = minOf(right, viewport?.right ?: right)
+    val visibleBottom get() = minOf(bottom, viewport?.bottom ?: bottom)
+    val visibleWidth get() = (visibleRight - visibleLeft).coerceAtLeast(0f)
+    val visibleHeight get() = (visibleBottom - visibleTop).coerceAtLeast(0f)
+    fun contains(x: Float, y: Float) = x >= visibleLeft && x < visibleRight && y >= visibleTop && y < visibleBottom
 }
 
 internal fun KeySpec.longPressChoices(chinese: Boolean = false): List<String> {
@@ -31,15 +43,43 @@ internal fun KeySpec.longPressChoices(chinese: Boolean = false): List<String> {
 internal data class KeyPlacement(val x: Float, val y: Float, val width: Float, val height: Float)
 
 internal object KeyboardLayout {
-    val symbolCategories = listOf("中文符号", "数字", "英文", "片假", "数学")
+    // Compact, searchable groups follow the broad set used by established IMEs.
+    // Their labels stay short because the category strip scrolls horizontally.
+    val symbolCategories = listOf(
+        "中文", "数字", "英文", "片假", "括号", "序号", "数学", "希腊", "单位",
+        "货币", "箭头", "图形", "拼音", "注音", "平假", "韩文", "音乐", "其他"
+    )
     val symbolGroups = listOf(
-        "，。、；：？！…—·“”‘’（）【】《》〈〉〔〕〖〗〘〙〚〛﹏～",
-        "0123456789〇零一二三四五六七八九十百千万",
-        "@#$%&-+()/=*\"':;!?[]{}<>_\\|~`^.,€£¥•©®",
-        "アイウエオカキクケコサシスセソタチツテトナニヌネノハヒフヘホマミムメモヤユヨラリルレロワンー",
-        "±×÷=≠≈<>≤≥∞√∑∏∫π°％‰℃℉∴∵∠⊥∥∈∩∪⊂⊃"
-    ).map { it.toList().map(Char::toString) }
-    val numberSymbols = listOf("-", "+", "=", "/", "*", "#", "(", ")", ":")
+        "，。！？…；：、·—～“”‘’《》〈〉【】〔〕（）「」『』〖〗〘〙〚〛﹏﹋＿／＂〃‖々〒※§¶",
+        "0123456789０１２３４５６７８９〇零一二三四五六七八九十百千万亿+-−×÷=/%‰",
+        ",.!?:;/'\"()[]{}<>@#$%&*+-=_\\|`~^…•°′″§¶©®™",
+        "ァアィイゥウェエォオカガキギクグケゲコゴサザシジスズセゼソゾタダチヂッツヅテデトドナニヌネノハバパヒビピフブプヘベペホボポマミムメモャヤュユョヨラリルレロヮワヰヱヲンヴヵヶ・ー",
+        "()（）[]［］{}｛｝<>〈〉《》「」『』【】〔〕〖〗〘〙〚〛〝〞﹙﹚﹛﹜﹝﹞〈〉⦅⦆⟨⟩⟦⟧",
+        "①②③④⑤⑥⑦⑧⑨⑩⑪⑫⑬⑭⑮⑯⑰⑱⑲⑳❶❷❸❹❺❻❼❽❾❿㊀㊁㊂㊃㊄㊅㊆㊇㊈㊉㈠㈡㈢㈣㈤㈥㈦㈧㈨㈩⑴⑵⑶⑷⑸⑹⑺⑻⑼⑽ⅠⅡⅢⅣⅤⅥⅦⅧⅨⅩ壹贰叁肆伍陆柒捌玖拾",
+        "±×÷=≠≈<>≤≥∞√∑∏∫π∂∆∇∴∵∠⊥∥∈∉∩∪⊂⊃⊆⊇∧∨∃∀∅∝∠℃℉°′″‖∣∶",
+        "ΑΒΓΔΕΖΗΘΙΚΛΜΝΞΟΠΡΣΤΥΦΧΨΩαβγδεζηθικλμνξοπρστυφχψω",
+        "℃℉㎜㎝㎞㎡㎢㎎㎏㎖㎗㎘㏄㎐㎑㎒㎓㎔㎅㎆㎇㎈㎉㎳㎲㎱㎨㎩㏀㏁㏄㏈㏊",
+        "¥＄€£₩₹₽₺₫₴₦₱₲₵₡₭₮₸₼₿¤¢＄￠￡￥",
+        "←↑→↓↖↗↘↙↔↕⇐⇑⇒⇓⇔⇕↩↪↫↬↶↷⟵⟶⟷➜➝➞➤➔⇦⇧⇨⇩",
+        "●○◎◉◌◍◐◑◒◓◔◕■□▪▫◆◇◈▲△▼▽▶▷◀◁★☆✦✧✩✪♥♡♠♣♦♪♫☀☁☂☃☯✓✔✕✖",
+        "āáǎàēéěèīíǐìōóǒòūúǔùǖǘǚǜĀÁǍÀĒÉĚÈĪÍǏÌŌÓǑÒŪÚǓÙǕǗǙǛüÜêÊńňňḿ",
+        "ㄅㄆㄇㄈㄉㄊㄋㄌㄍㄎㄏㄐㄑㄒㄓㄔㄕㄖㄗㄘㄙㄚㄛㄜㄝㄞㄟㄠㄡㄢㄣㄤㄥㄦㄧㄨㄩ˙ˊˇˋˉ",
+        "ぁあぃいぅうぇえぉおかがきぎくぐけげこごさざしじすずせぜそぞたただちぢっつづてでとどなにぬねのはばぱひびぴふぶぷへべぺほぼぽまみむめもゃやゅゆょよらりるれろゎわゐゑをん",
+        "ㄱㄲㄳㄴㄵㄶㄷㄸㄹㄺㄻㄼㄽㄾㄿㅀㅁㅂㅃㅄㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎㅏㅐㅑㅒㅓㅔㅕㅖㅗㅘㅙㅚㅛㅜㅝㅞㅟㅠㅡㅢㅣ",
+        "♪♫♬♩♭♮♯𝄞𝄢𝄪𝄫𝄐𝄑𝄒𝄓𝄔𝄕𝄖𝄗𝄘𝄙𝄚𝄛𝄜𝄝𝄟",
+        "※〓〒〠〶〄〆〇々〃〱〲〳〴〵ゝゞヽヾ〻〼〽〿۞۩࿓࿔࿕"
+    ).map { text ->
+        // Supplementary music and other symbols occupy two UTF-16 code units.
+        buildList {
+            var offset = 0
+            while (offset < text.length) {
+                val end = offset + Character.charCount(text.codePointAt(offset))
+                add(text.substring(offset, end))
+                offset = end
+            }
+        }.distinct()
+    }
+    val numberSymbols = listOf("-", "+", "=", "/", "*", "#", "(", ")", ":", "%", ".", ",", "×", "÷", "±", "@", "&", "!", "?", "[", "]", "{", "}", "<", ">")
     private val symbolHints = mapOf(
         "q" to "1", "w" to "2", "e" to "3", "r" to "4", "t" to "5",
         "y" to "6", "u" to "7", "i" to "8", "o" to "9", "p" to "0",
@@ -74,8 +114,9 @@ internal object KeyboardLayout {
         KeySpec("↵", KeyAction.ENTER, 1.5f)
     ))
     fun defaultPlacements(): Map<String, KeyPlacement> =
-        (baseCells(1f, 1f, KeyboardPage.LETTERS) + symbolCategories.indices.flatMap { symbolCells(1f, 1f, it, 0) } +
-            numericCells(1f, 1f, KeyboardPage.NUMERIC, numberSymbols.first()))
+        (baseCells(1f, 1f, KeyboardPage.LETTERS) + symbolCells(1f, 1f, 0, 0f, 0f) +
+            numericCells(1f, 1f, KeyboardPage.NUMERIC, 0f))
+            .filter { it.viewport == null }
             .associate { cell ->
                 cell.key.id to KeyPlacement(cell.left, cell.top, cell.right - cell.left, cell.bottom - cell.top)
             }
@@ -97,22 +138,24 @@ internal object KeyboardLayout {
         contents: Map<String, KeyContent> = emptyMap(),
         inputType: Int = InputType.TYPE_CLASS_NUMBER,
         symbolCategory: Int = 0,
-        symbolOffset: Int = 0,
-        numberSymbol: String? = null
+        symbolScrollRows: Float = 0f,
+        categoryScrollOffset: Float = 0f,
+        numberSymbolOffset: Float? = null
     ): List<KeyCell> {
         if (width <= 0f || height <= 0f) return emptyList()
         val base = when (page) {
-            KeyboardPage.SYMBOLS, KeyboardPage.SYMBOLS_MORE -> symbolCells(width, height, symbolCategory, symbolOffset)
+            KeyboardPage.SYMBOLS, KeyboardPage.SYMBOLS_MORE -> symbolCells(width, height, symbolCategory, symbolScrollRows, categoryScrollOffset)
             KeyboardPage.NUMERIC, KeyboardPage.PHONE -> {
                 val inputClass = inputType and InputType.TYPE_MASK_CLASS
                 val variation = inputType and InputType.TYPE_MASK_VARIATION
-                val selectedSymbol = numberSymbol ?: when {
+                val selectedIndex = when {
                     page == KeyboardPage.PHONE -> "*"
                     inputClass == InputType.TYPE_CLASS_DATETIME && variation == InputType.TYPE_DATETIME_VARIATION_DATE -> "/"
                     inputClass == InputType.TYPE_CLASS_DATETIME && variation == InputType.TYPE_DATETIME_VARIATION_TIME -> ":"
                     else -> "-"
                 }
-                numericCells(width, height, page, selectedSymbol)
+                val startOffset = numberSymbolOffset ?: numberSymbols.indexOf(selectedIndex).coerceAtLeast(0).toFloat()
+                numericCells(width, height, page, startOffset)
             }
             else -> baseCells(width, height, page, inputType)
         }
@@ -123,6 +166,11 @@ internal object KeyboardLayout {
                 base.copy(key = base.key.copy(label = label, symbolHint = content.hint ?: base.key.symbolHint,
                     flypyHint = flypyHints[label], longPressOptions = content.longPressOptions))
             } else base
+            // Scrolling cells own their geometry. Old saved positions cannot pin them
+            // in place or undo the numeric grid/zero alignment.
+            if (cell.viewport != null || page == KeyboardPage.NUMERIC || page == KeyboardPage.PHONE ||
+                page == KeyboardPage.SYMBOLS && (cell.key.action == KeyAction.SYMBOL_CATEGORY ||
+                    cell.key.action == KeyAction.DELETE || cell.top >= height * .75f)) return@map cell
             val placement = placements[cell.key.id] ?: when (cell.key.id) {
                 // Reuse the former globe/ABC slots for the page switches after migration.
                 "SYMBOLS:NUMERIC" -> placements["LANGUAGE:🌐"]
@@ -160,37 +208,59 @@ internal object KeyboardLayout {
         }
     }
 
-    /** Category strip, scrollable symbol grid, fixed delete, and a compact control row. */
-    private fun symbolCells(width: Float, height: Float, category: Int, offset: Int): List<KeyCell> {
+    const val SYMBOL_COLUMNS = 9
+    const val SYMBOL_VISIBLE_ROWS = 3
+    const val CATEGORY_VISIBLE_TABS = 5.25f
+    const val NUMBER_VISIBLE_SYMBOLS = 4
+
+    internal fun symbolViewport(width: Float, height: Float) = KeyViewport(0f, height * .10f, width * .9f, height * .75f)
+    internal fun categoryViewport(width: Float, height: Float) = KeyViewport(0f, 0f, width, height * .10f)
+    internal fun numberViewport(width: Float, height: Float) = KeyViewport(0f, 0f, width / 7f, height * .75f)
+    internal fun symbolRowHeight(height: Float) = (height * .65f) / SYMBOL_VISIBLE_ROWS
+    internal fun numberSymbolRowHeight(height: Float) = (height * .75f) / NUMBER_VISIBLE_SYMBOLS
+    internal fun maxNumberSymbolRows() = (numberSymbols.size - NUMBER_VISIBLE_SYMBOLS).coerceAtLeast(0).toFloat()
+    internal fun maxSymbolRows(category: Int) =
+        (((symbolGroups[category].size + SYMBOL_COLUMNS - 1) / SYMBOL_COLUMNS) - SYMBOL_VISIBLE_ROWS).coerceAtLeast(0).toFloat()
+
+    /** The header is a short shared rail; symbols scroll continuously inside their own clipped area. */
+    private fun symbolCells(width: Float, height: Float, category: Int, scrollRows: Float, categoryOffset: Float): List<KeyCell> {
         if (width <= 0f || height <= 0f) return emptyList()
         val group = category.coerceIn(symbolCategories.indices)
         val unit = width / 10f
-        val headerBottom = height * .19f
-        val symbolsTop = headerBottom
+        val viewport = symbolViewport(width, height)
+        val headerBottom = viewport.top
+        val symbolsTop = viewport.top
         val bottomTop = height * .75f
-        val symbolRowHeight = (bottomTop - symbolsTop) / 2f
+        val symbolRowHeight = viewport.height / SYMBOL_VISIBLE_ROWS
         val result = mutableListOf<KeyCell>()
-        val tabWidth = width / symbolCategories.size
-        symbolCategories.forEachIndexed { index, name ->
-            result += KeyCell(KeySpec(name, KeyAction.SYMBOL_CATEGORY, layoutId = "symbol-category:$index"),
-                index * tabWidth, 0f, (index + 1) * tabWidth, headerBottom)
+        val visibleTabs = CATEGORY_VISIBLE_TABS
+        val tabWidth = width / visibleTabs
+        val safeCategoryOffset = categoryOffset.coerceIn(0f, (symbolCategories.size - visibleTabs).coerceAtLeast(0f))
+        val firstTab = safeCategoryOffset.toInt()
+        val lastTab = (firstTab + visibleTabs.toInt() + 2).coerceAtMost(symbolCategories.size)
+        for (index in firstTab until lastTab) {
+            val name = symbolCategories[index]
+            val left = (index - safeCategoryOffset) * tabWidth
+            if (left < width) result += KeyCell(KeySpec(name, KeyAction.SYMBOL_CATEGORY, layoutId = "symbol-category:$index"),
+                left, 0f, left + tabWidth, headerBottom, categoryViewport(width, height))
         }
-        val first = offset.coerceIn(0, (symbolGroups[group].size - 1).coerceAtLeast(0))
-        var index = first
-        for (row in 0..1) for (column in 0..9) {
+        val symbols = symbolGroups[group]
+        val safeRows = scrollRows.coerceIn(0f, maxSymbolRows(group))
+        val baseRow = safeRows.toInt()
+        val partialRow = safeRows - baseRow
+        for (row in 0..SYMBOL_VISIBLE_ROWS) for (column in 0 until SYMBOL_COLUMNS) {
+            val sourceRow = baseRow + row
+            val index = sourceRow * SYMBOL_COLUMNS + column
             val left = column * unit
-            if (row == 1 && column == 9) {
-                result += KeyCell(KeySpec("⌫", KeyAction.DELETE, layoutId = "symbols:DELETE"),
-                    left, symbolsTop + row * symbolRowHeight, width, bottomTop)
-            } else {
-                symbolGroups[group].getOrNull(index)?.let { label ->
-                    result += KeyCell(KeySpec(label, KeyAction.TEXT, layoutId = "symbols:$group:TEXT:$label"),
-                        left, symbolsTop + row * symbolRowHeight, left + unit,
-                        symbolsTop + (row + 1) * symbolRowHeight)
-                }
-                index++
+            symbols.getOrNull(index)?.let { label ->
+                val top = symbolsTop + (row - partialRow) * symbolRowHeight
+                if (top < viewport.bottom) result += KeyCell(KeySpec(label, KeyAction.TEXT, layoutId = "symbols:$group:TEXT:$label"),
+                    left, top, left + unit, top + symbolRowHeight, viewport)
             }
         }
+        // Backspace remains pinned to its original bottom-right symbol cell while the grid moves.
+        result += KeyCell(KeySpec("⌫", KeyAction.DELETE, layoutId = "symbols:DELETE"),
+            9f * unit, height * .47f, width, bottomTop)
         val bottom = listOf(
             KeySpec("返回", KeyAction.ALPHABET, 1.5f, layoutId = "SYMBOLS:BACK"),
             KeySpec(",", KeyAction.COMMA), KeySpec("12\n34", KeyAction.SYMBOLS, layoutId = "SYMBOLS:NUMERIC"),
@@ -207,13 +277,13 @@ internal object KeyboardLayout {
     }
 
     /** Three central digit columns align the zero in the middle of the seven-key footer. */
-    private fun numericCells(width: Float, height: Float, page: KeyboardPage, numberSymbol: String): List<KeyCell> {
+    private fun numericCells(width: Float, height: Float, page: KeyboardPage, numberSymbolOffset: Float): List<KeyCell> {
         val unit = width / 7f
         val rowHeight = height / 4f
         val digitWidth = 5f * unit / 3f
         fun cell(key: KeySpec, left: Float, top: Float, right: Float, bottom: Float): KeyCell {
             val id = when (key.action) {
-                KeyAction.NUMBER_SYMBOL -> "number:symbol-picker"
+                KeyAction.NUMBER_SYMBOL -> key.layoutId ?: "number:symbol-picker"
                 KeyAction.DELETE -> "number:DELETE"
                 KeyAction.SYMBOLS -> "number:SYMBOLS"
                 KeyAction.ALPHABET -> "number:ALPHABET"
@@ -229,18 +299,38 @@ internal object KeyboardLayout {
                 add(cell(KeySpec((row * 3 + column + 1).toString(), KeyAction.TEXT),
                     left, row * rowHeight, left + digitWidth, (row + 1) * rowHeight))
             }
-            add(cell(KeySpec(numberSymbol, KeyAction.NUMBER_SYMBOL), 0f, 0f, unit, 3 * rowHeight))
+            val viewport = numberViewport(width, height)
+            val symbolRowHeight = viewport.height / NUMBER_VISIBLE_SYMBOLS
+            val maxNumberOffset = (numberSymbols.size - NUMBER_VISIBLE_SYMBOLS).coerceAtLeast(0).toFloat()
+            val safeNumberOffset = numberSymbolOffset.coerceIn(0f, maxNumberOffset)
+            val firstNumber = safeNumberOffset.toInt()
+            val partialNumber = safeNumberOffset - firstNumber
+            for (row in 0..NUMBER_VISIBLE_SYMBOLS) {
+                val symbolIndex = firstNumber + row
+                val top = (row - partialNumber) * symbolRowHeight
+                numberSymbols.getOrNull(symbolIndex)?.let { symbol ->
+                    if (top < viewport.bottom) add(cell(KeySpec(symbol, KeyAction.NUMBER_SYMBOL, layoutId = "number:symbol-picker:$symbolIndex"),
+                        0f, top, unit, top + symbolRowHeight).copy(viewport = viewport))
+                }
+            }
             listOf(KeySpec("%", KeyAction.LITERAL), KeySpec("空格", KeyAction.LITERAL, outputText = " "), KeySpec("⌫", KeyAction.DELETE))
                 .forEachIndexed { row, key ->
                     add(cell(key, 6 * unit, row * rowHeight, width, (row + 1) * rowHeight))
                 }
-            listOf(
+            val shortKeyWidth = (width - digitWidth) / 6f
+            val bottomKeys = listOf(
                 KeySpec("返回", KeyAction.ALPHABET), KeySpec(",", KeyAction.LITERAL),
                 KeySpec("！？#", KeyAction.SYMBOLS),
                 KeySpec("0", KeyAction.TEXT, longPressOptions = if (page == KeyboardPage.PHONE) listOf("0", "+") else null),
                 KeySpec("=", KeyAction.LITERAL), KeySpec(".", KeyAction.LITERAL), KeySpec("↵", KeyAction.ENTER)
-            ).forEachIndexed { column, key ->
-                add(cell(key, column * unit, 3 * rowHeight, (column + 1) * unit, height))
+            )
+            var x = 0f
+            bottomKeys.forEachIndexed { index, key ->
+                val keyWidth = if (index == 3) digitWidth else shortKeyWidth
+                val left = x
+                val right = if (index == bottomKeys.lastIndex) width else left + keyWidth
+                add(cell(key, left, 3 * rowHeight, right, height))
+                x = right
             }
         }
     }
