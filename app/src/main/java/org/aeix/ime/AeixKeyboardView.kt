@@ -145,6 +145,7 @@ class AeixKeyboardView(context: Context) : View(context) {
     }
     internal fun currentPage() = page
     internal fun currentSymbolCategory() = symbolCategory
+    internal fun currentSymbolOffset() = symbolOffset
     private fun defaultNumberSymbolIndex(editorInputType: Int, targetPage: KeyboardPage): Int {
         val symbol = when {
             targetPage == KeyboardPage.PHONE -> "*"
@@ -396,7 +397,7 @@ class AeixKeyboardView(context: Context) : View(context) {
     private fun handlePageSwipe(touch: Touch, x: Float, y: Float): Boolean {
         val key = touch.cell.key
         if (touch.consumed && !touch.pageGestureConsumed) return true
-        val threshold = maxOf(dp(22f), ViewConfiguration.get(context).scaledTouchSlop * 1.5f)
+        val threshold = maxOf(dp(12f), ViewConfiguration.get(context).scaledTouchSlop * 1.25f)
         if (key.action == KeyAction.NUMBER_SYMBOL) {
             val steps = ((touch.gestureY - y) / threshold).toInt()
             if (steps != 0) {

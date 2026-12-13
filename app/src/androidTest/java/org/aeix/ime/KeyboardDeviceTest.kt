@@ -187,6 +187,16 @@ class KeyboardDeviceTest {
         }
         return category
     }
+    private fun keyboardSymbolOffset(): Int {
+        var offset = -1
+        instrumentation.runOnMainSync {
+            val view = WindowInspector.getGlobalWindowViews().firstNotNullOfOrNull { root ->
+                findView(root) { it is AeixKeyboardView && it.isShown }
+            } as? AeixKeyboardView ?: return@runOnMainSync
+            offset = view.currentSymbolOffset()
+        }
+        return offset
+    }
     private fun setEditorInputType(inputType: Int) {
         instrumentation.runOnMainSync {
             val editor = testEditor()
@@ -2104,7 +2114,8 @@ class KeyboardDeviceTest {
             tap(.075f, 3)
             awaitKeyboardPage(KeyboardPage.SYMBOLS)
 
-            swipeKeyboard(.05f, .42f, .05f, .22f, steps = 2)
+            swipeKeyboard(.05f, .42f, .05f, .12f, steps = 3)
+            assertEquals("A vertical swipe advances the current group", 10, keyboardSymbolOffset())
             tapFraction(.05f, .33f)
             assertEditor("“")
             screenshot("symbol-group-scrolled")
