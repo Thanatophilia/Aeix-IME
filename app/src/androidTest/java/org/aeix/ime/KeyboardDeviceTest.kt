@@ -179,8 +179,8 @@ class KeyboardDeviceTest {
     }
     private fun setEditorInputType(inputType: Int) {
         instrumentation.runOnMainSync {
-            val editor = testEditor() as TerminalTestEditText
-            editor.inputTypeOverride = inputType
+            val editor = testEditor()
+            editor.inputType = inputType
             val manager = editor.context.getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
             manager.restartInput(editor)
         }
@@ -1990,9 +1990,9 @@ class KeyboardDeviceTest {
             awaitKeyboardPage(KeyboardPage.NUMERIC)
             screenshot("numeric-keypad")
             setEditorText("")
-            tap(.25f, 0)
+            tap(2f / 6, 0)
             tap(.5f, 1)
-            tap(.75f, 2)
+            tap(4f / 6, 2)
             tap(3.5f / 7, 3)
             tap(4.5f / 7, 3)
             assertEditor("1590.")
@@ -2020,8 +2020,8 @@ class KeyboardDeviceTest {
         } finally {
             runCatching {
                 instrumentation.runOnMainSync {
-                    val editor = testEditor() as TerminalTestEditText
-                    editor.inputTypeOverride = null
+                    val editor = testEditor()
+                    editor.inputType = InputType.TYPE_CLASS_TEXT
                     editor.setText("")
                     val manager = editor.context.getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
                     manager.restartInput(editor)
@@ -2125,10 +2125,10 @@ class KeyboardDeviceTest {
             tap(.185f, 3) // comma
             tap(.545f, 3) // space
             tap(.805f, 3) // period
-            assertEditor(alphabet + "QwQW10, .")
+            assertEditor(alphabet + "QwQW10[, .")
             tap(.925f, 3) // Newline in a multiline editor
             tap(.05f, 0)
-            val typed = alphabet + "QwQW10, .\nq"
+            val typed = alphabet + "QwQW10[, .\nq"
             assertEditor(typed)
             // A tap toggles language without opening a picker.
             tap(.28f, 3)
