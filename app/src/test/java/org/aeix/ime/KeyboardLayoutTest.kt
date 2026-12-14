@@ -79,6 +79,7 @@ class KeyboardLayoutTest {
         val letterKeys = KeyboardLayout.cells(360f, 240f, KeyboardPage.LETTERS)
         val letterMode = letterKeys.first { it.key.action == KeyAction.SYMBOLS }
         val letterEnter = letterKeys.single { it.key.action == KeyAction.ENTER }
+        val letterDelete = letterKeys.single { it.key.action == KeyAction.DELETE }
         val symbolViewport = firstSymbols.first { it.viewport != null }.viewport!!
         val symbolDelete = firstSymbols.single { it.key.action == KeyAction.DELETE }
         val symbolBack = firstSymbols.single { it.key.id == "SYMBOLS:BACK" }
