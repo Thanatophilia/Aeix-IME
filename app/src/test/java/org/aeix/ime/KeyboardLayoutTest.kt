@@ -88,38 +88,37 @@ class KeyboardLayoutTest {
         assertSame(symbolDelete, firstSymbols.asReversed().first { it.contains(
             (symbolDelete.left + symbolDelete.right) / 2f, (symbolDelete.top + symbolDelete.bottom) / 2f) })
         assertEquals(360f, symbolViewport.right, .01f)
-        assertEquals(288f, symbolDelete.left, .01f)
-        assertEquals(136.32f, symbolDelete.top, .01f)
+        assertEquals(270f, symbolDelete.left, .01f)
+        assertEquals(148.8f, symbolDelete.top, .01f)
         assertEquals(360f, symbolDelete.right, .01f)
-        assertEquals(171.68f, symbolDelete.bottom, .01f)
-        assertEquals(72f, symbolDelete.right - symbolDelete.left, .01f)
-        assertEquals(KeyboardLayout.symbolRowHeight(240f) * .68f,
+        assertEquals(180f, symbolDelete.bottom, .01f)
+        assertEquals(90f, symbolDelete.right - symbolDelete.left, .01f)
+        assertEquals(KeyboardLayout.symbolRowHeight(240f),
             symbolDelete.bottom - symbolDelete.top, .01f)
         assertEquals(letterMode.right - letterMode.left, symbolBack.right - symbolBack.left, .01f)
         assertEquals(letterEnter.right - letterEnter.left, symbolEnter.right - symbolEnter.left, .01f)
         assertEquals(36f, symbolNumeric.right - symbolNumeric.left, .01f)
         KeyboardLayout.symbolGroups.indices.forEach { category ->
-            val maxRows = KeyboardLayout.maxSymbolRows(category)
-            val visibleOverTime = mutableSetOf<String>()
-            val steps = (maxRows * 20).toInt().coerceAtLeast(1)
-            (0..steps).map { maxRows * it / steps }.forEach { scrollRows ->
-                val scrolledCells = KeyboardLayout.cells(360f, 240f, KeyboardPage.SYMBOLS,
-                    symbolCategory = category, symbolScrollRows = scrollRows)
-                val delete = scrolledCells.single { it.key.action == KeyAction.DELETE }
-                val visibleSymbols = scrolledCells.filter { it.key.action == KeyAction.TEXT && it.viewport != null }
-                val underBackspace = visibleSymbols.filter { it.left < delete.right && it.right > delete.left &&
-                    it.top < delete.bottom && it.bottom > delete.top }
-                assertTrue("Category $category overlaps outside Backspace at $scrollRows",
-                    underBackspace.all { isSymbolBackspaceOverlay(it, delete) })
-                visibleOverTime += visibleSymbols.map { it.key.label }
+            val visibleAcrossPages = mutableListOf<String>()
+            val pageCount = KeyboardLayout.symbolPageCount(category)
+            assertEquals(pageCount - 1f, KeyboardLayout.maxSymbolPage(category), .001f)
+            for (pageIndex in 0 until pageCount) {
+                val pageCells = KeyboardLayout.cells(360f, 240f, KeyboardPage.SYMBOLS,
+                    symbolCategory = category, symbolPageOffset = pageIndex.toFloat())
+                val delete = pageCells.single { it.key.action == KeyAction.DELETE }
+                val pageSymbols = pageCells.filter { it.key.action == KeyAction.TEXT && it.viewport != null }
+                val expected = KeyboardLayout.symbolGroups[category]
+                    .drop(pageIndex * KeyboardLayout.SYMBOL_PAGE_SLOTS)
+                    .take(KeyboardLayout.SYMBOL_PAGE_SLOTS)
+                assertEquals("Category $category page $pageIndex contains its horizontal slice",
+                    expected, pageSymbols.map { it.key.label })
+                assertTrue("Category $category page $pageIndex keeps Backspace clear",
+                    pageSymbols.none { it.left < delete.right && it.right > delete.left &&
+                        it.top < delete.bottom && it.bottom > delete.top })
+                visibleAcrossPages += pageSymbols.map { it.key.label }
             }
-            assertTrue("Category $category can scroll every symbol into view",
-                visibleOverTime.containsAll(KeyboardLayout.symbolGroups[category]))
-            val finalCells = KeyboardLayout.cells(360f, 240f, KeyboardPage.SYMBOLS,
-                symbolCategory = category, symbolScrollRows = maxRows)
-            assertTrue("Category $category can scroll its final symbol into view",
-                finalCells.any { it.key.action == KeyAction.TEXT &&
-                    it.key.label == KeyboardLayout.symbolGroups[category].last() })
+            assertEquals("Category $category exposes every symbol across horizontal pages",
+                KeyboardLayout.symbolGroups[category], visibleAcrossPages)
         }
         assertTrue(KeyboardLayout.cells(360f, 240f, KeyboardPage.SYMBOLS, symbolCategory = 2)
             .any { it.key.label == "@" })
@@ -127,11 +126,10 @@ class KeyboardLayoutTest {
             .any { it.key.label == "ァ" })
         assertTrue(KeyboardLayout.cells(360f, 240f, KeyboardPage.SYMBOLS, symbolCategory = 6)
             .any { it.key.label == "√" })
-        val scrolled = KeyboardLayout.cells(360f, 240f, KeyboardPage.SYMBOLS, symbolCategory = 0, symbolScrollRows = .5f)
-        val comma = firstSymbols.first { it.key.label == "，" }
-        val movedComma = scrolled.first { it.key.label == "，" }
-        assertEquals(KeyboardLayout.symbolRowHeight(240f) * .5f, comma.top - movedComma.top, .01f)
-        assertFalse("Clipped symbols cannot steal the header touch area", movedComma.contains(18f, 12f))
+        val secondChinesePage = KeyboardLayout.cells(360f, 240f, KeyboardPage.SYMBOLS,
+            symbolCategory = 0, symbolPageOffset = 1f)
+        assertNotEquals(firstSymbols.filter { it.viewport != null }.map { it.key.label },
+            secondChinesePage.filter { it.viewport != null }.map { it.key.label })
 
         val numeric = KeyboardLayout.cells(360f, 240f, KeyboardPage.NUMERIC, inputType = numberType)
         assertEquals("1", numeric.first().key.label)
@@ -173,12 +171,36 @@ class KeyboardLayoutTest {
         assertEquals(":", time.first { it.key.action == KeyAction.NUMBER_SYMBOL }.key.label)
     }
 
+    @Test fun horizontalPagesTraverseEachGroupBeforeEnteringTheNextAndReturnInReverseOrder() {
+        val expected = KeyboardLayout.symbolGroups.indices.flatMap { category ->
+            (0 until KeyboardLayout.symbolPageCount(category)).map { SymbolPagePosition(category, it) }
+        }
+        var position: SymbolPagePosition? = expected.first()
+        val forward = mutableListOf<SymbolPagePosition>()
+        repeat(expected.size) {
+            val current = requireNotNull(position)
+            forward += current
+            position = KeyboardLayout.adjacentSymbolPage(current.category, current.page, 1)
+        }
+        assertEquals(expected, forward)
+        assertNull("The last group has an end", position)
+        position = expected.last()
+        val backward = mutableListOf<SymbolPagePosition>()
+        repeat(expected.size) {
+            val current = requireNotNull(position)
+            backward += current
+            position = KeyboardLayout.adjacentSymbolPage(current.category, current.page, -1)
+        }
+        assertEquals(expected.reversed(), backward)
+        assertNull("The first group has a start", position)
+    }
+
     @Test fun browsingKeepsFooterAndDeleteGeometryAndMovesOnlyTheRequestedRail() {
         for ((width, height) in listOf(320f to 256f, 412f to 256f, 900f to 184f)) {
             val letters = KeyboardLayout.cells(width, height, KeyboardPage.LETTERS)
             val symbols = KeyboardLayout.cells(width, height, KeyboardPage.SYMBOLS)
             val moving = KeyboardLayout.cells(width, height, KeyboardPage.SYMBOLS,
-                symbolCategory = 4, symbolScrollRows = .37f, categoryScrollOffset = 8.25f)
+                symbolCategory = 4, symbolPageOffset = 1f, categoryScrollOffset = 8.25f)
             val originalFooter = letters.filter { it.top >= height * .75f }
             val footer = symbols.filter { it.top >= height * .75f && it.viewport == null }
             originalFooter.zip(footer).forEach { (original, actual) ->

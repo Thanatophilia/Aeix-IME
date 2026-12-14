@@ -41,6 +41,7 @@ internal fun KeySpec.longPressChoices(chinese: Boolean = false): List<String> {
 
 /** Key bounds as fractions of the editable key area. */
 internal data class KeyPlacement(val x: Float, val y: Float, val width: Float, val height: Float)
+internal data class SymbolPagePosition(val category: Int, val page: Int)
 
 internal object KeyboardLayout {
     // Compact, searchable groups follow the broad set used by established IMEs.
@@ -138,13 +139,13 @@ internal object KeyboardLayout {
         contents: Map<String, KeyContent> = emptyMap(),
         inputType: Int = InputType.TYPE_CLASS_NUMBER,
         symbolCategory: Int = 0,
-        symbolScrollRows: Float = 0f,
+        symbolPageOffset: Float = 0f,
         categoryScrollOffset: Float = 0f,
         numberSymbolOffset: Float? = null
     ): List<KeyCell> {
         if (width <= 0f || height <= 0f) return emptyList()
         val base = when (page) {
-            KeyboardPage.SYMBOLS, KeyboardPage.SYMBOLS_MORE -> symbolCells(width, height, symbolCategory, symbolScrollRows, categoryScrollOffset)
+            KeyboardPage.SYMBOLS, KeyboardPage.SYMBOLS_MORE -> symbolCells(width, height, symbolCategory, symbolPageOffset, categoryScrollOffset)
             KeyboardPage.NUMERIC, KeyboardPage.PHONE -> {
                 val inputClass = inputType and InputType.TYPE_MASK_CLASS
                 val variation = inputType and InputType.TYPE_MASK_VARIATION
@@ -208,15 +209,14 @@ internal object KeyboardLayout {
         }
     }
 
-    // Backspace spans two columns and is vertically inset to keep it broad and low.
-    const val SYMBOL_COLUMNS = 10
-    const val SYMBOL_VISIBLE_ROWS = 3
-    private const val SYMBOL_BACKSPACE_ROW = 2
+    // Wider columns and five closely spaced rows keep symbols broad and low.
+    const val SYMBOL_COLUMNS = 8
+    const val SYMBOL_VISIBLE_ROWS = 5
+    private const val SYMBOL_BACKSPACE_ROW = SYMBOL_VISIBLE_ROWS - 1
     private const val SYMBOL_BACKSPACE_COLUMNS = 2
     private const val SYMBOL_BACKSPACE_COLUMN = SYMBOL_COLUMNS - SYMBOL_BACKSPACE_COLUMNS
-    const val SYMBOL_KEY_HEIGHT_RATIO = .62f
-    private const val SYMBOL_BACKSPACE_HEIGHT_RATIO = .68f
-    private const val SYMBOL_BACKSPACE_SLOT = SYMBOL_BACKSPACE_ROW * SYMBOL_COLUMNS + SYMBOL_BACKSPACE_COLUMN
+    // Each horizontal page keeps the lower-right two cells for the fixed backspace key.
+    const val SYMBOL_PAGE_SLOTS = SYMBOL_COLUMNS * SYMBOL_VISIBLE_ROWS - SYMBOL_BACKSPACE_COLUMNS
     const val CATEGORY_VISIBLE_TABS = 5.25f
     const val NUMBER_VISIBLE_SYMBOLS = 4
 
@@ -226,21 +226,26 @@ internal object KeyboardLayout {
     internal fun symbolRowHeight(height: Float) = (height * .65f) / SYMBOL_VISIBLE_ROWS
     internal fun numberSymbolRowHeight(height: Float) = (height * .75f) / NUMBER_VISIBLE_SYMBOLS
     internal fun maxNumberSymbolRows() = (numberSymbols.size - NUMBER_VISIBLE_SYMBOLS).coerceAtLeast(0).toFloat()
-    internal fun maxSymbolRows(category: Int): Float {
-        val symbolCount = symbolGroups[category].size
-        val occupiedSlots = symbolCount + if (symbolCount > SYMBOL_BACKSPACE_SLOT) SYMBOL_BACKSPACE_COLUMNS else 0
-        val totalRows = (occupiedSlots + SYMBOL_COLUMNS - 1) / SYMBOL_COLUMNS
-        var maxRows = (totalRows - SYMBOL_VISIBLE_ROWS).coerceAtLeast(0)
-        val lastSlot = occupiedSlots - 1
-        if (lastSlot >= 0 && lastSlot % SYMBOL_COLUMNS >= SYMBOL_BACKSPACE_COLUMN &&
-            lastSlot / SYMBOL_COLUMNS - maxRows == SYMBOL_BACKSPACE_ROW) {
-            maxRows++
+    internal fun symbolPageCount(category: Int): Int =
+        ((symbolGroups[category.coerceIn(symbolGroups.indices)].size + SYMBOL_PAGE_SLOTS - 1) /
+            SYMBOL_PAGE_SLOTS).coerceAtLeast(1)
+
+    internal fun maxSymbolPage(category: Int): Float = (symbolPageCount(category) - 1).toFloat()
+
+    internal fun adjacentSymbolPage(category: Int, page: Int, direction: Int): SymbolPagePosition? {
+        val group = category.coerceIn(symbolGroups.indices)
+        val current = page.coerceIn(0, symbolPageCount(group) - 1)
+        return when {
+            direction > 0 && current < symbolPageCount(group) - 1 -> SymbolPagePosition(group, current + 1)
+            direction > 0 && group < symbolGroups.lastIndex -> SymbolPagePosition(group + 1, 0)
+            direction < 0 && current > 0 -> SymbolPagePosition(group, current - 1)
+            direction < 0 && group > 0 -> SymbolPagePosition(group - 1, symbolPageCount(group - 1) - 1)
+            else -> null
         }
-        return maxRows.toFloat()
     }
 
-    /** The header is a short shared rail; symbols scroll continuously inside their own clipped area. */
-    private fun symbolCells(width: Float, height: Float, category: Int, scrollRows: Float, categoryOffset: Float): List<KeyCell> {
+    /** The header is a short shared rail; symbols are shown as horizontal snapped pages. */
+    private fun symbolCells(width: Float, height: Float, category: Int, pageOffset: Float, categoryOffset: Float): List<KeyCell> {
         if (width <= 0f || height <= 0f) return emptyList()
         val group = category.coerceIn(symbolCategories.indices)
         val unit = width / SYMBOL_COLUMNS
@@ -262,16 +267,17 @@ internal object KeyboardLayout {
                 left, 0f, left + tabWidth, headerBottom, categoryViewport(width, height))
         }
         val symbols = symbolGroups[group]
-        val safeRows = scrollRows.coerceIn(0f, maxSymbolRows(group))
-        val deleteHeight = symbolRowHeight * SYMBOL_BACKSPACE_HEIGHT_RATIO
-        val deleteTop = symbolsTop + SYMBOL_BACKSPACE_ROW * symbolRowHeight +
-            (symbolRowHeight - deleteHeight) / 2f
-        for (index in symbols.indices) {
-            val slot = if (index >= SYMBOL_BACKSPACE_SLOT) index + SYMBOL_BACKSPACE_COLUMNS else index
+        val safePage = pageOffset.coerceIn(0f, maxSymbolPage(group)).toInt()
+        val pageStart = safePage * SYMBOL_PAGE_SLOTS
+        val deleteHeight = symbolRowHeight
+        val deleteTop = symbolsTop + SYMBOL_BACKSPACE_ROW * symbolRowHeight
+        for (slot in 0 until SYMBOL_PAGE_SLOTS) {
+            val index = pageStart + slot
+            if (index >= symbols.size) continue
             val column = slot % SYMBOL_COLUMNS
             val row = slot / SYMBOL_COLUMNS
             val left = column * unit
-            val top = symbolsTop + (row - safeRows) * symbolRowHeight
+            val top = symbolsTop + row * symbolRowHeight
             if (top < viewport.bottom - .01f &&
                 top + symbolRowHeight > viewport.top + .01f) {
                 result += KeyCell(KeySpec(symbols[index], KeyAction.TEXT, layoutId = "symbols:$group:TEXT:${symbols[index]}"),

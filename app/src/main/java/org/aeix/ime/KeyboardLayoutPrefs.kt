@@ -147,7 +147,7 @@ internal object KeyboardLayoutPrefs {
 
 }
 
-/** Remembers the last digit/symbol page and the reader's position in each symbol group. */
+/** Remembers the last digit/symbol page and the horizontal page in each symbol group. */
 internal object KeyboardPagePrefs {
     private const val FILE = "keyboard-pages"
     private const val PAGE = "last_non_letter_page"
@@ -182,14 +182,14 @@ internal object KeyboardPagePrefs {
         val key = category.coerceIn(KeyboardLayout.symbolCategories.indices)
         val preferences = context.getSharedPreferences(FILE, Context.MODE_PRIVATE)
         val name = KeyboardLayout.symbolCategories[key]
-        val legacyKey = previousCategories.indexOf(key)
-        return preferences.getString("symbol_scroll_rows_$name", null)?.toFloatOrNull()?.takeIf { it.isFinite() }
-            ?: if (legacyKey >= 0) preferences.getInt("symbol_offset_$legacyKey", 0).coerceAtLeast(0) / 10f else 0f
+        val stored = preferences.getString("symbol_page_$name", null)
+        return stored?.toFloatOrNull()?.takeIf { it.isFinite() }?.toInt()?.coerceAtLeast(0)?.toFloat()
+            ?: 0f
     }
 
     fun rememberSymbolOffset(context: Context, category: Int, offset: Float) {
         val key = category.coerceIn(KeyboardLayout.symbolCategories.indices)
         context.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit()
-            .putString("symbol_scroll_rows_" + KeyboardLayout.symbolCategories[key], offset.coerceAtLeast(0f).toString()).apply()
+            .putString("symbol_page_" + KeyboardLayout.symbolCategories[key], offset.coerceAtLeast(0f).toInt().toString()).apply()
     }
 }

@@ -187,15 +187,15 @@ class KeyboardDeviceTest {
         }
         return category
     }
-    private fun keyboardSymbolOffset(): Float {
-        var offset = -1f
+    private fun keyboardSymbolPage(): Int {
+        var page = -1
         instrumentation.runOnMainSync {
             val view = WindowInspector.getGlobalWindowViews().firstNotNullOfOrNull { root ->
                 findView(root) { it is AeixKeyboardView && it.isShown }
             } as? AeixKeyboardView ?: return@runOnMainSync
-            offset = view.currentSymbolOffset()
+            page = view.currentSymbolPage()
         }
-        return offset
+        return page
     }
     private fun setEditorInputType(inputType: Int) {
         instrumentation.runOnMainSync {
@@ -2094,7 +2094,7 @@ class KeyboardDeviceTest {
         }
     }
 
-    @Test fun symbolGroupsScrollAndSwitchByTapAndSwipe() {
+    @Test fun symbolGroupsPageHorizontallyAndSwitchByTapAndSwipe() {
         EmulatorUi.prepare(device)
         val target = instrumentation.targetContext
         val oldChinese = InputLanguagePrefs.isChinese(target)
@@ -2113,27 +2113,37 @@ class KeyboardDeviceTest {
             tap(.075f, 3)
             awaitKeyboardPage(KeyboardPage.SYMBOLS)
 
-            swipeKeyboard(.05f, .42f, .05f, .12f, steps = 3)
-            assertTrue("A vertical swipe continuously scrolls the current group", keyboardSymbolOffset() > 0f)
+            val finalChinesePage = KeyboardLayout.maxSymbolPage(0).toInt()
+            repeat(finalChinesePage) { expectedPage ->
+                swipeKeyboard(.75f, .33f, .25f, .33f, steps = 5)
+                android.os.SystemClock.sleep(220)
+                assertEquals("A left swipe advances within the current group", expectedPage + 1, keyboardSymbolPage())
+            }
             assertEditor("")
-            screenshot("symbol-group-scrolled")
+            screenshot("symbol-group-last-page")
 
             swipeKeyboard(.35f, .33f, .05f, .33f, steps = 5)
             android.os.SystemClock.sleep(220)
-            assertEquals("A left swipe advances from Chinese punctuation to digits", 1, keyboardSymbolCategory())
+            assertEquals("A left swipe after the final page advances from punctuation to digits", 1,
+                keyboardSymbolCategory())
             tapFraction(.28f, .05f)
             assertEquals(KeyboardPage.SYMBOLS, keyboardPage())
             assertEquals(1, keyboardSymbolCategory())
             tapFraction(.05f, .2f)
             assertEditor("0")
-            tapFraction(.95f, .61f)
+            tapFraction(.95f, .685f)
 
+            repeat(KeyboardLayout.maxSymbolPage(1).toInt()) {
+                swipeKeyboard(.75f, .33f, .25f, .33f, steps = 5)
+                android.os.SystemClock.sleep(220)
+            }
             swipeKeyboard(.35f, .33f, .05f, .33f, steps = 5)
             android.os.SystemClock.sleep(220)
-            assertEquals("A left swipe advances from digits to English", 2, keyboardSymbolCategory())
+            assertEquals("A left swipe after the digits group's last page advances to English", 2,
+                keyboardSymbolCategory())
             tapFraction(.05f, .2f)
             assertEditor(",")
-            tapFraction(.95f, .61f)
+            tapFraction(.95f, .685f)
 
             tapFraction(.66f, .05f)
             assertEquals(3, keyboardSymbolCategory())
@@ -2263,7 +2273,7 @@ class KeyboardDeviceTest {
             assertEquals(KeyboardPage.SYMBOLS, keyboardPage())
             assertEquals(1, keyboardSymbolCategory())
             tapFraction(.05f, .2f) // 0
-            tapFraction(.95f, .61f) // Fixed Backspace
+            tapFraction(.95f, .685f) // Fixed Backspace
             tapFraction(.27f, .875f) // Open the nine-key page.
             assertEquals(KeyboardPage.NUMERIC, keyboardPage())
             screenshot("portrait-numeric")
@@ -2275,7 +2285,7 @@ class KeyboardDeviceTest {
             assertEquals(2, keyboardSymbolCategory())
             screenshot("portrait-symbols-english")
             tapFraction(.05f, .2f) // comma
-            tapFraction(.95f, .61f) // Fixed Backspace
+            tapFraction(.95f, .685f) // Fixed Backspace
             tapFraction(.075f, .875f) // Return to letters
             assertEquals(KeyboardPage.LETTERS, keyboardPage())
             assertEditor(alphabet + "QwQW10")
