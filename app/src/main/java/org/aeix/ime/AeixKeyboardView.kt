@@ -294,7 +294,9 @@ class AeixKeyboardView(context: Context) : View(context) {
             val saved = canvas.save()
             cell.viewport?.let { canvas.clipRect(it.left, it.top, it.right, it.bottom) }
             val key = cell.key
-            val verticalGap = if (page == KeyboardPage.SYMBOLS && key.action in setOf(KeyAction.TEXT, KeyAction.DELETE)) dp(2f) else gap
+            val symbolPickerKey = page == KeyboardPage.SYMBOLS && key.action in setOf(KeyAction.TEXT, KeyAction.DELETE)
+            val horizontalGap = if (symbolPickerKey) dp(3f) else gap
+            val verticalGap = if (symbolPickerKey) dp(7f) else gap
             val pressed = touches.values.any { it.cell.key.id == key.id && !it.consumed }
             val activeShift = key.action == KeyAction.SHIFT && caps
             val activeCategory = key.action == KeyAction.SYMBOL_CATEGORY &&
@@ -318,7 +320,7 @@ class AeixKeyboardView(context: Context) : View(context) {
                 key.action in setOf(KeyAction.TEXT, KeyAction.SPACE, KeyAction.LITERAL, KeyAction.NUMBER_SYMBOL) -> 0xFFFFFFFF.toInt()
                 else -> 0xFFCCD3DD.toInt()
             }
-            rect.set(cell.left + gap, cell.top + verticalGap, cell.right - gap, cell.bottom - verticalGap)
+            rect.set(cell.left + horizontalGap, cell.top + verticalGap, cell.right - horizontalGap, cell.bottom - verticalGap)
             if (key.action != KeyAction.NUMBER_SYMBOL || pressed) canvas.drawRoundRect(rect, dp(7f), dp(7f), paint)
             textPaint.color = if (key.id in conflicts.text) 0xFFC62828.toInt() else 0xFF20242A.toInt()
             val icon = when (key.action) {
@@ -348,7 +350,7 @@ class AeixKeyboardView(context: Context) : View(context) {
                 val symbolLabel = page == KeyboardPage.SYMBOLS && key.action == KeyAction.TEXT
                 val targetTextSize = when {
                     label.length > 2 || '\n' in label -> 14f
-                    symbolLabel -> 18f
+                    symbolLabel -> 19f
                     else -> 22f
                 }
                 textPaint.textSize = minOf(dp(targetTextSize), rect.height() * .7f)

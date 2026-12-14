@@ -88,13 +88,20 @@ class KeyboardLayoutTest {
         assertSame(symbolDelete, firstSymbols.asReversed().first { it.contains(
             (symbolDelete.left + symbolDelete.right) / 2f, (symbolDelete.top + symbolDelete.bottom) / 2f) })
         assertEquals(360f, symbolViewport.right, .01f)
-        assertEquals(270f, symbolDelete.left, .01f)
-        assertEquals(148.8f, symbolDelete.top, .01f)
+        assertEquals(306f, symbolDelete.left, .01f)
+        assertEquals(128f, symbolDelete.top, .01f)
         assertEquals(360f, symbolDelete.right, .01f)
         assertEquals(180f, symbolDelete.bottom, .01f)
-        assertEquals(90f, symbolDelete.right - symbolDelete.left, .01f)
+        assertEquals(54f, symbolDelete.right - symbolDelete.left, .01f)
         assertEquals(KeyboardLayout.symbolRowHeight(240f),
             symbolDelete.bottom - symbolDelete.top, .01f)
+        assertEquals(10, KeyboardLayout.SYMBOL_COLUMNS)
+        assertEquals(3, KeyboardLayout.SYMBOL_VISIBLE_ROWS)
+        assertEquals(28, KeyboardLayout.SYMBOL_PAGE_SLOTS)
+        val lastRowSymbols = firstSymbols.filter { it.key.action == KeyAction.TEXT && it.viewport != null &&
+            it.top >= symbolDelete.top }
+        assertEquals(8, lastRowSymbols.size)
+        assertEquals(288f, lastRowSymbols.maxOf { it.right }, .01f)
         assertEquals(letterMode.right - letterMode.left, symbolBack.right - symbolBack.left, .01f)
         assertEquals(letterEnter.right - letterEnter.left, symbolEnter.right - symbolEnter.left, .01f)
         assertEquals(36f, symbolNumeric.right - symbolNumeric.left, .01f)

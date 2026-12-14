@@ -209,14 +209,12 @@ internal object KeyboardLayout {
         }
     }
 
-    // Wider columns and five closely spaced rows keep symbols broad and low.
-    const val SYMBOL_COLUMNS = 8
-    const val SYMBOL_VISIBLE_ROWS = 5
+    // Match Fcitx5's high-density picker: 28 symbols in a 10 × 3 grid.
+    const val SYMBOL_COLUMNS = 10
+    const val SYMBOL_VISIBLE_ROWS = 3
     private const val SYMBOL_BACKSPACE_ROW = SYMBOL_VISIBLE_ROWS - 1
-    private const val SYMBOL_BACKSPACE_COLUMNS = 2
-    private const val SYMBOL_BACKSPACE_COLUMN = SYMBOL_COLUMNS - SYMBOL_BACKSPACE_COLUMNS
-    // Each horizontal page keeps the lower-right two cells for the fixed backspace key.
-    const val SYMBOL_PAGE_SLOTS = SYMBOL_COLUMNS * SYMBOL_VISIBLE_ROWS - SYMBOL_BACKSPACE_COLUMNS
+    private const val SYMBOL_BACKSPACE_WIDTH_RATIO = .15f
+    const val SYMBOL_PAGE_SLOTS = 28
     const val CATEGORY_VISIBLE_TABS = 5.25f
     const val NUMBER_VISIBLE_SYMBOLS = 4
 
@@ -284,9 +282,9 @@ internal object KeyboardLayout {
                     left, top, left + unit, top + symbolRowHeight, viewport)
             }
         }
-        // Match the wide, low Backspace to two cells in the lower-right corner.
+        // Fcitx5 gives Backspace 15% of the width in the lower-right of the final row.
         result += KeyCell(KeySpec("⌫", KeyAction.DELETE, layoutId = "symbols:DELETE"),
-            SYMBOL_BACKSPACE_COLUMN * unit, deleteTop, width, deleteTop + deleteHeight)
+            width * (1f - SYMBOL_BACKSPACE_WIDTH_RATIO), deleteTop, width, deleteTop + deleteHeight)
         val bottom = listOf(
             KeySpec("返回", KeyAction.ALPHABET, 1.5f, layoutId = "SYMBOLS:BACK"),
             KeySpec(",", KeyAction.COMMA), KeySpec("12\n34", KeyAction.SYMBOLS, layoutId = "SYMBOLS:NUMERIC"),
