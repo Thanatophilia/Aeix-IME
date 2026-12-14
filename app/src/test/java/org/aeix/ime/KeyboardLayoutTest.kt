@@ -35,8 +35,7 @@ class KeyboardLayoutTest {
                     val a = keys[i]; val b = keys[j]
                     val overlaps = minOf(a.visibleRight, b.visibleRight) - maxOf(a.visibleLeft, b.visibleLeft) > .01f &&
                         minOf(a.visibleBottom, b.visibleBottom) - maxOf(a.visibleTop, b.visibleTop) > .01f
-                    if (overlaps) assertTrue("Only symbol cells beneath Backspace may overlap",
-                        symbols && isSymbolBackspaceOverlay(a, b))
+                    assertFalse("${if (symbols) "symbols" else "letters"} overlap ${a.key.label} and ${b.key.label}", overlaps)
                 }
             }
         }
@@ -63,9 +62,7 @@ class KeyboardLayoutTest {
                 for (other in cells.drop(index + 1)) {
                     val overlaps = minOf(cell.visibleRight, other.visibleRight) - maxOf(cell.visibleLeft, other.visibleLeft) > .01f &&
                         minOf(cell.visibleBottom, other.visibleBottom) - maxOf(cell.visibleTop, other.visibleTop) > .01f
-                    if (overlaps) assertTrue("$page overlaps ${cell.key.label} and ${other.key.label}",
-                        page in listOf(KeyboardPage.SYMBOLS, KeyboardPage.SYMBOLS_MORE) &&
-                            isSymbolBackspaceOverlay(cell, other))
+                    assertFalse("$page overlaps ${cell.key.label} and ${other.key.label}", overlaps)
                 }
             }
         }
@@ -80,7 +77,6 @@ class KeyboardLayoutTest {
         assertTrue(firstSymbols.any { it.key.action == KeyAction.ALPHABET && it.key.label == "返回" })
         assertTrue(firstSymbols.any { it.key.action == KeyAction.SYMBOLS && it.key.label == "12\n34" })
         val letterKeys = KeyboardLayout.cells(360f, 240f, KeyboardPage.LETTERS)
-        val letterDelete = letterKeys.single { it.key.action == KeyAction.DELETE }
         val letterMode = letterKeys.first { it.key.action == KeyAction.SYMBOLS }
         val letterEnter = letterKeys.single { it.key.action == KeyAction.ENTER }
         val symbolViewport = firstSymbols.first { it.viewport != null }.viewport!!
@@ -91,32 +87,38 @@ class KeyboardLayoutTest {
         assertSame(symbolDelete, firstSymbols.asReversed().first { it.contains(
             (symbolDelete.left + symbolDelete.right) / 2f, (symbolDelete.top + symbolDelete.bottom) / 2f) })
         assertEquals(360f, symbolViewport.right, .01f)
-        assertEquals(letterDelete.left, symbolDelete.left, .01f)
-        assertEquals(letterDelete.top, symbolDelete.top, .01f)
-        assertEquals(letterDelete.right, symbolDelete.right, .01f)
-        assertEquals(letterDelete.bottom, symbolDelete.bottom, .01f)
-        assertTrue(firstSymbols.filter { it.key.action == KeyAction.TEXT && it.viewport != null }
-            .all { it.right <= symbolDelete.left + .01f })
+        assertEquals(288f, symbolDelete.left, .01f)
+        assertEquals(136.32f, symbolDelete.top, .01f)
+        assertEquals(360f, symbolDelete.right, .01f)
+        assertEquals(171.68f, symbolDelete.bottom, .01f)
+        assertEquals(72f, symbolDelete.right - symbolDelete.left, .01f)
+        assertEquals(KeyboardLayout.symbolRowHeight(240f) * .68f,
+            symbolDelete.bottom - symbolDelete.top, .01f)
         assertEquals(letterMode.right - letterMode.left, symbolBack.right - symbolBack.left, .01f)
         assertEquals(letterEnter.right - letterEnter.left, symbolEnter.right - symbolEnter.left, .01f)
         assertEquals(36f, symbolNumeric.right - symbolNumeric.left, .01f)
-        assertTrue(firstSymbols.filter { it.key.action == KeyAction.TEXT && it.viewport != null }
-            .none { it.left < symbolDelete.right && it.right > symbolDelete.left &&
-                it.top < symbolDelete.bottom && it.bottom > symbolDelete.top })
         KeyboardLayout.symbolGroups.indices.forEach { category ->
             val maxRows = KeyboardLayout.maxSymbolRows(category)
-            listOf(0f, maxRows / 2f, maxRows).distinct().forEach { scrollRows ->
+            val visibleOverTime = mutableSetOf<String>()
+            val steps = (maxRows * 20).toInt().coerceAtLeast(1)
+            (0..steps).map { maxRows * it / steps }.forEach { scrollRows ->
                 val scrolledCells = KeyboardLayout.cells(360f, 240f, KeyboardPage.SYMBOLS,
                     symbolCategory = category, symbolScrollRows = scrollRows)
                 val delete = scrolledCells.single { it.key.action == KeyAction.DELETE }
                 val visibleSymbols = scrolledCells.filter { it.key.action == KeyAction.TEXT && it.viewport != null }
-                assertTrue("Category $category never places a symbol under Backspace while scrolling",
-                    visibleSymbols.all { it.right <= delete.left + .01f })
-                if (scrollRows == maxRows) {
-                    assertTrue("Category $category can scroll its final symbol into view",
-                        visibleSymbols.any { it.key.label == KeyboardLayout.symbolGroups[category].last() })
-                }
+                val underBackspace = visibleSymbols.filter { it.left < delete.right && it.right > delete.left &&
+                    it.top < delete.bottom && it.bottom > delete.top }
+                assertTrue("Category $category overlaps outside Backspace at $scrollRows",
+                    underBackspace.all { isSymbolBackspaceOverlay(it, delete) })
+                visibleOverTime += visibleSymbols.map { it.key.label }
             }
+            assertTrue("Category $category can scroll every symbol into view",
+                visibleOverTime.containsAll(KeyboardLayout.symbolGroups[category]))
+            val finalCells = KeyboardLayout.cells(360f, 240f, KeyboardPage.SYMBOLS,
+                symbolCategory = category, symbolScrollRows = maxRows)
+            assertTrue("Category $category can scroll its final symbol into view",
+                finalCells.any { it.key.action == KeyAction.TEXT &&
+                    it.key.label == KeyboardLayout.symbolGroups[category].last() })
         }
         assertTrue(KeyboardLayout.cells(360f, 240f, KeyboardPage.SYMBOLS, symbolCategory = 2)
             .any { it.key.label == "@" })
@@ -405,19 +407,14 @@ class KeyboardLayoutTest {
         assertEquals(1344, KeyboardHeightPrefs.heightPx(1920, 70, KeyboardHeightPrefs.MAX_LANDSCAPE_PERCENT))
     }
 
-    private fun isSymbolBackspaceOverlay(a: KeyCell, b: KeyCell): Boolean {
-        val backspace = when {
-            a.key.action == KeyAction.DELETE -> a
-            b.key.action == KeyAction.DELETE -> b
-            else -> return false
-        }
-        val symbol = if (backspace === a) b else a
-        if (symbol.key.action != KeyAction.TEXT || symbol.viewport == null) return false
-        val overlapLeft = maxOf(a.visibleLeft, b.visibleLeft)
-        val overlapTop = maxOf(a.visibleTop, b.visibleTop)
-        val overlapRight = minOf(a.visibleRight, b.visibleRight)
-        val overlapBottom = minOf(a.visibleBottom, b.visibleBottom)
+    private fun isSymbolBackspaceOverlay(symbol: KeyCell, backspace: KeyCell): Boolean {
+        if (symbol.key.action != KeyAction.TEXT || symbol.viewport == null || backspace.key.action != KeyAction.DELETE) return false
+        val overlapLeft = maxOf(symbol.visibleLeft, backspace.visibleLeft)
+        val overlapTop = maxOf(symbol.visibleTop, backspace.visibleTop)
+        val overlapRight = minOf(symbol.visibleRight, backspace.visibleRight)
+        val overlapBottom = minOf(symbol.visibleBottom, backspace.visibleBottom)
         return overlapLeft >= backspace.left - .01f && overlapTop >= backspace.top - .01f &&
             overlapRight <= backspace.right + .01f && overlapBottom <= backspace.bottom + .01f
     }
+
 }

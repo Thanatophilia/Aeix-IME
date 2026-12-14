@@ -275,7 +275,9 @@ class AeixKeyboardView(context: Context) : View(context) {
         val saved = canvas.save()
         canvas.clipRect(viewport.left, viewport.top, viewport.right, viewport.bottom)
         canvas.translate(offset, 0f)
-        drawKey(canvas, cell.copy(viewport = null))
+        val keyHeight = cell.bottom - cell.top
+        val inset = keyHeight * (1f - KeyboardLayout.SYMBOL_KEY_HEIGHT_RATIO) / 2f
+        drawKey(canvas, cell.copy(top = cell.top + inset, bottom = cell.bottom - inset, viewport = null))
         canvas.restoreToCount(saved)
     }
     private fun drawKey(canvas: Canvas, cell: KeyCell) {
@@ -332,7 +334,13 @@ class AeixKeyboardView(context: Context) : View(context) {
                     else -> key.label
                 }
                 textPaint.color = if (activeCategory) AeixUi.ACCENT else textPaint.color
-                textPaint.textSize = minOf(dp(if (label.length > 2 || '\n' in label) 14f else 22f), rect.height() * .7f)
+                val symbolLabel = page == KeyboardPage.SYMBOLS && key.action == KeyAction.TEXT
+                val targetTextSize = when {
+                    label.length > 2 || '\n' in label -> 14f
+                    symbolLabel -> 18f
+                    else -> 22f
+                }
+                textPaint.textSize = minOf(dp(targetTextSize), rect.height() * .7f)
                 val maxTextWidth = (rect.width() - dp(6f)).coerceAtLeast(1f)
                 val lines = label.split('\n')
                 val textWidth = lines.maxOfOrNull { textPaint.measureText(it) } ?: 0f

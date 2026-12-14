@@ -208,11 +208,15 @@ internal object KeyboardLayout {
         }
     }
 
-    // The fixed Backspace occupies the rightmost 1.5 letter-key units. Keep the
-    // symbol grid in the remaining content rail so every symbol stays visible
-    // and the following symbols naturally continue on the next row.
-    const val SYMBOL_COLUMNS = 9
+    // Backspace spans two columns and is vertically inset to keep it broad and low.
+    const val SYMBOL_COLUMNS = 10
     const val SYMBOL_VISIBLE_ROWS = 3
+    private const val SYMBOL_BACKSPACE_ROW = 2
+    private const val SYMBOL_BACKSPACE_COLUMNS = 2
+    private const val SYMBOL_BACKSPACE_COLUMN = SYMBOL_COLUMNS - SYMBOL_BACKSPACE_COLUMNS
+    const val SYMBOL_KEY_HEIGHT_RATIO = .62f
+    private const val SYMBOL_BACKSPACE_HEIGHT_RATIO = .68f
+    private const val SYMBOL_BACKSPACE_SLOT = SYMBOL_BACKSPACE_ROW * SYMBOL_COLUMNS + SYMBOL_BACKSPACE_COLUMN
     const val CATEGORY_VISIBLE_TABS = 5.25f
     const val NUMBER_VISIBLE_SYMBOLS = 4
 
@@ -222,16 +226,24 @@ internal object KeyboardLayout {
     internal fun symbolRowHeight(height: Float) = (height * .65f) / SYMBOL_VISIBLE_ROWS
     internal fun numberSymbolRowHeight(height: Float) = (height * .75f) / NUMBER_VISIBLE_SYMBOLS
     internal fun maxNumberSymbolRows() = (numberSymbols.size - NUMBER_VISIBLE_SYMBOLS).coerceAtLeast(0).toFloat()
-    internal fun maxSymbolRows(category: Int) =
-        (((symbolGroups[category].size + SYMBOL_COLUMNS - 1) / SYMBOL_COLUMNS) - SYMBOL_VISIBLE_ROWS).coerceAtLeast(0).toFloat()
+    internal fun maxSymbolRows(category: Int): Float {
+        val symbolCount = symbolGroups[category].size
+        val occupiedSlots = symbolCount + if (symbolCount > SYMBOL_BACKSPACE_SLOT) SYMBOL_BACKSPACE_COLUMNS else 0
+        val totalRows = (occupiedSlots + SYMBOL_COLUMNS - 1) / SYMBOL_COLUMNS
+        var maxRows = (totalRows - SYMBOL_VISIBLE_ROWS).coerceAtLeast(0)
+        val lastSlot = occupiedSlots - 1
+        if (lastSlot >= 0 && lastSlot % SYMBOL_COLUMNS >= SYMBOL_BACKSPACE_COLUMN &&
+            lastSlot / SYMBOL_COLUMNS - maxRows == SYMBOL_BACKSPACE_ROW) {
+            maxRows++
+        }
+        return maxRows.toFloat()
+    }
 
     /** The header is a short shared rail; symbols scroll continuously inside their own clipped area. */
     private fun symbolCells(width: Float, height: Float, category: Int, scrollRows: Float, categoryOffset: Float): List<KeyCell> {
         if (width <= 0f || height <= 0f) return emptyList()
         val group = category.coerceIn(symbolCategories.indices)
-        val fixedUnit = width / 10f
-        val contentRight = width - 1.5f * fixedUnit
-        val unit = contentRight / SYMBOL_COLUMNS
+        val unit = width / SYMBOL_COLUMNS
         val viewport = symbolViewport(width, height)
         val headerBottom = viewport.top
         val symbolsTop = viewport.top
@@ -251,22 +263,24 @@ internal object KeyboardLayout {
         }
         val symbols = symbolGroups[group]
         val safeRows = scrollRows.coerceIn(0f, maxSymbolRows(group))
-        val baseRow = safeRows.toInt()
-        val partialRow = safeRows - baseRow
-        for (row in 0..SYMBOL_VISIBLE_ROWS) for (column in 0 until SYMBOL_COLUMNS) {
-            val sourceRow = baseRow + row
-            val index = sourceRow * SYMBOL_COLUMNS + column
+        val deleteHeight = symbolRowHeight * SYMBOL_BACKSPACE_HEIGHT_RATIO
+        val deleteTop = symbolsTop + SYMBOL_BACKSPACE_ROW * symbolRowHeight +
+            (symbolRowHeight - deleteHeight) / 2f
+        for (index in symbols.indices) {
+            val slot = if (index >= SYMBOL_BACKSPACE_SLOT) index + SYMBOL_BACKSPACE_COLUMNS else index
+            val column = slot % SYMBOL_COLUMNS
+            val row = slot / SYMBOL_COLUMNS
             val left = column * unit
-            symbols.getOrNull(index)?.let { label ->
-                val top = symbolsTop + (row - partialRow) * symbolRowHeight
-                if (top < viewport.bottom - .01f) result += KeyCell(KeySpec(label, KeyAction.TEXT, layoutId = "symbols:$group:TEXT:$label"),
+            val top = symbolsTop + (row - safeRows) * symbolRowHeight
+            if (top < viewport.bottom - .01f &&
+                top + symbolRowHeight > viewport.top + .01f) {
+                result += KeyCell(KeySpec(symbols[index], KeyAction.TEXT, layoutId = "symbols:$group:TEXT:${symbols[index]}"),
                     left, top, left + unit, top + symbolRowHeight, viewport)
             }
         }
-        // The grid ends before the fixed-size Backspace rail; nothing is hidden
-        // beneath the fixed control.
+        // Match the wide, low Backspace to two cells in the lower-right corner.
         result += KeyCell(KeySpec("⌫", KeyAction.DELETE, layoutId = "symbols:DELETE"),
-            width - 1.5f * fixedUnit, height * .50f, width, bottomTop)
+            SYMBOL_BACKSPACE_COLUMN * unit, deleteTop, width, deleteTop + deleteHeight)
         val bottom = listOf(
             KeySpec("返回", KeyAction.ALPHABET, 1.5f, layoutId = "SYMBOLS:BACK"),
             KeySpec(",", KeyAction.COMMA), KeySpec("12\n34", KeyAction.SYMBOLS, layoutId = "SYMBOLS:NUMERIC"),
