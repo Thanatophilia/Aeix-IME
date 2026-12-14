@@ -12,20 +12,28 @@ internal object KeyboardLayoutPrefs {
     const val LANDSCAPE_KEY = "custom_layout_landscape"
     const val CONTENT_KEY = "custom_key_contents"
 
-    private fun migrateKeyId(id: String): String {
+    internal fun migrateKeyId(id: String): String {
         if (id.startsWith("numeric:TEXT:") || id.startsWith("phone:TEXT:")) {
             val label = id.substringAfter(":TEXT:")
             if (label.length == 1 && label[0].isDigit()) return "number:TEXT:$label"
             return id
         }
         var legacyGroup: Int? = null
+        var storedCategory: String? = null
         val label = when {
             id.startsWith("symbols:TEXT:") -> id.removePrefix("symbols:TEXT:")
             id.startsWith("symbols-more:TEXT:") -> id.removePrefix("symbols-more:TEXT:")
             else -> {
-                val match = Regex("""^symbols:(\d+):TEXT:(.+)$""").matchEntire(id) ?: return id
-                legacyGroup = match.groupValues[1].toIntOrNull()
-                match.groupValues[2]
+                if (!id.startsWith("symbols:")) return id
+                val separator = id.indexOf(":TEXT:", startIndex = "symbols:".length)
+                if (separator < 0) return id
+                storedCategory = id.substring("symbols:".length, separator)
+                legacyGroup = storedCategory.toIntOrNull()
+                if (legacyGroup == null) {
+                    val category = KeyboardPagePrefs.migratedCategoryName(storedCategory)
+                    return "symbols:$category:TEXT:${id.substring(separator + ":TEXT:".length)}"
+                }
+                id.substring(separator + ":TEXT:".length)
             }
         }
         val previousCategories = listOf(
@@ -36,11 +44,11 @@ internal object KeyboardLayoutPrefs {
         val legacyCategoryNames = listOf("中文", "序号", "英文", "片假", "数学")
         val mappedGroup = legacyGroup?.let { index ->
             val previousName = previousCategories.getOrNull(index)
-            val candidateNames = if (previousName == "常用") listOf("杂项", previousName)
+            val candidateNames = if (previousName == "常用") listOf("杂项")
                 else listOfNotNull(previousName, legacyCategoryNames.getOrNull(index))
             candidateNames
                 .firstNotNullOfOrNull { name ->
-                    KeyboardLayout.symbolCategories.indexOf(name).takeIf { group ->
+                    KeyboardLayout.symbolCategories.indexOf(KeyboardPagePrefs.migratedCategoryName(name)).takeIf { group ->
                         group >= 0 && label in KeyboardLayout.symbolGroups[group]
                     }
                 }
@@ -189,6 +197,26 @@ internal object KeyboardPagePrefs {
             }
             edit.remove("symbol_page_常用").putInt(CATEGORY_VERSION, 1).apply()
         }
+        if (preferences.getInt(CATEGORY_VERSION, 0) < 2) {
+            val oldName = preferences.getString("symbol_category_name", null)
+                ?: previousCategoryNames.getOrNull(preferences.getInt(CATEGORY, -1))
+            val migratedName = oldName?.let(::migratedCategoryName)
+            val edit = preferences.edit()
+            if (oldName != null && migratedName != oldName) {
+                val oldOffset = preferences.getString("symbol_page_$oldName", null)
+                if (oldOffset != null) edit.putString("symbol_page_$migratedName", oldOffset)
+                val migratedCategory = KeyboardLayout.symbolCategories.indexOf(migratedName)
+                if (migratedCategory >= 0) {
+                    edit.putString("symbol_category_name", migratedName)
+                        .putInt(CATEGORY, migratedCategory)
+                }
+            }
+            val fractionOffset = preferences.getString("symbol_page_分数", null)
+            if (preferences.getString("symbol_page_数学", null) == null && fractionOffset != null) {
+                edit.putString("symbol_page_数学", fractionOffset)
+            }
+            edit.putInt(CATEGORY_VERSION, 2).apply()
+        }
     }
 
     fun lastPage(context: Context): KeyboardPage = runCatching {
@@ -203,13 +231,16 @@ internal object KeyboardPagePrefs {
     }
 
     private val previousCategoryNames = listOf("中文", "序号", "英文", "片假", "数学")
+    internal fun migratedCategoryName(name: String): String = when (name) {
+        "数字" -> "序号"
+        "图形" -> "几何"
+        "其他" -> "杂项"
+        "分数" -> "数学"
+        "星形", "爱心", "天气", "装饰", "棋牌" -> "图案"
+        else -> name
+    }
     private fun categoryIndex(name: String): Int {
-        val migratedName = when (name) {
-            "数字" -> "序号"
-            "图形" -> "几何"
-            "其他" -> "杂项"
-            else -> name
-        }
+        val migratedName = migratedCategoryName(name)
         return KeyboardLayout.symbolCategories.indexOf(migratedName)
             .takeIf { it >= 0 } ?: SymbolCatalog.COMMON_CATEGORY_INDEX
     }

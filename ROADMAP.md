@@ -15,7 +15,7 @@ Build an Android input method with an independent, customizable keyboard fronten
 - Keep the idle toolbar and active candidate row in the same permanent top-bar slot. The preedit remains a separate floating popup above that area.
 - Validate behavior on real Android IME windows, in portrait and landscape, with gesture and three-button navigation.
 
-## Current baseline: v0.8.20
+## Current baseline: v0.8.21
 
 The previous tagged release is v0.2.3. The current implementation redesigns the expanded candidate page as a scrollable browser over Rime's full candidate sequence.
 
@@ -32,6 +32,10 @@ The previous tagged release is v0.2.3. The current implementation redesigns the 
 - The idle toolbar has Aeix's own set of Emoji, clipboard, input mode, text editing, secondary menu, and hide-keyboard actions. The secondary menu contains settings and layout editing.
 - Emoji data is bundled and offline. Recent emoji are local preferences. Text clipboard history is bounded to the running IME service session and disabled for password editors.
 - Tool panels occupy the existing key area and retain editor focus and geometry. Inserting text and changing input mode are serialized with active Rime composition.
+
+## v0.8.21: fewer symbol categories and clipped numeric rail
+
+The symbol picker has 22 categories. Fractions share the Mathematics category; Stars, Hearts, Weather, Decoration, and Chess/Cards share Patterns. All existing symbols remain available, and saved category selections and custom key content migrate by name. Recent and Common remain the first two categories. The numeric and phone symbol rails clip their scrolling content to the same inset rounded rectangle used for the white background, keeping partial glyphs and pressed highlights out of the surrounding gaps.
 
 ## v0.8.20: recent and common symbols
 

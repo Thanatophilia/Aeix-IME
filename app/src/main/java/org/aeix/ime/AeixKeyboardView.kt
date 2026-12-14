@@ -2,6 +2,7 @@ package org.aeix.ime
 
 import android.content.Context
 import android.graphics.Canvas
+import android.graphics.Path
 import android.graphics.Paint
 import android.graphics.RectF
 import android.widget.OverScroller
@@ -253,13 +254,25 @@ class AeixKeyboardView(context: Context) : View(context) {
             canvas.drawRoundRect(viewport.left + gap, viewport.top + gap, viewport.right - gap, viewport.bottom - gap, dp(7f), dp(7f), paint)
         } else if (page == KeyboardPage.NUMERIC || page == KeyboardPage.PHONE) {
             val rail = KeyboardLayout.numberViewport(width.toFloat(), height.toFloat())
+            val railBounds = RectF(rail.left + gap, rail.top + gap, rail.right - gap, rail.bottom - gap)
+            val radius = dp(7f)
             paint.color = 0xFFFFFFFF.toInt()
-            canvas.drawRoundRect(rail.left + gap, rail.top + gap, rail.right - gap, rail.bottom - gap, dp(7f), dp(7f), paint)
+            canvas.drawRoundRect(railBounds, radius, radius, paint)
+            val clip = Path().apply {
+                addRoundRect(railBounds, radius, radius, Path.Direction.CW)
+            }
+            val saved = canvas.save()
+            canvas.clipPath(clip)
+            cells.filter { it.key.action == KeyAction.NUMBER_SYMBOL }.forEach { drawKey(canvas, it) }
+            canvas.restoreToCount(saved)
+            cells.filterNot { it.key.action == KeyAction.NUMBER_SYMBOL }.forEach { drawKey(canvas, it) }
+        } else {
+            cells.forEach { drawKey(canvas, it) }
         }
-        cells.forEach { cell ->
+        if (page == KeyboardPage.SYMBOLS) cells.forEach { cell ->
             if (page == KeyboardPage.SYMBOLS && cell.key.action == KeyAction.TEXT && cell.viewport != null) {
                 drawSymbolPageCell(canvas, cell, pageDragX)
-            } else if (page != KeyboardPage.SYMBOLS) drawKey(canvas, cell)
+            }
         }
         if (page == KeyboardPage.SYMBOLS && pageDragX != 0f) {
             val viewport = KeyboardLayout.symbolViewport(width.toFloat(), height.toFloat())

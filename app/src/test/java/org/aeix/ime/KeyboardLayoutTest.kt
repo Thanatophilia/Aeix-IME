@@ -5,6 +5,24 @@ import org.junit.Test
 import android.text.InputType
 
 class KeyboardLayoutTest {
+    @Test fun simplifiedSymbolGroupsKeepFractionsAndArtworkSymbolsAndMigrateOldNames() {
+        assertEquals(22, KeyboardLayout.symbolCategories.size)
+        assertFalse(KeyboardLayout.symbolCategories.contains("分数"))
+        assertFalse(listOf("星形", "爱心", "天气", "装饰", "棋牌").any {
+            it in KeyboardLayout.symbolCategories
+        })
+        val groups = KeyboardLayout.symbolCategories.zip(KeyboardLayout.symbolGroups).toMap()
+        assertTrue(groups.getValue("数学").containsAll(listOf("½", "⅓", "¾", "√")))
+        assertTrue(groups.getValue("图案").containsAll(listOf("★", "♡", "☀", "❀", "♠", "⚅")))
+        assertEquals("数学", KeyboardPagePrefs.migratedCategoryName("分数"))
+        assertEquals("图案", KeyboardPagePrefs.migratedCategoryName("星形"))
+        assertEquals("symbols:数学:TEXT:½", KeyboardLayoutPrefs.migrateKeyId("symbols:分数:TEXT:½"))
+        assertEquals("symbols:图案:TEXT:★", KeyboardLayoutPrefs.migrateKeyId("symbols:星形:TEXT:★"))
+        assertEquals("symbols:常用:TEXT:，", KeyboardLayoutPrefs.migrateKeyId("symbols:常用:TEXT:，"))
+        assertEquals("symbols:最近:TEXT:😀", KeyboardLayoutPrefs.migrateKeyId("symbols:最近:TEXT:😀"))
+        assertEquals("symbols:图案:TEXT:★", KeyboardLayoutPrefs.migrateKeyId("symbols:12:TEXT:★"))
+    }
+
     @Test fun candidateBatchPreservesTextCommentsAndWhetherMoreItemsRemain() {
         val batch = RimeCandidateBatch.parse(arrayOf("1", "你好", "名词", "你", ""))
         assertEquals(listOf(RimeCandidate("你好", "名词"), RimeCandidate("你", "")), batch.candidates)
@@ -77,9 +95,8 @@ class KeyboardLayoutTest {
         val groupsByName = KeyboardLayout.symbolCategories.zip(KeyboardLayout.symbolGroups).toMap()
         assertTrue(groupsByName.getValue("序号").contains("①"))
         assertTrue(groupsByName.getValue("上下标").contains("₀"))
-        assertTrue(groupsByName.getValue("星形").contains("★"))
-        assertTrue(groupsByName.getValue("爱心").contains("♡"))
-        assertTrue(groupsByName.getValue("天气").contains("☀"))
+        assertTrue(groupsByName.getValue("数学").contains("½"))
+        assertTrue(groupsByName.getValue("图案").containsAll(listOf("★", "♡", "☀")))
         assertTrue(groupsByName.getValue("常用").containsAll(listOf("，", "。", "@", "#", "?", "/", "_")))
         assertTrue(groupsByName.getValue("常用").none { it in listOf("©", "™", "☢") })
         assertTrue(groupsByName.getValue("杂项").containsAll(listOf("©", "™", "☢")))
@@ -249,7 +266,7 @@ class KeyboardLayoutTest {
             assertEquals(footer.map { it.key.id }, moving.filter { it.viewport == null && it.top >= height * .75f }.map { it.key.id })
             assertEquals(symbols.single { it.key.action == KeyAction.DELETE }, moving.single { it.key.action == KeyAction.DELETE })
             assertTrue(moving.any { it.key.action == KeyAction.SYMBOL_CATEGORY && it.key.label == "箭头" })
-            assertTrue(KeyboardLayout.symbolCategories.size >= 24)
+            assertEquals(22, KeyboardLayout.symbolCategories.size)
             assertTrue(KeyboardLayout.symbolGroups.flatten().all { it.codePointCount(0, it.length) == 1 })
             val rail = KeyboardLayout.cells(width, height, KeyboardPage.NUMERIC, numberSymbolOffset = .4f)
             assertEquals(KeyboardLayout.numberSymbolRowHeight(height) * -.4f, rail.first { it.key.action == KeyAction.NUMBER_SYMBOL }.top, .01f)

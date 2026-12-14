@@ -1,6 +1,9 @@
 package org.aeix.ime
 
 import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Color
 import android.text.InputType
 import android.view.MotionEvent
 import androidx.test.platform.app.InstrumentationRegistry
@@ -9,6 +12,71 @@ import org.junit.Test
 
 /** Verifies horizontal symbol pages, category handoff, and the independent numeric rail. */
 class KeyboardScrollDeviceTest {
+    @Test fun numericSymbolsStayInsideTheInsetRailWhileScrolling() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val context = instrumentation.targetContext
+        instrumentation.runOnMainSync {
+            val view = AeixKeyboardView(context)
+            val density = context.resources.displayMetrics.density
+            val types = listOf(InputType.TYPE_CLASS_NUMBER, InputType.TYPE_CLASS_PHONE,
+                InputType.TYPE_CLASS_DATETIME or InputType.TYPE_DATETIME_VARIATION_DATE)
+            for ((width, height) in listOf(600 to 800, 1000 to 360)) {
+                view.layout(0, 0, width, height)
+                val rail = KeyboardLayout.numberViewport(width.toFloat(), height.toFloat())
+                val gap = 2.5f * density
+                val radius = 7f * density
+                val left = gap
+                val right = rail.right - gap
+                val top = gap
+                val bottom = rail.bottom - gap
+                fun drawAndCheck() {
+                    val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+                    view.draw(Canvas(bitmap))
+                    try {
+                        var glyphPixels = 0
+                        for (y in 0 until rail.bottom.toInt()) for (x in 0 until rail.right.toInt()) {
+                            val pixel = bitmap.getPixel(x, y)
+                            if (Color.red(pixel) >= 180 || Color.green(pixel) >= 180 || Color.blue(pixel) >= 180) continue
+                            glyphPixels++
+                            val px = x + .5f
+                            val py = y + .5f
+                            val nearX = px.coerceIn(left + radius, right - radius)
+                            val nearY = py.coerceIn(top + radius, bottom - radius)
+                            val distance = (px - nearX) * (px - nearX) + (py - nearY) * (py - nearY)
+                            val withinBounds = px >= left - .75f && px <= right + .75f &&
+                                py >= top - .75f && py <= bottom + .75f
+                            assertTrue("Scrolled symbol pixel at ($x,$y) escaped the white rail",
+                                withinBounds && distance <= (radius + .75f) * (radius + .75f))
+                        }
+                        assertTrue("The scrolling rail still renders symbols", glyphPixels > 0)
+                    } finally {
+                        bitmap.recycle()
+                    }
+                }
+                var stamp = android.os.SystemClock.uptimeMillis()
+                fun event(action: Int, x: Float, y: Float) {
+                    val motion = MotionEvent.obtain(stamp, stamp + 16, action, x, y, 0)
+                    view.onTouchEvent(motion)
+                    motion.recycle()
+                    stamp += 16
+                }
+                for (inputType in types) for (fraction in listOf(.4f, .48f, .56f, .64f)) {
+                    view.resetForEditor("发送", inputType)
+                    val x = rail.right / 2f
+                    val y = rail.bottom / 2f
+                    event(MotionEvent.ACTION_DOWN, x, y)
+                    val scrollDistance = maxOf(KeyboardLayout.numberSymbolRowHeight(height.toFloat()) * fraction,
+                        2f * android.view.ViewConfiguration.get(context).scaledTouchSlop)
+                    event(MotionEvent.ACTION_MOVE, x, y - scrollDistance)
+                    drawAndCheck()
+                    event(MotionEvent.ACTION_CANCEL, x, y)
+                    drawAndCheck()
+                }
+                view.onCancelPendingInputEvents()
+            }
+        }
+    }
+
     @Test fun symbolPagesSwipeHorizontallyAndContinueIntoTheNextCategory() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val context = instrumentation.targetContext
