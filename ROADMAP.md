@@ -37,6 +37,14 @@ The previous tagged release is v0.2.3. The current implementation redesigns the 
 
 The symbol page now uses a compact, horizontally scrollable category rail on one shared background. Eighteen categories cover punctuation, brackets, digits, sequences, mathematics, Greek, units, currency, arrows, shapes, pinyin, Zhuyin, kana, Korean, music, and miscellaneous marks. The separate symbol area scrolls continuously vertically and follows horizontal drags into the adjacent category; Backspace and the original footer remain fixed. The numeric page shows several independently tappable symbols in a continuously scrolling left rail, without arrows. Its seven-key footer gives 0 exactly the width and horizontal bounds of the 2/5/8 column, with the other six keys sharing the remaining width. Existing category and scroll preferences are migrated. This follows CyIME's scrolling and grouping approach while retaining the owner's Aeix layout requirements.
 
+## Current review: horizontal symbol pages and compact spacing
+
+The symbol area now pages horizontally within each category. Swiping after the final page opens the next category's first page; swiping back from the first page opens the preceding category's final page. Header tabs retain their own horizontal scrolling and selecting a tab opens that category at its first page. Vertical drags over the symbols cancel selection without scrolling or committing a symbol.
+
+Following the owner's request for wider, flatter keys, the symbol grid uses eight columns and five rows. Each page holds up to 38 symbols, with the final two slots reserved for a fixed Backspace. Symbol and Backspace cells share the same row height and 2dp vertical inset; the old large percentage-based blank space is removed. The letter-size footer and the numeric page keep their existing geometry. A thin progress strip indicates the current page within the group.
+
+Source compilation, Android-test compilation, and all 34 JVM unit tests passed in run 49216594773. The unit tests cover symbol completeness, fixed-control geometry, Backspace exclusion, and forward/reverse traversal across category boundaries. This check-only run generated no APK. The shared folder contains two layout renders for review; these are previews, not device screenshots. Real touch/animation verification is pending the approved APK build.
+
 ## v0.8.18: fixed key sizes across symbol and numeric pages
 
 Symbol and numeric pages preserve the letter page's 1.5-unit Return, Enter, and Backspace geometry, then fit content into the remaining space. The symbol grid spans the full content width with Backspace layered over its lower-right corner. Numeric-page 0 stays centered and matches the middle digit column. The symbol-page 12/34 shortcut draws each digit into a consistent two-column grid.
