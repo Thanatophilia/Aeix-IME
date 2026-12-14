@@ -95,11 +95,29 @@ class KeyboardLayoutTest {
         assertEquals(letterDelete.top, symbolDelete.top, .01f)
         assertEquals(letterDelete.right, symbolDelete.right, .01f)
         assertEquals(letterDelete.bottom, symbolDelete.bottom, .01f)
+        assertTrue(firstSymbols.filter { it.key.action == KeyAction.TEXT && it.viewport != null }
+            .all { it.right <= symbolDelete.left + .01f })
         assertEquals(letterMode.right - letterMode.left, symbolBack.right - symbolBack.left, .01f)
         assertEquals(letterEnter.right - letterEnter.left, symbolEnter.right - symbolEnter.left, .01f)
         assertEquals(36f, symbolNumeric.right - symbolNumeric.left, .01f)
-        assertTrue(firstSymbols.any { it.key.action == KeyAction.TEXT && it.viewport != null &&
-            it.left >= symbolDelete.left && it.top >= symbolDelete.top && it.bottom <= symbolDelete.bottom })
+        assertTrue(firstSymbols.filter { it.key.action == KeyAction.TEXT && it.viewport != null }
+            .none { it.left < symbolDelete.right && it.right > symbolDelete.left &&
+                it.top < symbolDelete.bottom && it.bottom > symbolDelete.top })
+        KeyboardLayout.symbolGroups.indices.forEach { category ->
+            val maxRows = KeyboardLayout.maxSymbolRows(category)
+            listOf(0f, maxRows / 2f, maxRows).distinct().forEach { scrollRows ->
+                val scrolledCells = KeyboardLayout.cells(360f, 240f, KeyboardPage.SYMBOLS,
+                    symbolCategory = category, symbolScrollRows = scrollRows)
+                val delete = scrolledCells.single { it.key.action == KeyAction.DELETE }
+                val visibleSymbols = scrolledCells.filter { it.key.action == KeyAction.TEXT && it.viewport != null }
+                assertTrue("Category $category never places a symbol under Backspace while scrolling",
+                    visibleSymbols.all { it.right <= delete.left + .01f })
+                if (scrollRows == maxRows) {
+                    assertTrue("Category $category can scroll its final symbol into view",
+                        visibleSymbols.any { it.key.label == KeyboardLayout.symbolGroups[category].last() })
+                }
+            }
+        }
         assertTrue(KeyboardLayout.cells(360f, 240f, KeyboardPage.SYMBOLS, symbolCategory = 2)
             .any { it.key.label == "@" })
         assertTrue(KeyboardLayout.cells(360f, 240f, KeyboardPage.SYMBOLS, symbolCategory = 3)

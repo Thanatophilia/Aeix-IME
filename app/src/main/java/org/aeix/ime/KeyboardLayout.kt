@@ -208,7 +208,10 @@ internal object KeyboardLayout {
         }
     }
 
-    const val SYMBOL_COLUMNS = 10
+    // The fixed Backspace occupies the rightmost 1.5 letter-key units. Keep the
+    // symbol grid in the remaining content rail so every symbol stays visible
+    // and the following symbols naturally continue on the next row.
+    const val SYMBOL_COLUMNS = 9
     const val SYMBOL_VISIBLE_ROWS = 3
     const val CATEGORY_VISIBLE_TABS = 5.25f
     const val NUMBER_VISIBLE_SYMBOLS = 4
@@ -226,7 +229,9 @@ internal object KeyboardLayout {
     private fun symbolCells(width: Float, height: Float, category: Int, scrollRows: Float, categoryOffset: Float): List<KeyCell> {
         if (width <= 0f || height <= 0f) return emptyList()
         val group = category.coerceIn(symbolCategories.indices)
-        val unit = width / 10f
+        val fixedUnit = width / 10f
+        val contentRight = width - 1.5f * fixedUnit
+        val unit = contentRight / SYMBOL_COLUMNS
         val viewport = symbolViewport(width, height)
         val headerBottom = viewport.top
         val symbolsTop = viewport.top
@@ -258,9 +263,10 @@ internal object KeyboardLayout {
                     left, top, left + unit, top + symbolRowHeight, viewport)
             }
         }
-        // The full symbol grid continues behind the fixed-size Backspace key.
+        // The grid ends before the fixed-size Backspace rail; nothing is hidden
+        // beneath the fixed control.
         result += KeyCell(KeySpec("⌫", KeyAction.DELETE, layoutId = "symbols:DELETE"),
-            width - 1.5f * unit, height * .50f, width, bottomTop)
+            width - 1.5f * fixedUnit, height * .50f, width, bottomTop)
         val bottom = listOf(
             KeySpec("返回", KeyAction.ALPHABET, 1.5f, layoutId = "SYMBOLS:BACK"),
             KeySpec(",", KeyAction.COMMA), KeySpec("12\n34", KeyAction.SYMBOLS, layoutId = "SYMBOLS:NUMERIC"),
