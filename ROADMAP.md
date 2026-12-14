@@ -15,7 +15,7 @@ Build an Android input method with an independent, customizable keyboard fronten
 - Keep the idle toolbar and active candidate row in the same permanent top-bar slot. The preedit remains a separate floating popup above that area.
 - Validate behavior on real Android IME windows, in portrait and landscape, with gesture and three-button navigation.
 
-## Current baseline: v0.8.19
+## Current baseline: v0.8.20
 
 The previous tagged release is v0.2.3. The current implementation redesigns the expanded candidate page as a scrollable browser over Rime's full candidate sequence.
 
@@ -32,6 +32,10 @@ The previous tagged release is v0.2.3. The current implementation redesigns the 
 - The idle toolbar has Aeix's own set of Emoji, clipboard, input mode, text editing, secondary menu, and hide-keyboard actions. The secondary menu contains settings and layout editing.
 - Emoji data is bundled and offline. Recent emoji are local preferences. Text clipboard history is bounded to the running IME service session and disabled for password editors.
 - Tool panels occupy the existing key area and retain editor focus and geometry. Inserting text and changing input mode are serialized with active Rime composition.
+
+## v0.8.20: recent and common symbols
+
+The symbol rail starts with 最近 and 常用. Symbols selected from the symbol grid move to the front of a local recent list, which keeps up to one page of unique entries. 常用 now contains everyday Chinese punctuation, quotation marks, brackets, and ASCII punctuation. The previous catch-all marks are grouped under 杂项. Existing category and page preferences migrate by category name, including the former 常用 miscellaneous group. AOSP LatinIME's symbol layout provides everyday punctuation, currency, operators, and brackets; Fcitx5 Android's picker records committed symbols in a newest-first list saved through SharedPreferences. Aeix uses those as layout and interaction references, while 最近 reflects the owner's actual selections. Sources: [AOSP LatinIME rowkeys_symbols2.xml](https://android.googlesource.com/platform/packages/inputmethods/LatinIME/+/127336e9f29d69607eab55982324b210279ae8c5/java/res/xml/rowkeys_symbols2.xml) and [Fcitx5 RecentlyUsed.kt](https://github.com/fcitx5-android/fcitx5-android/blob/d9b7dc828954723bc448576522c7ba67ae2ebde4/app/src/main/java/org/fcitx/fcitx5/android/data/RecentlyUsed.kt), [PickerWindow.kt](https://github.com/fcitx5-android/fcitx5-android/blob/d9b7dc828954723bc448576522c7ba67ae2ebde4/app/src/main/java/org/fcitx/fcitx5/android/input/picker/PickerWindow.kt).
 
 ## v0.8.17: continuous symbol browsing and aligned numeric zero
 

@@ -22,6 +22,7 @@ class AeixKeyboardView(context: Context) : View(context) {
     private var caps = false
     private var capsLocked = false
     private var page = KeyboardPage.LETTERS
+    private var recentSymbols = KeyboardPagePrefs.recentSymbols(context)
     private var symbolCategory = KeyboardPagePrefs.category(context)
     private var symbolPageOffset = KeyboardPagePrefs.symbolOffset(context, symbolCategory)
     private var categoryScrollOffset = 0f
@@ -152,6 +153,7 @@ class AeixKeyboardView(context: Context) : View(context) {
         caps = false
         capsLocked = false
         inputType = editorInputType
+        recentSymbols = KeyboardPagePrefs.recentSymbols(context)
         page = KeyboardLayout.pageForInputType(editorInputType)
         symbolCategory = KeyboardPagePrefs.category(context)
         symbolPageOffset = KeyboardPagePrefs.symbolOffset(context, symbolCategory)
@@ -195,6 +197,14 @@ class AeixKeyboardView(context: Context) : View(context) {
     }
     internal fun currentPage() = page
     internal fun currentSymbolCategory() = symbolCategory
+    internal fun refreshRecentSymbols() {
+        recentSymbols = KeyboardPagePrefs.recentSymbols(context)
+        if (page == KeyboardPage.SYMBOLS && symbolCategory == SymbolCatalog.RECENT_CATEGORY_INDEX) {
+            symbolPageOffset = 0f
+            rebuildCells()
+            invalidate()
+        }
+    }
     internal fun currentSymbolOffset() = symbolPageOffset
     internal fun currentSymbolPage() = symbolPageOffset.toInt()
     internal fun currentCategoryScrollOffset() = categoryScrollOffset
@@ -223,7 +233,7 @@ class AeixKeyboardView(context: Context) : View(context) {
         if (refreshSavedLayout || savedContents == null) savedContents = KeyboardLayoutPrefs.loadContents(context)
         cells = KeyboardLayout.cells(width.toFloat(), height.toFloat(), page, savedPlacements.orEmpty(),
             savedContents.orEmpty(), inputType, symbolCategory, symbolPageOffset,
-            categoryScrollOffset, numberSymbolOffset)
+            categoryScrollOffset, numberSymbolOffset, recentSymbols)
         conflicts = KeyConflicts.find(cells.map { it.key })
     }
     internal fun reloadCustomLayout() {
@@ -256,11 +266,19 @@ class AeixKeyboardView(context: Context) : View(context) {
             val direction = if (pageDragX < 0f) 1 else -1
             val target = adjacentSymbolPage(direction)
             if (target != null) KeyboardLayout.cells(width.toFloat(), height.toFloat(), KeyboardPage.SYMBOLS,
-                symbolCategory = target.category, symbolPageOffset = target.page.toFloat())
+                symbolCategory = target.category, symbolPageOffset = target.page.toFloat(), recentSymbols = recentSymbols)
                 .filter { it.key.action == KeyAction.TEXT && it.viewport != null }
                 .forEach { drawSymbolPageCell(canvas, it, pageDragX + direction * viewport.width) }
         }
         if (page == KeyboardPage.SYMBOLS) {
+            if (symbolCategory == SymbolCatalog.RECENT_CATEGORY_INDEX && recentSymbols.isEmpty() && pageDragX == 0f) {
+                val viewport = KeyboardLayout.symbolViewport(width.toFloat(), height.toFloat())
+                textPaint.textSize = dp(15f)
+                textPaint.color = 0xFF66707E.toInt()
+                canvas.drawText("暂无最近符号", width / 2f,
+                    (viewport.top + viewport.bottom - textPaint.fontMetrics.ascent - textPaint.fontMetrics.descent) / 2f,
+                    textPaint)
+            }
             // Keep the fixed controls above both grids during category transitions.
             drawSymbolPagination(canvas)
             cells.filterNot { it.key.action == KeyAction.TEXT && it.viewport != null }
@@ -540,7 +558,8 @@ class AeixKeyboardView(context: Context) : View(context) {
                         if (touch.cell.key.action == KeyAction.TEXT && touch.alternateShown) {
                             shiftTapAt = 0
                             touch.alternateOptions.getOrNull(touch.alternateIndex)?.let { text ->
-                                onAlternateText(text)
+                                if (page == KeyboardPage.SYMBOLS) onKey(KeyAction.SYMBOL_TEXT, text)
+                                else onAlternateText(text)
                                 if (page == KeyboardPage.LETTERS && !capsLocked && text.any { it.isLetter() }) caps = false
                             }
                         } else if (insideKey && touch.cell.key.action != KeyAction.DELETE && touch.cell.key.label.isNotEmpty()) {
@@ -693,6 +712,7 @@ class AeixKeyboardView(context: Context) : View(context) {
 
     private fun selectSymbolPage(target: SymbolPagePosition) {
         KeyboardPagePrefs.rememberSymbolOffset(context, symbolCategory, symbolPageOffset)
+        recentSymbols = KeyboardPagePrefs.recentSymbols(context)
         symbolCategory = target.category.coerceIn(KeyboardLayout.symbolCategories.indices)
         symbolPageOffset = target.page.toFloat().coerceIn(0f, KeyboardLayout.maxSymbolPage(symbolCategory))
         KeyboardPagePrefs.rememberSymbolOffset(context, symbolCategory, symbolPageOffset)
@@ -704,6 +724,7 @@ class AeixKeyboardView(context: Context) : View(context) {
     private fun selectSymbolCategory(category: Int) {
         KeyboardPagePrefs.rememberSymbolOffset(context, symbolCategory, symbolPageOffset)
         val next = category.mod(KeyboardLayout.symbolCategories.size)
+        recentSymbols = KeyboardPagePrefs.recentSymbols(context)
         symbolCategory = next
         symbolPageOffset = 0f
         KeyboardPagePrefs.rememberCategory(context, symbolCategory)
@@ -722,8 +743,11 @@ class AeixKeyboardView(context: Context) : View(context) {
         stopScrollAnimations()
         page = next
         if (next != KeyboardPage.LETTERS) KeyboardPagePrefs.rememberPage(context, next)
-        if (next == KeyboardPage.SYMBOLS) symbolPageOffset = KeyboardPagePrefs.symbolOffset(context, symbolCategory)
-            .coerceIn(0f, KeyboardLayout.maxSymbolPage(symbolCategory))
+        if (next == KeyboardPage.SYMBOLS) {
+            recentSymbols = KeyboardPagePrefs.recentSymbols(context)
+            symbolPageOffset = KeyboardPagePrefs.symbolOffset(context, symbolCategory)
+                .coerceIn(0f, KeyboardLayout.maxSymbolPage(symbolCategory))
+        }
         if (next == KeyboardPage.SYMBOLS) ensureSelectedCategoryVisible()
         cancelTouches()
         rebuildCells()
@@ -762,7 +786,11 @@ class AeixKeyboardView(context: Context) : View(context) {
         when (key.action) {
             KeyAction.TEXT -> {
                 val text = if (caps && page == KeyboardPage.LETTERS) key.label.uppercase() else key.label
-                onKey(if (page == KeyboardPage.LETTERS) KeyAction.TEXT else KeyAction.LITERAL, text)
+                onKey(when (page) {
+                    KeyboardPage.LETTERS -> KeyAction.TEXT
+                    KeyboardPage.SYMBOLS -> KeyAction.SYMBOL_TEXT
+                    else -> KeyAction.LITERAL
+                }, text)
                 if (page == KeyboardPage.LETTERS && !capsLocked) caps = false
             }
             KeyAction.SHIFT -> {
@@ -796,7 +824,8 @@ class AeixKeyboardView(context: Context) : View(context) {
             }
             KeyAction.SYMBOL_CATEGORY -> {
                 val category = key.id.substringAfterLast(':').toIntOrNull() ?: return
-                if (category != symbolCategory || symbolPageOffset != 0f) selectSymbolCategory(category)
+                if (category != symbolCategory || symbolPageOffset != 0f ||
+                    category == SymbolCatalog.RECENT_CATEGORY_INDEX) selectSymbolCategory(category)
             }
             KeyAction.LITERAL -> onKey(key.action, key.outputText ?: key.label)
             KeyAction.NUMBER_SYMBOL -> onKey(KeyAction.LITERAL, key.label)

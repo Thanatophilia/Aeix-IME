@@ -3,7 +3,7 @@ package org.aeix.ime
 import android.text.InputType
 
 /** Layout units are relative to the whole keyboard, independent of display density. */
-internal enum class KeyAction { TEXT, SHIFT, DELETE, SYMBOLS, ALPHABET, COMMA, LANGUAGE, SPACE, PERIOD, ENTER, LITERAL, NUMBER_SYMBOL, SYMBOL_CATEGORY }
+internal enum class KeyAction { TEXT, SHIFT, DELETE, SYMBOLS, ALPHABET, COMMA, LANGUAGE, SPACE, PERIOD, ENTER, LITERAL, NUMBER_SYMBOL, SYMBOL_CATEGORY, SYMBOL_TEXT }
 internal enum class KeyboardPage { LETTERS, SYMBOLS, SYMBOLS_MORE, NUMERIC, PHONE }
 internal data class KeySpec(
     val label: String,
@@ -104,14 +104,16 @@ internal object KeyboardLayout {
         placements: Map<String, KeyPlacement> = emptyMap(),
         contents: Map<String, KeyContent> = emptyMap(),
         inputType: Int = InputType.TYPE_CLASS_NUMBER,
-        symbolCategory: Int = 0,
+        symbolCategory: Int = SymbolCatalog.COMMON_CATEGORY_INDEX,
         symbolPageOffset: Float = 0f,
         categoryScrollOffset: Float = 0f,
-        numberSymbolOffset: Float? = null
+        numberSymbolOffset: Float? = null,
+        recentSymbols: List<String> = emptyList()
     ): List<KeyCell> {
         if (width <= 0f || height <= 0f) return emptyList()
         val base = when (page) {
-            KeyboardPage.SYMBOLS, KeyboardPage.SYMBOLS_MORE -> symbolCells(width, height, symbolCategory, symbolPageOffset, categoryScrollOffset)
+            KeyboardPage.SYMBOLS, KeyboardPage.SYMBOLS_MORE -> symbolCells(
+                width, height, symbolCategory, symbolPageOffset, categoryScrollOffset, recentSymbols)
             KeyboardPage.NUMERIC, KeyboardPage.PHONE -> {
                 val inputClass = inputType and InputType.TYPE_MASK_CLASS
                 val variation = inputType and InputType.TYPE_MASK_VARIATION
@@ -209,7 +211,10 @@ internal object KeyboardLayout {
     }
 
     /** The header is a short shared rail; symbols are shown as horizontal snapped pages. */
-    private fun symbolCells(width: Float, height: Float, category: Int, pageOffset: Float, categoryOffset: Float): List<KeyCell> {
+    private fun symbolCells(
+        width: Float, height: Float, category: Int, pageOffset: Float, categoryOffset: Float,
+        recentSymbols: List<String> = emptyList()
+    ): List<KeyCell> {
         if (width <= 0f || height <= 0f) return emptyList()
         val group = category.coerceIn(symbolCategories.indices)
         val unit = width / SYMBOL_COLUMNS
@@ -230,7 +235,7 @@ internal object KeyboardLayout {
             if (left < width) result += KeyCell(KeySpec(name, KeyAction.SYMBOL_CATEGORY, layoutId = "symbol-category:$index"),
                 left, 0f, left + tabWidth, headerBottom, categoryViewport(width, height))
         }
-        val symbols = symbolGroups[group]
+        val symbols = if (group == SymbolCatalog.RECENT_CATEGORY_INDEX) RecentSymbols.normalize(recentSymbols) else symbolGroups[group]
         val safePage = pageOffset.coerceIn(0f, maxSymbolPage(group)).toInt()
         val pageStart = safePage * SYMBOL_PAGE_SLOTS
         val deleteHeight = symbolRowHeight
@@ -247,7 +252,8 @@ internal object KeyboardLayout {
             val top = symbolsTop + row * symbolRowHeight
             if (top < viewport.bottom - .01f &&
                 top + symbolRowHeight > viewport.top + .01f) {
-                result += KeyCell(KeySpec(symbols[index], KeyAction.TEXT, layoutId = "symbols:$group:TEXT:${symbols[index]}"),
+                result += KeyCell(KeySpec(symbols[index], KeyAction.TEXT,
+                    layoutId = "symbols:${symbolCategories[group]}:TEXT:${symbols[index]}"),
                     left, top, left + rowUnit, top + symbolRowHeight, viewport)
             }
         }

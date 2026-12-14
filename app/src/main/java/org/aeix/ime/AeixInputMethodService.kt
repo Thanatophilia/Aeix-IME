@@ -796,13 +796,20 @@ class AeixInputMethodService : InputMethodService() {
             })
             complete()
         }
-        fun literal(text: String) {
+        fun literal(text: String, rememberSymbol: Boolean = false) {
+            fun committed() {
+                recordCommittedText(text)
+                if (rememberSymbol && !passwordEditor) {
+                    KeyboardPagePrefs.rememberSymbol(this@AeixInputMethodService, text)
+                    keyboard?.refreshRecentSymbols()
+                }
+            }
             if (chineseMode && state?.input?.isNotEmpty() == true) {
                 engine!!.finish(true) { result -> accept(result) {
-                    if (connection.commitText(text, 1)) recordCommittedText(text)
+                    if (connection.commitText(text, 1)) committed()
                 } }
             } else {
-                if (connection.commitText(text, 1)) recordCommittedText(text)
+                if (connection.commitText(text, 1)) committed()
                 renderComposition()
                 complete()
             }
@@ -959,6 +966,7 @@ class AeixInputMethodService : InputMethodService() {
                     } else literal(command.text)
                 }
                 KeyAction.LITERAL -> literal(command.text)
+                KeyAction.SYMBOL_TEXT -> literal(command.text, rememberSymbol = true)
                 KeyAction.SPACE -> {
                     if (chineseMode && state?.input?.isNotEmpty() == true) {
                         engine!!.key(' '.code) { result -> accept(result) }

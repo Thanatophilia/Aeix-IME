@@ -16,11 +16,15 @@ class KeyboardScrollDeviceTest {
         val previous = preferences.all
         try {
             preferences.edit().clear().putInt("symbol_category", 0).commit()
-            assertEquals(0, KeyboardPagePrefs.category(context))
+            val chineseCategory = KeyboardLayout.symbolCategories.indexOf("中文")
+            val englishCategory = KeyboardLayout.symbolCategories.indexOf("英文")
+            assertEquals(chineseCategory, KeyboardPagePrefs.category(context))
             instrumentation.runOnMainSync {
                 val view = AeixKeyboardView(context)
                 val output = mutableListOf<String>()
-                view.onKey = { action, text -> if (action == KeyAction.LITERAL) output += text }
+                view.onKey = { action, text ->
+                    if (action == KeyAction.LITERAL || action == KeyAction.SYMBOL_TEXT) output += text
+                }
                 view.layout(0, 0, 600, 800)
                 view.resetForEditor("发送")
                 var stamp = android.os.SystemClock.uptimeMillis()
@@ -44,15 +48,15 @@ class KeyboardScrollDeviceTest {
 
                 tap(45f, 700f)
                 assertEquals(KeyboardPage.SYMBOLS, view.currentPage())
-                assertEquals(0, view.currentSymbolCategory())
+                assertEquals(chineseCategory, view.currentSymbolCategory())
                 assertEquals(0, view.currentSymbolPage())
-                val group = KeyboardLayout.symbolGroups[0]
-                val lastPage = KeyboardLayout.maxSymbolPage(0).toInt()
+                val group = KeyboardLayout.symbolGroups[chineseCategory]
+                val lastPage = KeyboardLayout.maxSymbolPage(chineseCategory).toInt()
                 assertTrue("The Chinese punctuation group spans multiple horizontal pages", lastPage > 0)
                 repeat(lastPage) { page ->
                     swipe(500f, 400f, 250f, 400f)
                     assertEquals(page + 1, view.currentSymbolPage())
-                    assertEquals(0, view.currentSymbolCategory())
+                    assertEquals(chineseCategory, view.currentSymbolCategory())
                 }
                 val finalPageSymbols = view.visibleKeyCells()
                     .filter { it.key.action == KeyAction.TEXT && it.viewport != null }
@@ -60,10 +64,10 @@ class KeyboardScrollDeviceTest {
                 assertEquals(group.drop(lastPage * KeyboardLayout.SYMBOL_PAGE_SLOTS), finalPageSymbols)
 
                 swipe(500f, 400f, 250f, 400f)
-                assertEquals("Swiping past a group's final page enters the next group", 1, view.currentSymbolCategory())
+                assertEquals("Swiping past a group's final page enters the next group", englishCategory, view.currentSymbolCategory())
                 assertEquals(0, view.currentSymbolPage())
                 swipe(250f, 400f, 500f, 400f)
-                assertEquals("Swiping back from a group start returns to the previous group's final page", 0,
+                assertEquals("Swiping back from a group start returns to the previous group's final page", chineseCategory,
                     view.currentSymbolCategory())
                 assertEquals(lastPage, view.currentSymbolPage())
 

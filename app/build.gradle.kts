@@ -16,8 +16,8 @@ android {
         applicationId = "org.aeix.ime"
         minSdk = 23
         targetSdk = 35
-        versionCode = 61
-        versionName = "0.8.19"
+        versionCode = 62
+        versionName = "0.8.20"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         ndk { abiFilters += listOf("arm64-v8a", "x86_64") }
         externalNativeBuild {
@@ -34,6 +34,9 @@ android {
     }
     kotlinOptions {
         jvmTarget = "17"
+    }
+    signingConfigs.getByName("debug") {
+        storeType = "PKCS12"
     }
     externalNativeBuild {
         cmake {

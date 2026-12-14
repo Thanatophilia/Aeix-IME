@@ -68,7 +68,8 @@ class KeyboardLayoutTest {
         }
 
         val firstSymbols = KeyboardLayout.cells(360f, 240f, KeyboardPage.SYMBOLS)
-        assertEquals(listOf("中文", "英文", "括号", "序号"), KeyboardLayout.symbolCategories.take(4))
+        assertEquals(listOf("最近", "常用", "中文", "英文", "括号", "序号"),
+            KeyboardLayout.symbolCategories.take(6))
         assertEquals(KeyboardLayout.symbolCategories.size, KeyboardLayout.symbolGroups.size)
         assertFalse(KeyboardLayout.symbolCategories.contains("数字"))
         val groupedSymbols = KeyboardLayout.symbolGroups.flatten()
@@ -79,6 +80,9 @@ class KeyboardLayoutTest {
         assertTrue(groupsByName.getValue("星形").contains("★"))
         assertTrue(groupsByName.getValue("爱心").contains("♡"))
         assertTrue(groupsByName.getValue("天气").contains("☀"))
+        assertTrue(groupsByName.getValue("常用").containsAll(listOf("，", "。", "@", "#", "?", "/", "_")))
+        assertTrue(groupsByName.getValue("常用").none { it in listOf("©", "™", "☢") })
+        assertTrue(groupsByName.getValue("杂项").containsAll(listOf("©", "™", "☢")))
         assertTrue(groupsByName.getValue("平假").containsAll(listOf("じ", "ず", "ぴ", "ゔ")))
         assertTrue(groupsByName.getValue("片假").containsAll(listOf("ジ", "ズ", "ピ", "ヴ")))
         assertEquals(6,
@@ -144,9 +148,12 @@ class KeyboardLayoutTest {
             .any { it.key.label == "ァ" })
         assertTrue(KeyboardLayout.cells(360f, 240f, KeyboardPage.SYMBOLS, symbolCategory = KeyboardLayout.symbolCategories.indexOf("数学"))
             .any { it.key.label == "√" })
+        val chineseCategory = KeyboardLayout.symbolCategories.indexOf("中文")
+        val firstChinesePage = KeyboardLayout.cells(360f, 240f, KeyboardPage.SYMBOLS,
+            symbolCategory = chineseCategory)
         val secondChinesePage = KeyboardLayout.cells(360f, 240f, KeyboardPage.SYMBOLS,
-            symbolCategory = 0, symbolPageOffset = 1f)
-        assertNotEquals(firstSymbols.filter { it.viewport != null }.map { it.key.label },
+            symbolCategory = chineseCategory, symbolPageOffset = 1f)
+        assertNotEquals(firstChinesePage.filter { it.viewport != null }.map { it.key.label },
             secondChinesePage.filter { it.viewport != null }.map { it.key.label })
 
         val numeric = KeyboardLayout.cells(360f, 240f, KeyboardPage.NUMERIC, inputType = numberType)
@@ -187,6 +194,18 @@ class KeyboardLayoutTest {
             inputType = InputType.TYPE_CLASS_DATETIME or InputType.TYPE_DATETIME_VARIATION_TIME)
         assertEquals("/", date.first { it.key.action == KeyAction.NUMBER_SYMBOL }.key.label)
         assertEquals(":", time.first { it.key.action == KeyAction.NUMBER_SYMBOL }.key.label)
+    }
+
+    @Test fun recentSymbolsAppearInTheFirstSymbolPage() {
+        val emptyRecent = KeyboardLayout.cells(360f, 240f, KeyboardPage.SYMBOLS,
+            symbolCategory = SymbolCatalog.RECENT_CATEGORY_INDEX)
+        assertTrue(emptyRecent.none { it.key.action == KeyAction.TEXT && it.viewport != null })
+
+        val recent = listOf("?", "😀", "，")
+        val recentCells = KeyboardLayout.cells(360f, 240f, KeyboardPage.SYMBOLS,
+            symbolCategory = SymbolCatalog.RECENT_CATEGORY_INDEX, recentSymbols = recent)
+        assertEquals(recent, recentCells.filter { it.key.action == KeyAction.TEXT && it.viewport != null }
+            .map { it.key.label })
     }
 
     @Test fun horizontalPagesTraverseEachGroupBeforeEnteringTheNextAndReturnInReverseOrder() {

@@ -28,13 +28,27 @@ internal object KeyboardLayoutPrefs {
                 match.groupValues[2]
             }
         }
+        val previousCategories = listOf(
+            "中文", "英文", "括号", "序号", "数学", "上下标", "分数", "希腊", "单位",
+            "货币", "箭头", "几何", "星形", "爱心", "天气", "装饰", "棋牌", "制表",
+            "拼音", "注音", "平假", "片假", "韩文", "音乐", "常用"
+        )
         val legacyCategoryNames = listOf("中文", "序号", "英文", "片假", "数学")
-        val mappedGroup = legacyGroup?.let { legacyCategoryNames.getOrNull(it) }
-            ?.let { KeyboardLayout.symbolCategories.indexOf(it).takeIf { index -> index >= 0 } }
-        val group = mappedGroup?.takeIf { label in KeyboardLayout.symbolGroups[it] }
+        val mappedGroup = legacyGroup?.let { index ->
+            val previousName = previousCategories.getOrNull(index)
+            val candidateNames = if (previousName == "常用") listOf("杂项", previousName)
+                else listOfNotNull(previousName, legacyCategoryNames.getOrNull(index))
+            candidateNames
+                .firstNotNullOfOrNull { name ->
+                    KeyboardLayout.symbolCategories.indexOf(name).takeIf { group ->
+                        group >= 0 && label in KeyboardLayout.symbolGroups[group]
+                    }
+                }
+        }
+        val group = mappedGroup
             ?: KeyboardLayout.symbolGroups.indexOfFirst { label in it }.takeIf { it >= 0 }
             ?: KeyboardLayout.symbolCategories.indexOf("英文").coerceAtLeast(0)
-        return "symbols:$group:TEXT:$label"
+        return "symbols:${KeyboardLayout.symbolCategories[group]}:TEXT:$label"
     }
 
     fun loadContents(context: Context): Map<String, KeyContent> {
@@ -42,12 +56,17 @@ internal object KeyboardLayoutPrefs {
             ?: return emptyMap()
         return runCatching {
             val json = JSONObject(encoded)
-            val allowed = (KeyboardLayout.cells(1f, 1f, KeyboardPage.LETTERS) +
-                KeyboardLayout.cells(1f, 1f, KeyboardPage.NUMERIC) +
+            val allowed = ((KeyboardLayout.cells(1f, 1f, KeyboardPage.LETTERS) +
+                KeyboardLayout.cells(1f, 1f, KeyboardPage.NUMERIC))
+                .filter { it.key.action == KeyAction.TEXT }.map { it.key.id } +
                 KeyboardLayout.symbolGroups.indices.flatMap { category ->
-                    KeyboardLayout.cells(1f, 1f, KeyboardPage.SYMBOLS, symbolCategory = category)
+                    KeyboardLayout.symbolGroups[category].map { symbol ->
+                        "symbols:${KeyboardLayout.symbolCategories[category]}:TEXT:$symbol"
+                    }
+                } + KeyboardPagePrefs.recentSymbols(context).map {
+                    "symbols:最近:TEXT:$it"
                 })
-                .filter { it.key.action == KeyAction.TEXT }.map { it.key.id }.toSet()
+                .toSet()
             buildMap {
                 val keys = json.keys()
                 while (keys.hasNext()) {
@@ -154,6 +173,23 @@ internal object KeyboardPagePrefs {
     private const val FILE = "keyboard-pages"
     private const val PAGE = "last_non_letter_page"
     private const val CATEGORY = "symbol_category"
+    private const val CATEGORY_VERSION = "symbol_categories_version"
+
+    private fun migrateSymbolCategories(context: Context) {
+        val preferences = context.getSharedPreferences(FILE, Context.MODE_PRIVATE)
+        if (preferences.getInt(CATEGORY_VERSION, 0) < 1) {
+            // In 0.8.19, 常用 was the final miscellaneous group. Its saved page no
+            // longer applies after 常用 is replaced with the everyday symbol set.
+            val edit = preferences.edit()
+            preferences.getString("symbol_page_常用", null)?.let { edit.putString("symbol_page_杂项", it) }
+            if (preferences.getString("symbol_category_name", null) == "常用") {
+                val miscellaneous = KeyboardLayout.symbolCategories.indexOf("杂项")
+                edit.putString("symbol_category_name", "杂项")
+                if (miscellaneous >= 0) edit.putInt(CATEGORY, miscellaneous)
+            }
+            edit.remove("symbol_page_常用").putInt(CATEGORY_VERSION, 1).apply()
+        }
+    }
 
     fun lastPage(context: Context): KeyboardPage = runCatching {
         KeyboardPage.valueOf(context.getSharedPreferences(FILE, Context.MODE_PRIVATE).getString(PAGE, null)
@@ -171,33 +207,38 @@ internal object KeyboardPagePrefs {
         val migratedName = when (name) {
             "数字" -> "序号"
             "图形" -> "几何"
-            "其他" -> "常用"
+            "其他" -> "杂项"
             else -> name
         }
-        return KeyboardLayout.symbolCategories.indexOf(migratedName).coerceAtLeast(0)
+        return KeyboardLayout.symbolCategories.indexOf(migratedName)
+            .takeIf { it >= 0 } ?: SymbolCatalog.COMMON_CATEGORY_INDEX
     }
 
     fun category(context: Context): Int {
+        migrateSymbolCategories(context)
         val preferences = context.getSharedPreferences(FILE, Context.MODE_PRIVATE)
         val name = preferences.getString("symbol_category_name", null)
+        if (name == null && !preferences.contains(CATEGORY)) return SymbolCatalog.COMMON_CATEGORY_INDEX
         return if (name != null) categoryIndex(name)
             else categoryIndex(previousCategoryNames.getOrElse(preferences.getInt(CATEGORY, 0)) { "中文" })
     }
 
     fun rememberCategory(context: Context, category: Int) {
+        migrateSymbolCategories(context)
         context.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit()
             .putInt(CATEGORY, category.coerceIn(KeyboardLayout.symbolCategories.indices))
             .putString("symbol_category_name", KeyboardLayout.symbolCategories[category.coerceIn(KeyboardLayout.symbolCategories.indices)]).apply()
     }
 
     fun symbolOffset(context: Context, category: Int): Float {
+        migrateSymbolCategories(context)
         val key = category.coerceIn(KeyboardLayout.symbolCategories.indices)
         val preferences = context.getSharedPreferences(FILE, Context.MODE_PRIVATE)
         val name = KeyboardLayout.symbolCategories[key]
         val oldName = when (name) {
             "序号" -> "数字"
             "几何" -> "图形"
-            "常用" -> "其他"
+            "杂项" -> "其他"
             else -> null
         }
         val stored = preferences.getString("symbol_page_$name", null)
@@ -206,7 +247,23 @@ internal object KeyboardPagePrefs {
             ?: 0f
     }
 
+    fun recentSymbols(context: Context): List<String> = runCatching {
+        val encoded = context.getSharedPreferences(FILE, Context.MODE_PRIVATE)
+            .getString("recent_symbols", null) ?: return emptyList()
+        val values = JSONArray(encoded)
+        RecentSymbols.normalize((0 until values.length()).mapNotNull {
+            (values.opt(it) as? String)
+        })
+    }.getOrDefault(emptyList())
+
+    fun rememberSymbol(context: Context, text: String) {
+        val updated = RecentSymbols.afterUsing(recentSymbols(context), text)
+        context.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit()
+            .putString("recent_symbols", JSONArray(updated).toString()).apply()
+    }
+
     fun rememberSymbolOffset(context: Context, category: Int, offset: Float) {
+        migrateSymbolCategories(context)
         val key = category.coerceIn(KeyboardLayout.symbolCategories.indices)
         context.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit()
             .putString("symbol_page_" + KeyboardLayout.symbolCategories[key], offset.coerceAtLeast(0f).toInt().toString()).apply()

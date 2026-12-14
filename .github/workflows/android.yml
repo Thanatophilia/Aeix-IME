@@ -45,6 +45,15 @@ jobs:
           python-version: '3.12'
       - name: Generate verified offline prediction assets
         run: bash ci/prepare-prediction.sh data/prediction
+      - name: Restore persistent APK signing key
+        if: inputs.checks_only != true
+        env:
+          AEIX_DEBUG_KEYSTORE_BASE64: ${{ secrets.AEIX_DEBUG_KEYSTORE_BASE64 }}
+        run: |
+          test -n "$AEIX_DEBUG_KEYSTORE_BASE64" || { echo 'Missing persistent debug signing key'; exit 1; }
+          install -d -m 700 "$HOME/.android"
+          printf '%s' "$AEIX_DEBUG_KEYSTORE_BASE64" | base64 --decode > "$HOME/.android/debug.keystore"
+          chmod 600 "$HOME/.android/debug.keystore"
       - name: Compile and run geometry checks
         env:
           AEIX_CHECKS_ONLY: ${{ inputs.checks_only }}
@@ -54,6 +63,14 @@ jobs:
           else
             gradle testDebugUnitTest assembleDebug assembleDebugAndroidTest
           fi
+      - name: Verify APK signature matches the persistent key
+        if: inputs.checks_only != true
+        run: |
+          apksigner="$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -n 1)"
+          expected="$(keytool -list -v -keystore "$HOME/.android/debug.keystore" -storepass android -alias androiddebugkey | sed -n 's/.*SHA256: //p' | head -n 1 | tr -d ':' | tr '[:upper:]' '[:lower:]')"
+          actual="$("$apksigner" verify --print-certs app/build/outputs/apk/debug/app-debug.apk | sed -n 's/.*certificate SHA-256 digest: //p' | head -n 1)"
+          test -n "$expected" && test "$expected" = "$actual"
+          echo "APK certificate SHA-256: $actual"
       - uses: actions/upload-artifact@v4
         if: inputs.checks_only != true
         with:
