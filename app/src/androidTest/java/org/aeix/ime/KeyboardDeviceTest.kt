@@ -2078,7 +2078,7 @@ class KeyboardDeviceTest {
             awaitKeyboardPage(KeyboardPage.LETTERS)
             setEditorText("20#")
             tap(.05f, 0)
-            assertEditor("20#q")
+            awaitEditorTextForTest("20#q")
         } finally {
             runCatching {
                 instrumentation.runOnMainSync {
