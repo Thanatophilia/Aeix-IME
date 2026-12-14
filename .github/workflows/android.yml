@@ -54,6 +54,7 @@ jobs:
           install -d -m 700 "$HOME/.android"
           printf '%s' "$AEIX_DEBUG_KEYSTORE_BASE64" | base64 --decode > "$HOME/.android/debug.keystore"
           chmod 600 "$HOME/.android/debug.keystore"
+          echo "AEIX_DEBUG_KEYSTORE=$HOME/.android/debug.keystore" >> "$GITHUB_ENV"
       - name: Compile and run geometry checks
         env:
           AEIX_CHECKS_ONLY: ${{ inputs.checks_only }}

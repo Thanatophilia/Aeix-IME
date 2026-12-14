@@ -37,6 +37,9 @@ android {
     }
     signingConfigs.getByName("debug") {
         storeType = "PKCS12"
+        System.getenv("AEIX_DEBUG_KEYSTORE")?.takeIf { it.isNotBlank() }?.let {
+            storeFile = java.io.File(it)
+        }
     }
     externalNativeBuild {
         cmake {
