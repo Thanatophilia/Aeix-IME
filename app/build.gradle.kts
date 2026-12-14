@@ -1,3 +1,5 @@
+import java.io.File
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -38,7 +40,7 @@ android {
     signingConfigs.getByName("debug") {
         storeType = "PKCS12"
         System.getenv("AEIX_DEBUG_KEYSTORE")?.takeIf { it.isNotBlank() }?.let {
-            storeFile = java.io.File(it)
+            storeFile = File(it)
         }
     }
     externalNativeBuild {
