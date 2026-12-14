@@ -1,0 +1,12 @@
+Aeix curated Unicode symbol catalog
+
+Source dataset: Aesthetic Unicode Dataset by Flavioce1
+Source: https://github.com/Flavioce1/aesthetic-unicode-dataset
+License: Creative Commons Attribution 4.0 International (CC BY 4.0)
+License text: CC-BY-4.0.txt in this directory
+
+Changes by Aeix: selected individual Unicode symbols, omitted emoji and
+multi-character text entries, removed ordinary Arabic, full-width, and Chinese
+numerals, and reclassified the remaining symbols into 25 compact keyboard
+categories. Rime Ice's symbols_v.yaml was consulted as a taxonomy reference;
+its file contents and GPL-licensed code are not included.

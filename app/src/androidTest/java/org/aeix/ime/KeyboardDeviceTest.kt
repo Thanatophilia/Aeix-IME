@@ -2024,7 +2024,17 @@ class KeyboardDeviceTest {
         val pagePrefs = target.getSharedPreferences("keyboard-pages", Context.MODE_PRIVATE)
         val oldPageState = pagePrefs.all
         try {
-            pagePrefs.edit().clear().commit()
+            pagePrefs.edit().clear()
+                .putInt("symbol_category", 1)
+                .putString("symbol_category_name", "数字")
+                .putString("symbol_page_数字", "2")
+                .commit()
+            val sequenceCategory = KeyboardLayout.symbolCategories.indexOf("序号")
+            assertEquals(sequenceCategory, KeyboardPagePrefs.category(target))
+            assertEquals(2f, KeyboardPagePrefs.symbolOffset(target, sequenceCategory), .01f)
+            pagePrefs.edit().clear().putInt("symbol_category", 2).commit()
+            assertEquals(KeyboardLayout.symbolCategories.indexOf("英文"), KeyboardPagePrefs.category(target))
+            pagePrefs.edit().clear().putInt("symbol_category", 0).commit()
             InputLanguagePrefs.setChinese(target, false)
             device.setOrientationNatural()
             device.executeShellCommand("ime enable org.aeix.ime/.AeixInputMethodService")
@@ -2102,6 +2112,15 @@ class KeyboardDeviceTest {
         val oldPageState = pagePrefs.all
         try {
             pagePrefs.edit().clear().commit()
+            pagePrefs.edit().putInt("symbol_category", 1)
+                .putString("symbol_category_name", "数字")
+                .putString("symbol_page_数字", "2").commit()
+            val sequenceCategory = KeyboardLayout.symbolCategories.indexOf("序号")
+            assertEquals(sequenceCategory, KeyboardPagePrefs.category(target))
+            assertEquals(2f, KeyboardPagePrefs.symbolOffset(target, sequenceCategory), .01f)
+            pagePrefs.edit().clear().putInt("symbol_category", 2).commit()
+            assertEquals(KeyboardLayout.symbolCategories.indexOf("英文"), KeyboardPagePrefs.category(target))
+            pagePrefs.edit().clear().commit()
             InputLanguagePrefs.setChinese(target, false)
             device.setOrientationNatural()
             device.executeShellCommand("ime enable org.aeix.ime/.AeixInputMethodService")
@@ -2124,13 +2143,13 @@ class KeyboardDeviceTest {
 
             swipeKeyboard(.35f, .33f, .05f, .33f, steps = 5)
             android.os.SystemClock.sleep(220)
-            assertEquals("A left swipe after the final page advances from punctuation to digits", 1,
+            assertEquals("A left swipe after Chinese punctuation enters English punctuation", 1,
                 keyboardSymbolCategory())
             tapFraction(.28f, .05f)
             assertEquals(KeyboardPage.SYMBOLS, keyboardPage())
             assertEquals(1, keyboardSymbolCategory())
             tapFraction(.05f, .2f)
-            assertEditor("0")
+            assertEditor(",")
             tapFraction(.95f, .685f)
 
             repeat(KeyboardLayout.maxSymbolPage(1).toInt()) {
@@ -2139,17 +2158,17 @@ class KeyboardDeviceTest {
             }
             swipeKeyboard(.35f, .33f, .05f, .33f, steps = 5)
             android.os.SystemClock.sleep(220)
-            assertEquals("A left swipe after the digits group's last page advances to English", 2,
+            assertEquals("A left swipe after English punctuation enters brackets", 2,
                 keyboardSymbolCategory())
             tapFraction(.05f, .2f)
-            assertEditor(",")
+            assertEditor("(")
             tapFraction(.95f, .685f)
 
             tapFraction(.66f, .05f)
             assertEquals(3, keyboardSymbolCategory())
             tapFraction(.05f, .2f)
-            assertEditor("ァ")
-            screenshot("symbol-group-katakana")
+            assertEditor("⓪")
+            screenshot("symbol-group-special-numerals")
             tapFraction(.27f, .875f)
             awaitKeyboardPage(KeyboardPage.NUMERIC)
             tapFraction(.317f, .875f)
@@ -2269,10 +2288,10 @@ class KeyboardDeviceTest {
             tap(.07f, 3) // Symbols
             assertToolbar(assertHeight(false), "English symbols")
             screenshot("portrait-symbols")
-            tapFraction(.28f, .05f) // Digit category stays within the symbol page.
+            tapFraction(.28f, .05f) // English punctuation stays within the symbol page.
             assertEquals(KeyboardPage.SYMBOLS, keyboardPage())
             assertEquals(1, keyboardSymbolCategory())
-            tapFraction(.05f, .2f) // 0
+            tapFraction(.05f, .2f) // comma
             tapFraction(.95f, .685f) // Fixed Backspace
             tapFraction(.27f, .875f) // Open the nine-key page.
             assertEquals(KeyboardPage.NUMERIC, keyboardPage())
@@ -2281,8 +2300,8 @@ class KeyboardDeviceTest {
             tap(.5f, 3) // 0
             tap(.317f, 3) // Return to the categorized symbol page.
             assertEquals(KeyboardPage.SYMBOLS, keyboardPage())
-            tapFraction(.47f, .05f) // English category
-            assertEquals(2, keyboardSymbolCategory())
+            tapFraction(.28f, .05f) // English category
+            assertEquals(1, keyboardSymbolCategory())
             screenshot("portrait-symbols-english")
             tapFraction(.05f, .2f) // comma
             tapFraction(.95f, .685f) // Fixed Backspace
@@ -2291,7 +2310,7 @@ class KeyboardDeviceTest {
             assertEditor(alphabet + "QwQW10")
             tap(.07f, 3)
             assertEquals(KeyboardPage.SYMBOLS, keyboardPage())
-            assertEquals(2, keyboardSymbolCategory())
+            assertEquals(1, keyboardSymbolCategory())
             tapFraction(.075f, .875f)
             tap(.185f, 3) // comma
             tap(.545f, 3) // space

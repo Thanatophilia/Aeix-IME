@@ -28,10 +28,12 @@ internal object KeyboardLayoutPrefs {
                 match.groupValues[2]
             }
         }
-        val legacyToCurrent = listOf(0, 1, 2, 3, 6)
-        val mappedGroup = legacyGroup?.let { legacyToCurrent.getOrNull(it) }
+        val legacyCategoryNames = listOf("中文", "序号", "英文", "片假", "数学")
+        val mappedGroup = legacyGroup?.let { legacyCategoryNames.getOrNull(it) }
+            ?.let { KeyboardLayout.symbolCategories.indexOf(it).takeIf { index -> index >= 0 } }
         val group = mappedGroup?.takeIf { label in KeyboardLayout.symbolGroups[it] }
-            ?: KeyboardLayout.symbolGroups.indexOfFirst { label in it }.takeIf { it >= 0 } ?: 2
+            ?: KeyboardLayout.symbolGroups.indexOfFirst { label in it }.takeIf { it >= 0 }
+            ?: KeyboardLayout.symbolCategories.indexOf("英文").coerceAtLeast(0)
         return "symbols:$group:TEXT:$label"
     }
 
@@ -164,12 +166,22 @@ internal object KeyboardPagePrefs {
         context.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit().putString(PAGE, page.name).apply()
     }
 
-    private val previousCategories = listOf(0, 1, 2, 3, 6)
+    private val previousCategoryNames = listOf("中文", "序号", "英文", "片假", "数学")
+    private fun categoryIndex(name: String): Int {
+        val migratedName = when (name) {
+            "数字" -> "序号"
+            "图形" -> "几何"
+            "其他" -> "常用"
+            else -> name
+        }
+        return KeyboardLayout.symbolCategories.indexOf(migratedName).coerceAtLeast(0)
+    }
+
     fun category(context: Context): Int {
         val preferences = context.getSharedPreferences(FILE, Context.MODE_PRIVATE)
         val name = preferences.getString("symbol_category_name", null)
-        return if (name != null) KeyboardLayout.symbolCategories.indexOf(name).coerceAtLeast(0)
-            else previousCategories.getOrElse(preferences.getInt(CATEGORY, 0)) { 0 }
+        return if (name != null) categoryIndex(name)
+            else categoryIndex(previousCategoryNames.getOrElse(preferences.getInt(CATEGORY, 0)) { "中文" })
     }
 
     fun rememberCategory(context: Context, category: Int) {
@@ -182,7 +194,14 @@ internal object KeyboardPagePrefs {
         val key = category.coerceIn(KeyboardLayout.symbolCategories.indices)
         val preferences = context.getSharedPreferences(FILE, Context.MODE_PRIVATE)
         val name = KeyboardLayout.symbolCategories[key]
+        val oldName = when (name) {
+            "序号" -> "数字"
+            "几何" -> "图形"
+            "常用" -> "其他"
+            else -> null
+        }
         val stored = preferences.getString("symbol_page_$name", null)
+            ?: oldName?.let { preferences.getString("symbol_page_$it", null) }
         return stored?.toFloatOrNull()?.takeIf { it.isFinite() }?.toInt()?.coerceAtLeast(0)?.toFloat()
             ?: 0f
     }

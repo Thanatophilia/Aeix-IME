@@ -15,7 +15,7 @@ Build an Android input method with an independent, customizable keyboard fronten
 - Keep the idle toolbar and active candidate row in the same permanent top-bar slot. The preedit remains a separate floating popup above that area.
 - Validate behavior on real Android IME windows, in portrait and landscape, with gesture and three-button navigation.
 
-## Current baseline: v0.8.17
+## Current baseline: v0.8.19
 
 The previous tagged release is v0.2.3. The current implementation redesigns the expanded candidate page as a scrollable browser over Rime's full candidate sequence.
 
@@ -37,15 +37,19 @@ The previous tagged release is v0.2.3. The current implementation redesigns the 
 
 The symbol page now uses a compact, horizontally scrollable category rail on one shared background. Eighteen categories cover punctuation, brackets, digits, sequences, mathematics, Greek, units, currency, arrows, shapes, pinyin, Zhuyin, kana, Korean, music, and miscellaneous marks. The separate symbol area scrolls continuously vertically and follows horizontal drags into the adjacent category; Backspace and the original footer remain fixed. The numeric page shows several independently tappable symbols in a continuously scrolling left rail, without arrows. Its seven-key footer gives 0 exactly the width and horizontal bounds of the 2/5/8 column, with the other six keys sharing the remaining width. Existing category and scroll preferences are migrated. This follows CyIME's scrolling and grouping approach while retaining the owner's Aeix layout requirements.
 
-## Current review: Fcitx5-sized symbol grid with horizontal pages
+## Completed in v0.8.18: Fcitx5-sized symbol grid with horizontal pages
 
 The symbol area now pages horizontally within each category. Its grid follows Fcitx5 Android's high-density picker with ten columns, three rows, 28 symbols per page, and a Backspace key occupying 15% of the final row. The eight final-row symbols stretch across the full remaining 85%, leaving no dead gap before Backspace. Symbols sit directly on one shared surface; only the pressed symbol gets a soft circular highlight. Category selection stays on a compact shared rail. Swiping after the final page opens the next category's first page; swiping back from the first page opens the preceding category's final page. Vertical drags over the symbols cancel selection without scrolling or committing a symbol. The letter-size footer and numeric page retain their existing geometry. A thin progress strip indicates the current page within the group.
 
-Geometry and device checks for this sizing pass are pending the current cloud build.
+Android 35 emulator checks for geometry and symbol interactions passed in both gesture and three-button navigation modes (run 49233829049).
 
 ## v0.8.18: fixed key sizes across symbol and numeric pages
 
 Symbol and numeric pages preserve the letter page's 1.5-unit Return, Enter, and Backspace geometry, then fit content into the remaining space. The symbol grid spans the full content width with Backspace layered over its lower-right corner. Numeric-page 0 stays centered and matches the middle digit column. The symbol-page 12/34 shortcut draws each digit into a consistent two-column grid.
+
+## v0.8.19: curated Unicode symbol catalog
+
+The symbol page now has 25 compact categories for punctuation, brackets, special number forms, math and science, currencies, arrows, shapes, decoration, writing systems, and common marks. It omits ordinary Arabic, full-width, and Chinese numerals because those are available from the keyboard's letter and numeric pages; circled, parenthesized, and Roman numeral forms remain in 序号. Catalog entries are single Unicode code points so they fit the horizontal symbol grid. Existing category names and saved offsets migrate to the closest matching group. The curated selection is informed by Aesthetic Unicode Dataset and Rime Ice's symbols list; only the Aesthetic dataset data is attributed and licensed in the APK, and no Rime YAML or GPL code is copied.
 
 ## Completed in v0.8.16: nine-key numeric page and symbol categories
 

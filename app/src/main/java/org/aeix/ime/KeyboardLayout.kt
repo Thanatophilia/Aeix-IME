@@ -44,42 +44,8 @@ internal data class KeyPlacement(val x: Float, val y: Float, val width: Float, v
 internal data class SymbolPagePosition(val category: Int, val page: Int)
 
 internal object KeyboardLayout {
-    // Compact, searchable groups follow the broad set used by established IMEs.
-    // Their labels stay short because the category strip scrolls horizontally.
-    val symbolCategories = listOf(
-        "中文", "数字", "英文", "片假", "括号", "序号", "数学", "希腊", "单位",
-        "货币", "箭头", "图形", "拼音", "注音", "平假", "韩文", "音乐", "其他"
-    )
-    val symbolGroups = listOf(
-        "，。！？…；：、·—～“”‘’《》〈〉【】〔〕（）「」『』〖〗〘〙〚〛﹏﹋＿／＂〃‖々〒※§¶",
-        "0123456789０１２３４５６７８９〇零一二三四五六七八九十百千万亿+-−×÷=/%‰",
-        ",.!?:;/'\"()[]{}<>@#$%&*+-=_\\|`~^…•°′″§¶©®™",
-        "ァアィイゥウェエォオカガキギクグケゲコゴサザシジスズセゼソゾタダチヂッツヅテデトドナニヌネノハバパヒビピフブプヘベペホボポマミムメモャヤュユョヨラリルレロヮワヰヱヲンヴヵヶ・ー",
-        "()（）[]［］{}｛｝<>〈〉《》「」『』【】〔〕〖〗〘〙〚〛〝〞﹙﹚﹛﹜﹝﹞〈〉⦅⦆⟨⟩⟦⟧",
-        "①②③④⑤⑥⑦⑧⑨⑩⑪⑫⑬⑭⑮⑯⑰⑱⑲⑳❶❷❸❹❺❻❼❽❾❿㊀㊁㊂㊃㊄㊅㊆㊇㊈㊉㈠㈡㈢㈣㈤㈥㈦㈧㈨㈩⑴⑵⑶⑷⑸⑹⑺⑻⑼⑽ⅠⅡⅢⅣⅤⅥⅦⅧⅨⅩ壹贰叁肆伍陆柒捌玖拾",
-        "±×÷=≠≈<>≤≥∞√∑∏∫π∂∆∇∴∵∠⊥∥∈∉∩∪⊂⊃⊆⊇∧∨∃∀∅∝∠℃℉°′″‖∣∶",
-        "ΑΒΓΔΕΖΗΘΙΚΛΜΝΞΟΠΡΣΤΥΦΧΨΩαβγδεζηθικλμνξοπρστυφχψω",
-        "℃℉㎜㎝㎞㎡㎢㎎㎏㎖㎗㎘㏄㎐㎑㎒㎓㎔㎅㎆㎇㎈㎉㎳㎲㎱㎨㎩㏀㏁㏄㏈㏊",
-        "¥＄€£₩₹₽₺₫₴₦₱₲₵₡₭₮₸₼₿¤¢＄￠￡￥",
-        "←↑→↓↖↗↘↙↔↕⇐⇑⇒⇓⇔⇕↩↪↫↬↶↷⟵⟶⟷➜➝➞➤➔⇦⇧⇨⇩",
-        "●○◎◉◌◍◐◑◒◓◔◕■□▪▫◆◇◈▲△▼▽▶▷◀◁★☆✦✧✩✪♥♡♠♣♦♪♫☀☁☂☃☯✓✔✕✖",
-        "āáǎàēéěèīíǐìōóǒòūúǔùǖǘǚǜĀÁǍÀĒÉĚÈĪÍǏÌŌÓǑÒŪÚǓÙǕǗǙǛüÜêÊńňňḿ",
-        "ㄅㄆㄇㄈㄉㄊㄋㄌㄍㄎㄏㄐㄑㄒㄓㄔㄕㄖㄗㄘㄙㄚㄛㄜㄝㄞㄟㄠㄡㄢㄣㄤㄥㄦㄧㄨㄩ˙ˊˇˋˉ",
-        "ぁあぃいぅうぇえぉおかがきぎくぐけげこごさざしじすずせぜそぞたただちぢっつづてでとどなにぬねのはばぱひびぴふぶぷへべぺほぼぽまみむめもゃやゅゆょよらりるれろゎわゐゑをん",
-        "ㄱㄲㄳㄴㄵㄶㄷㄸㄹㄺㄻㄼㄽㄾㄿㅀㅁㅂㅃㅄㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎㅏㅐㅑㅒㅓㅔㅕㅖㅗㅘㅙㅚㅛㅜㅝㅞㅟㅠㅡㅢㅣ",
-        "♪♫♬♩♭♮♯𝄞𝄢𝄪𝄫𝄐𝄑𝄒𝄓𝄔𝄕𝄖𝄗𝄘𝄙𝄚𝄛𝄜𝄝𝄟",
-        "※〓〒〠〶〄〆〇々〃〱〲〳〴〵ゝゞヽヾ〻〼〽〿۞۩࿓࿔࿕"
-    ).map { text ->
-        // Supplementary music and other symbols occupy two UTF-16 code units.
-        buildList {
-            var offset = 0
-            while (offset < text.length) {
-                val end = offset + Character.charCount(text.codePointAt(offset))
-                add(text.substring(offset, end))
-                offset = end
-            }
-        }.distinct()
-    }
+    val symbolCategories = SymbolCatalog.categories
+    val symbolGroups = SymbolCatalog.groups
     val numberSymbols = listOf("-", "+", "=", "/", "*", "#", "(", ")", ":", "%", ".", ",", "×", "÷", "±", "@", "&", "!", "?", "[", "]", "{", "}", "<", ">")
     private val symbolHints = mapOf(
         "q" to "1", "w" to "2", "e" to "3", "r" to "4", "t" to "5",

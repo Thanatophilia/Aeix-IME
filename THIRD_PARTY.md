@@ -4,6 +4,7 @@ The Android UI and JNI adapter in this repository are Aeix implementations. No T
 
 | Component | Pinned source | License notice |
 | --- | --- | --- |
+| Curated symbol catalog | Adapted selection from [Aesthetic Unicode Dataset](https://github.com/Flavioce1/aesthetic-unicode-dataset); Rime Ice's `symbols_v.yaml` was consulted as a category reference only | Aesthetic dataset by Flavioce1, CC BY 4.0; attribution and the full license are included in `app/src/main/assets/symbol-catalog/`. Aeix filters and reclassifies single Unicode symbols. No Rime YAML or GPL code is included. |
 | Unicode Emoji 15.1 keyboard data | https://github.com/unicode-org/unicodetools/tree/dab2709cbea876ec702b6cb150921e8e611e4891/unicodetools/data/emoji/15.1 | Unicode License v3, included as `app/src/main/assets/emoji/UNICODE-LICENSE.txt`; the checked-in TSV contains fully-qualified emoji sequence, group and English name fields derived from `emoji-test.txt` |
 | librime 1.18.0 | https://github.com/rime/librime/tree/1c0a468e7fff2b2763400abe1e892ed66d08b00e | Upstream LICENSE |
 | Full-pinyin dictionary | https://github.com/rime/rime-pinyin-simp/tree/0c6861ef7420ee780270ca6d993d18d4101049d0 | Upstream Apache-2.0 LICENSE and AUTHORS; derived from Android Pinyin IME |
