@@ -269,17 +269,20 @@ internal object KeyboardLayout {
         val pageStart = safePage * SYMBOL_PAGE_SLOTS
         val deleteHeight = symbolRowHeight
         val deleteTop = symbolsTop + SYMBOL_BACKSPACE_ROW * symbolRowHeight
+        val finalRowCount = SYMBOL_PAGE_SLOTS - SYMBOL_COLUMNS * (SYMBOL_VISIBLE_ROWS - 1)
+        val finalRowUnit = width * (1f - SYMBOL_BACKSPACE_WIDTH_RATIO) / finalRowCount
         for (slot in 0 until SYMBOL_PAGE_SLOTS) {
             val index = pageStart + slot
             if (index >= symbols.size) continue
             val column = slot % SYMBOL_COLUMNS
             val row = slot / SYMBOL_COLUMNS
-            val left = column * unit
+            val rowUnit = if (row == SYMBOL_BACKSPACE_ROW) finalRowUnit else unit
+            val left = column * rowUnit
             val top = symbolsTop + row * symbolRowHeight
             if (top < viewport.bottom - .01f &&
                 top + symbolRowHeight > viewport.top + .01f) {
                 result += KeyCell(KeySpec(symbols[index], KeyAction.TEXT, layoutId = "symbols:$group:TEXT:${symbols[index]}"),
-                    left, top, left + unit, top + symbolRowHeight, viewport)
+                    left, top, left + rowUnit, top + symbolRowHeight, viewport)
             }
         }
         // Fcitx5 gives Backspace 15% of the width in the lower-right of the final row.

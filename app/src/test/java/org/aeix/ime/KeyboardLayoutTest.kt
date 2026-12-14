@@ -101,7 +101,7 @@ class KeyboardLayoutTest {
         val lastRowSymbols = firstSymbols.filter { it.key.action == KeyAction.TEXT && it.viewport != null &&
             it.top >= symbolDelete.top }
         assertEquals(8, lastRowSymbols.size)
-        assertEquals(288f, lastRowSymbols.maxOf { it.right }, .01f)
+        assertEquals(symbolDelete.left, lastRowSymbols.maxOf { it.right }, .01f)
         assertEquals(letterMode.right - letterMode.left, symbolBack.right - symbolBack.left, .01f)
         assertEquals(letterEnter.right - letterEnter.left, symbolEnter.right - symbolEnter.left, .01f)
         assertEquals(36f, symbolNumeric.right - symbolNumeric.left, .01f)

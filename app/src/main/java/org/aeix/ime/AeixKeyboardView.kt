@@ -294,7 +294,9 @@ class AeixKeyboardView(context: Context) : View(context) {
             val saved = canvas.save()
             cell.viewport?.let { canvas.clipRect(it.left, it.top, it.right, it.bottom) }
             val key = cell.key
-            val symbolPickerKey = page == KeyboardPage.SYMBOLS && key.action in setOf(KeyAction.TEXT, KeyAction.DELETE)
+            val symbolGlyph = page == KeyboardPage.SYMBOLS && key.action == KeyAction.TEXT
+            val symbolPickerKey = page == KeyboardPage.SYMBOLS &&
+                key.action in setOf(KeyAction.TEXT, KeyAction.DELETE)
             val horizontalGap = if (symbolPickerKey) dp(3f) else gap
             val verticalGap = if (symbolPickerKey) dp(7f) else gap
             val pressed = touches.values.any { it.cell.key.id == key.id && !it.consumed }
@@ -314,6 +316,7 @@ class AeixKeyboardView(context: Context) : View(context) {
                 return
             }
             paint.color = when {
+                pressed && symbolGlyph -> 0x1F24578C
                 pressed -> 0xFFB7C9E2.toInt()
                 activeCategory -> AeixUi.ACCENT_SURFACE
                 activeShift || key.action == KeyAction.ENTER -> 0xFFC5DAF5.toInt()
@@ -321,8 +324,17 @@ class AeixKeyboardView(context: Context) : View(context) {
                 else -> 0xFFCCD3DD.toInt()
             }
             rect.set(cell.left + horizontalGap, cell.top + verticalGap, cell.right - horizontalGap, cell.bottom - verticalGap)
-            if (key.action != KeyAction.NUMBER_SYMBOL || pressed) canvas.drawRoundRect(rect, dp(7f), dp(7f), paint)
-            textPaint.color = if (key.id in conflicts.text) 0xFFC62828.toInt() else 0xFF20242A.toInt()
+            if (symbolGlyph) {
+                if (pressed) canvas.drawCircle(rect.centerX(), rect.centerY(),
+                    minOf(rect.width(), rect.height()) * .42f, paint)
+            } else if (key.action != KeyAction.NUMBER_SYMBOL || pressed) {
+                canvas.drawRoundRect(rect, dp(7f), dp(7f), paint)
+            }
+            textPaint.color = when {
+                key.id in conflicts.text -> 0xFFC62828.toInt()
+                symbolGlyph && pressed -> AeixUi.ACCENT
+                else -> 0xFF20242A.toInt()
+            }
             val icon = when (key.action) {
                 KeyAction.SHIFT -> if (caps) shiftUppercaseIcon else shiftLowercaseIcon
                 KeyAction.LANGUAGE -> languageIcon
