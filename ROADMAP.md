@@ -15,7 +15,7 @@ Build an Android input method with an independent, customizable keyboard fronten
 - Keep the idle toolbar and active candidate row in the same permanent top-bar slot. The preedit remains a separate floating popup above that area.
 - Validate behavior on real Android IME windows, in portrait and landscape, with gesture and three-button navigation.
 
-## Current baseline: v0.8.22
+## Current baseline: v0.8.23
 
 The previous tagged release is v0.2.3. The current implementation redesigns the expanded candidate page as a scrollable browser over Rime's full candidate sequence.
 
@@ -30,12 +30,16 @@ The previous tagged release is v0.2.3. The current implementation redesigns the 
 - The experimental prediction model ships with attribution and its source data. It was evaluated on held-out Wikipedia articles; the reported 52.38% top-5 accuracy does not measure conversational quality.
 - The first layout editor stores independent portrait and landscape profiles. Letter and symbol pages have independent upper-key geometry, while shared bottom-row keys remain linked. Dragging moves keys on a grid and can exchange positions; a lower-right handle changes width and height. Overlapping layouts are rejected, and the same saved geometry drives drawing and touch hit testing.
 - The idle toolbar has Aeix's own set of Emoji, clipboard, input mode, text editing, secondary menu, and hide-keyboard actions. The secondary menu contains settings and layout editing.
-- Emoji data is bundled and offline. Recent emoji are local preferences. Text clipboard history is bounded to the running IME service session and disabled for password editors.
+- Emoji data is bundled and offline. Recent emoji are local preferences. Clipboard text persists in an app-private history with configurable limits, quick paste, and JSON backup/restore. Password editors and Android-marked sensitive clips are not saved.
 - Tool panels occupy the existing key area and retain editor focus and geometry. Inserting text and changing input mode are serialized with active Rime composition.
 
 ## v0.8.21: fewer symbol categories and clipped numeric rail
 
 The symbol picker has 22 categories. Fractions share the Mathematics category; Stars, Hearts, Weather, Decoration, and Chess/Cards share Patterns. All existing symbols remain available, and saved category selections and custom key content migrate by name. Recent and Common remain the first two categories. The numeric and phone symbol rails clip their scrolling content to the same inset rounded rectangle used for the white background, keeping partial glyphs and pressed highlights out of the surrounding gaps.
+
+## v0.8.23: persistent clipboard history and quick paste
+
+Clipboard reads are retried as the IME window opens, and copy events are deduplicated so polling does not re-add a deleted item. The idle top bar offers the newest copied text for direct insertion and retains More, clipboard history, dismiss, and hide controls. History is written atomically to app-private storage, has selectable 20/50/100/200 entry limits, and can be merged from or exported to a JSON document through Android's document picker. Automatic history saving and quick-paste display can be controlled independently; password editors and Android-marked sensitive clips are excluded. Android 35 instrumentation checks cover copying while the keyboard is hidden, quick insertion, JSON round-tripping, persistent file reads, and malformed backup rejection. Fcitx5 Android's clipboard settings provide a useful comparison: its source exposes listening, a history limit, and suggestion timeout controls, while its release notes document user-data import/export. Aeix implements the requested history limit and portable backup, and keeps quick paste configurable. Sources: [Fcitx5 Android settings strings](https://github.com/fcitx5-android/fcitx5-android/blob/master/app/src/main/res/values/strings.xml) and [Fcitx5 Android 0.0.7 release notes](https://github.com/fcitx5-android/fcitx5-android/releases).
 
 ## v0.8.22: symbol groups in the top bar
 
@@ -157,7 +161,7 @@ Prediction quality and candidate-count tuning are postponed for now, per the pro
 
 - Main toolbar actions open Emoji, Clipboard, Input Mode, and Text Edit panels; settings and layout configuration live in the secondary menu. The set and arrangement follow Aeix's needs rather than mirroring another IME's complete toolbar.
 - Unicode 15.1 emoji data is bundled with its license. Category browsing, recent items, and insertion work offline.
-- Clipboard history is plain-text only, session-local, bounded, and supports insert, pin, delete, and clear. A compact category rail filters all, text, links, phone numbers, email addresses, and common street addresses; items appear in a two-column scrolling grid. Password fields do not expose clipboard history or text editing.
+- Clipboard history is plain-text only, bounded, and supports insert, pin, delete, and clear. It persists locally, supports quick paste, and offers JSON import/export. A compact category rail filters all, text, links, phone numbers, email addresses, and common street addresses; items appear in a two-column scrolling grid. Password fields do not expose clipboard history or text editing.
 - Text editing presents select all, cut, copy and paste above a cursor pad with horizontal and vertical movement, line/document positioning, selection mode and repeating forward/backward deletion.
 - Panels replace the key area while keeping the top-bar and editor geometry fixed. Rime composition stays active while browsing; inserted text or mode changes are ordered after its resolution.
 - Android device checks cover panel layout, emoji and clipboard insertion, text editing, input-mode changes, composition continuity, and portrait/landscape geometry.
@@ -200,7 +204,7 @@ The owner supplied a heavier four-square menu SVG after finding the previous ico
 
 ## Completed in v0.8.0: categorized clipboard grid
 
-Clipboard history keeps its session-only storage and password-field restrictions. A compact category strip filters All, Text, Links, Phone, Email, and Address. Items are classified locally from their text format, and unmatched content stays in Text. The history is presented as a vertically scrolling two-column grid; insertion, pinning, deletion, and clearing remain available. Device checks cover category filtering, grid columns, and the compact rail.
+Clipboard history uses the app-private local store and keeps password-field restrictions. A compact category strip filters All, Text, Links, Phone, Email, and Address. Items are classified locally from their text format, and unmatched content stays in Text. The history is presented as a vertically scrolling two-column grid; insertion, pinning, deletion, and clearing remain available. Device checks cover category filtering, grid columns, and the compact rail.
 
 ## Completed in v0.8.1: floating pressed-key previews
 

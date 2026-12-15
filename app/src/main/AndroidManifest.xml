@@ -19,6 +19,14 @@
             android:exported="false"
             android:windowSoftInputMode="adjustResize"
             android:label="自定义键盘布局" />
+        <activity
+            android:name=".ClipboardSettingsActivity"
+            android:exported="false"
+            android:label="剪贴板设置" />
+        <activity
+            android:name=".ClipboardTransferActivity"
+            android:exported="false"
+            android:label="剪贴板数据" />
         <service
             android:name=".AeixInputMethodService"
             android:exported="true"

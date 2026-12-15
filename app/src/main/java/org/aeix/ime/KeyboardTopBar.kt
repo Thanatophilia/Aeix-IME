@@ -25,6 +25,8 @@ internal class KeyboardTopBar(context: Context) : FrameLayout(context) {
     var onCollapseCandidates: () -> Unit = {}
     var onTool: (KeyboardToolPage) -> Unit = {}
     var onSymbolCategory: (Int) -> Unit = {}
+    var onQuickPaste: (String) -> Unit = {}
+    var onDismissQuickPaste: () -> Unit = {}
     var onHideKeyboard: () -> Unit = {}
     private val words = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL }
     private val scroller = HorizontalScrollView(context).apply {
@@ -68,6 +70,37 @@ internal class KeyboardTopBar(context: Context) : FrameLayout(context) {
         addView(toolButton(R.drawable.ic_toolbar_hide, "收起键盘") { onHideKeyboard() },
             LinearLayout.LayoutParams(dp(44), LayoutParams.MATCH_PARENT))
     }
+    private val quickPastePreview = TextView(context).apply {
+        textSize = 14f
+        gravity = Gravity.CENTER_VERTICAL
+        isSingleLine = true
+        ellipsize = android.text.TextUtils.TruncateAt.END
+        setTextColor(0xFF20242A.toInt())
+        setPadding(dp(8), 0, dp(8), 0)
+        background = selectableBackground()
+        setOnClickListener { quickPasteText?.let(onQuickPaste) }
+    }
+    private var quickPasteText: String? = null
+    private val quickPasteRow = LinearLayout(context).apply {
+        orientation = LinearLayout.HORIZONTAL
+        contentDescription = "剪贴板快捷上屏"
+        addView(toolButton(R.drawable.ic_toolbar_more, "更多工具") { onTool(KeyboardToolPage.MORE) },
+            LinearLayout.LayoutParams(dp(40), LayoutParams.MATCH_PARENT))
+        addView(quickPastePreview, LinearLayout.LayoutParams(0, LayoutParams.MATCH_PARENT, 1f))
+        addView(toolButton(R.drawable.ic_toolbar_clipboard, "剪贴板") { onTool(KeyboardToolPage.CLIPBOARD) },
+            LinearLayout.LayoutParams(dp(40), LayoutParams.MATCH_PARENT))
+        addView(TextView(context).apply {
+            text = "×"
+            contentDescription = "关闭快捷粘贴"
+            textSize = 18f
+            gravity = Gravity.CENTER
+            setTextColor(0xFF66707E.toInt())
+            background = selectableBackground()
+            setOnClickListener { setClipboardQuickPaste(null); onDismissQuickPaste() }
+        }, LinearLayout.LayoutParams(dp(36), LayoutParams.MATCH_PARENT))
+        addView(toolButton(R.drawable.ic_toolbar_hide, "收起键盘") { onHideKeyboard() },
+            LinearLayout.LayoutParams(dp(40), LayoutParams.MATCH_PARENT))
+    }
     private val symbolMoreTool = toolButton(R.drawable.ic_toolbar_more, "更多工具") { onTool(KeyboardToolPage.MORE) }
     private val symbolTabs = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL }
     private val symbolScroller = HorizontalScrollView(context).apply {
@@ -88,11 +121,15 @@ internal class KeyboardTopBar(context: Context) : FrameLayout(context) {
     private var displayedPredictions: List<String> = emptyList()
     private var predictionContext = ""
     private var showingCandidates = false
+    private var showingComposition = false
 
     private fun updateRowVisibility() {
-        toolbar.visibility = if (showingCandidates || showingSymbolCategories) GONE else VISIBLE
+        val showQuickPaste = !showingComposition && !showingSymbolCategories && activeTool == null &&
+            quickPasteText != null
+        toolbar.visibility = if (showingCandidates || showingSymbolCategories || showQuickPaste) GONE else VISIBLE
         symbolCategoryRow.visibility = if (!showingCandidates && showingSymbolCategories) VISIBLE else GONE
-        candidateRow.visibility = if (showingCandidates) VISIBLE else GONE
+        quickPasteRow.visibility = if (showQuickPaste) VISIBLE else GONE
+        candidateRow.visibility = if (showingCandidates && !showQuickPaste) VISIBLE else GONE
     }
 
     fun setActiveTool(page: KeyboardToolPage?) {
@@ -132,9 +169,19 @@ internal class KeyboardTopBar(context: Context) : FrameLayout(context) {
         updateSymbolTabs()
     }
 
+    fun setClipboardQuickPaste(text: String?) {
+        quickPasteText = text?.takeIf { it.isNotBlank() }
+        val latest = quickPasteText
+        quickPastePreview.text = latest?.let { "粘贴 · " + it.replace('\n', ' ').replace('\r', ' ') }.orEmpty()
+        quickPastePreview.contentDescription = latest?.let { "快速上屏 ${it.take(80)}" }
+        updateRowVisibility()
+    }
+
     internal fun isSymbolCategoryRowShown() = symbolCategoryRow.visibility == VISIBLE
     internal fun isToolbarRowShown() = toolbar.visibility == VISIBLE
     internal fun isSymbolMoreShown() = symbolMoreTool.visibility == VISIBLE
+    internal fun isQuickPasteRowShown() = quickPasteRow.visibility == VISIBLE
+    internal fun quickPasteButton(): View = quickPastePreview
     internal fun symbolCategoryTab(index: Int): View? = symbolTabs.getChildAt(index)
 
     private fun updateSymbolTabs() {
@@ -197,6 +244,7 @@ internal class KeyboardTopBar(context: Context) : FrameLayout(context) {
         setBackgroundColor(AeixUi.KEYBOARD)
         addView(toolbar, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
         addView(symbolCategoryRow, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
+        addView(quickPasteRow, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
         addView(candidateRow, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
         render(null, false)
     }
@@ -209,6 +257,7 @@ internal class KeyboardTopBar(context: Context) : FrameLayout(context) {
         sensitiveToolsAllowed: Boolean = true
     ) {
         val composing = state != null && (state.input.isNotEmpty() || state.candidates.isNotEmpty())
+        showingComposition = composing
         val showingPredictions = !showingSymbolCategories && !composing && predictions.isNotEmpty()
         expanded = composing && candidatePageExpanded
         clipboardTool.isEnabled = sensitiveToolsAllowed

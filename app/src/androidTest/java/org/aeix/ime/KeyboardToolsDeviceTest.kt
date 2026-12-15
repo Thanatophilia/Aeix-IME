@@ -334,6 +334,20 @@ class KeyboardToolsDeviceTest {
             assertNotNull(device.wait(Until.findObject(By.desc("Aeix test editor")), 15000))
             focus()
             setText("")
+            device.pressBack()
+            assertTrue(device.wait(Until.gone(By.desc("Aeix keyboard")), 5000))
+            setSystemClipboard("隐藏键盘后第一次复制")
+            await("Hidden IME should retain the first copy") {
+                ClipboardHistory.get(target).entries().any { it.text == "隐藏键盘后第一次复制" }
+            }
+            setSystemClipboard("隐藏键盘后第二次复制")
+            await("Hidden IME should retain the second copy") {
+                ClipboardHistory.get(target).entries().any { it.text == "隐藏键盘后第二次复制" }
+            }
+            focus()
+            tap("快速上屏 隐藏键盘后第二次复制")
+            await("Quick paste should insert the latest hidden copy") { text() == "隐藏键盘后第二次复制" }
+            setText("")
             val portrait = geometry()
             verifyToolDrawer("portrait")
             assertFalse("Settings belong in the secondary menu", device.hasObject(By.desc("输入法设置")))
@@ -378,7 +392,7 @@ class KeyboardToolsDeviceTest {
             tap("剪贴板")
             assertGeometry(portrait)
             assertEquals("Clipboard items should use two scrollable columns", 2, clipboardGridSpanCount())
-            assertTrue("Clipboard group bar should stay compact", clipboardCategoryHeightDp() in 30..36)
+            assertTrue("Clipboard group bar should stay compact", clipboardCategoryHeightDp() in 38..42)
             for (category in listOf("全部", "文本", "链接", "电话", "邮箱", "地址")) {
                 assertTrue("Clipboard group should be available: " + category,
                     hasPanelAction("剪贴板分类 " + category))
@@ -387,6 +401,10 @@ class KeyboardToolsDeviceTest {
             screenshot("clipboard-portrait")
             tap("剪贴板内容 1")
             await("Clipboard insertion must keep current contents") { text() == "😀剪贴板测试" }
+            setText("😀")
+            screenshot("clipboard-quick-paste-portrait")
+            tap("快速上屏 剪贴板测试")
+            await("The latest copied text should be available from the toolbar") { text() == "😀剪贴板测试" }
             tap("剪贴板")
             tap("删除剪贴板 1")
             assertNotNull("Deleting the final item should show an empty clipboard",
@@ -427,7 +445,13 @@ class KeyboardToolsDeviceTest {
             device.waitForIdle()
             screenshot("clipboard-address-filter-portrait")
             tap("剪贴板分类 全部")
-            tap("剪贴板")
+            tap("剪贴板设置")
+            assertNotNull(device.wait(Until.findObject(By.desc("自动保存剪贴板")), 5000))
+            assertNotNull(device.wait(Until.findObject(By.desc("剪贴板最大条数")), 5000))
+            assertNotNull(device.wait(Until.findObject(By.desc("导出剪贴板数据")), 5000))
+            screenshot("clipboard-settings-portrait")
+            device.pressBack()
+            focus()
 
             setText("编辑测试")
             tap("文本编辑")

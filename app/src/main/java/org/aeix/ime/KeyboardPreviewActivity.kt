@@ -160,6 +160,11 @@ class KeyboardPreviewActivity : Activity() {
         }
         inputSettings.addView(showPinyinInEditorSwitch)
         inputSettings.addView(flypyHintsSwitch)
+        inputSettings.addView(Button(this).apply {
+            text = "剪贴板设置"
+            contentDescription = "剪贴板设置"
+            setOnClickListener { startActivity(Intent(this@KeyboardPreviewActivity, ClipboardSettingsActivity::class.java)) }
+        })
         val predictionSwitch = Switch(this).apply {
             text = "下一字联想"
             contentDescription = "上屏后联想下一字"

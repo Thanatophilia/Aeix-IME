@@ -13,6 +13,30 @@ import org.junit.Test
 
 /** Verifies horizontal symbol pages, category handoff, and the independent numeric rail. */
 class KeyboardScrollDeviceTest {
+    @Test fun clipboardQuickPasteShowsAndCommitsTheCopiedText() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val context = instrumentation.targetContext
+        lateinit var bar: KeyboardTopBar
+        var inserted: String? = null
+        instrumentation.runOnMainSync {
+            bar = KeyboardTopBar(context)
+            val height = (40 * context.resources.displayMetrics.density + .5f).toInt()
+            bar.measure(
+                View.MeasureSpec.makeMeasureSpec(600, View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(height, View.MeasureSpec.EXACTLY))
+            bar.layout(0, 0, 600, height)
+            bar.onQuickPaste = { inserted = it }
+            bar.setClipboardQuickPaste("从剪贴板复制的内容")
+        }
+        instrumentation.runOnMainSync {
+            assertTrue(bar.isQuickPasteRowShown())
+            assertTrue(bar.quickPasteButton().performClick())
+            assertEquals("从剪贴板复制的内容", inserted)
+            bar.setClipboardQuickPaste(null)
+            assertFalse(bar.isQuickPasteRowShown())
+        }
+    }
+
     @Test fun symbolCategoriesMoveIntoTheTopBarAndKeepTheMoreMenu() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val context = instrumentation.targetContext

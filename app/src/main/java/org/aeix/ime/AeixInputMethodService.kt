@@ -24,6 +24,8 @@ import android.util.Log
 import java.util.ArrayDeque
 import java.util.concurrent.Executors
 
+private const val QUICK_PASTE_TIMEOUT_MS = 60_000L
+
 class AeixInputMethodService : InputMethodService() {
     private var keyboard: AeixKeyboardView? = null
     private var spacingPreferences: SharedPreferences? = null
@@ -77,9 +79,17 @@ class AeixInputMethodService : InputMethodService() {
         data class EditText(val action: String, val repeat: Boolean = false) : Command
     }
     private val pending = ArrayDeque<Command>()
-    private val sessionClipboard = SessionClipboard()
+    private val clipboardHistory by lazy { ClipboardHistory.get(this) }
+    private val clipboardHistoryChanged: () -> Unit = { inputArea?.refreshClipboard(clipboardHistory.entries()) }
+    private var clipboardSettingsPreferences: SharedPreferences? = null
+    private var clipboardSettingsListener: SharedPreferences.OnSharedPreferenceChangeListener? = null
     private var clipboardManager: ClipboardManager? = null
     private var clipboardListener: ClipboardManager.OnPrimaryClipChangedListener? = null
+    private val clearQuickPaste = Runnable { topBar?.setClipboardQuickPaste(null) }
+    private var clipboardCaptureGeneration = 0
+    private var lastClipboardToken = ""
+    private var offeredClipboardToken = ""
+    private var latestClipboardText: String? = null
     private var passwordEditor = false
     private var editorHasSelection = false
     private var editorSelectionMode = false
@@ -88,6 +98,22 @@ class AeixInputMethodService : InputMethodService() {
     override fun onCreate() {
         super.onCreate()
         startEngine()
+        clipboardHistory.addListener(clipboardHistoryChanged)
+        clipboardSettingsPreferences = getSharedPreferences(ClipboardPrefs.FILE, MODE_PRIVATE)
+        clipboardSettingsListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+            when (key) {
+                ClipboardPrefs.AUTO_SAVE_KEY -> {
+                    if (!passwordEditor) startClipboardTracking()
+                }
+                ClipboardPrefs.QUICK_PASTE_KEY -> {
+                    if (!ClipboardPrefs.quickPasteEnabled(this)) clearQuickPasteSuggestion()
+                    if (!passwordEditor) startClipboardTracking()
+                }
+                ClipboardPrefs.MAX_ENTRIES_KEY -> {
+                    inputArea?.refreshClipboard(clipboardHistory.entries())
+                }
+            }
+        }.also { clipboardSettingsPreferences?.registerOnSharedPreferenceChangeListener(it) }
         inputModePreferences = getSharedPreferences(InputModePrefs.FILE, MODE_PRIVATE)
         inputModeListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
             when (key) {
@@ -203,6 +229,11 @@ class AeixInputMethodService : InputMethodService() {
                 renderComposition()
             }
             it.onTool = ::toggleToolPage
+            it.onQuickPaste = { text ->
+                dismissQuickPasteSuggestion()
+                enqueue(Command.InsertText(text))
+            }
+            it.onDismissQuickPaste = ::dismissQuickPasteSuggestion
             it.onHideKeyboard = {
                 keyboard?.cancelPendingInputEvents()
                 expandedCandidates?.cancelPendingInputEvents()
@@ -219,8 +250,11 @@ class AeixInputMethodService : InputMethodService() {
             inputArea.hideTools()
             enqueue(Command.SelectInputMode(chinese, schema))
         }
-        tools.onClipboardPin = { sessionClipboard.pin(it); inputArea.refreshClipboard(sessionClipboard.entries()) }
-        tools.onClipboardDelete = { sessionClipboard.delete(it); inputArea.refreshClipboard(sessionClipboard.entries()) }
+        tools.onClipboardPin = { clipboardHistory.pin(it) }
+        tools.onClipboardDelete = { text ->
+            clipboardHistory.delete(text)
+            if (text == latestClipboardText) dismissQuickPasteSuggestion()
+        }
         tools.onEditorAction = ::handleToolEditorAction
         tools.onRepeatEditorAction = { action -> enqueue(Command.EditText(action, repeat = true)) }
         tools.onEditorRepeatStopped = {
@@ -329,7 +363,9 @@ class AeixInputMethodService : InputMethodService() {
         keyboard?.cancelPendingInputEvents()
         expandedCandidates?.cancelPendingInputEvents()
         inputArea?.hideTools(animate = false)
-        stopClipboardTracking(clearHistory = false)
+        clipboardCaptureGeneration++
+        clearQuickPasteSuggestion()
+        if (!ClipboardPrefs.autoSaveEnabled(this)) stopClipboardTracking()
         resetComposition()
         super.onFinishInputView(finishingInput)
     }
@@ -364,7 +400,9 @@ class AeixInputMethodService : InputMethodService() {
 
     override fun onWindowHidden() {
         inputArea?.hideTools(animate = false)
-        stopClipboardTracking(clearHistory = false)
+        clipboardCaptureGeneration++
+        clearQuickPasteSuggestion()
+        if (!ClipboardPrefs.autoSaveEnabled(this)) stopClipboardTracking()
         candidatePageExpanded = false
         predictionContext = ""
         invalidatePredictions()
@@ -389,8 +427,11 @@ class AeixInputMethodService : InputMethodService() {
         if (!sameRestartedEditor) languageManuallyOverridden = false
         activeEditorIdentity = editorIdentity
         if (passwordEditor) {
-            stopClipboardTracking(clearHistory = false)
+            stopClipboardTracking()
+            clearQuickPasteSuggestion()
             if (inputArea?.isToolPanelShown == true) showToolPage(KeyboardToolPage.MORE)
+        } else if (inputViewActive) {
+            startClipboardTracking()
         }
         if (!sameRestartedEditor || !languageManuallyOverridden) {
             chineseMode = policy.initialChineseMode(
@@ -451,11 +492,17 @@ class AeixInputMethodService : InputMethodService() {
     }
 
     override fun onDestroy() {
-        stopClipboardTracking(clearHistory = true)
+        clipboardCaptureGeneration++
+        clearQuickPasteSuggestion()
+        stopClipboardTracking()
+        clipboardHistory.removeListener(clipboardHistoryChanged)
         inputArea?.showCandidates(false, animate = false) { expandedCandidates?.render(null) }
         spacingPreferences?.let { prefs -> spacingListener?.let(prefs::unregisterOnSharedPreferenceChangeListener) }
         spacingPreferences = null
         spacingListener = null
+        clipboardSettingsPreferences?.let { prefs -> clipboardSettingsListener?.let(prefs::unregisterOnSharedPreferenceChangeListener) }
+        clipboardSettingsPreferences = null
+        clipboardSettingsListener = null
         inputModePreferences?.let { prefs -> inputModeListener?.let(prefs::unregisterOnSharedPreferenceChangeListener) }
         predictionPreferences?.let { prefs -> predictionListener?.let(prefs::unregisterOnSharedPreferenceChangeListener) }
         predictionClosed = true
@@ -480,7 +527,12 @@ class AeixInputMethodService : InputMethodService() {
     override fun onStartInputView(info: EditorInfo, restarting: Boolean) {
         super.onStartInputView(info, restarting)
         inputViewActive = true
-        startClipboardTracking()
+        if (passwordEditor) {
+            clearQuickPasteSuggestion()
+        } else {
+            startClipboardTracking()
+            schedulePrimaryClipboardCapture()
+        }
         preeditPopup?.setActive(true)
         val label = if (info.imeOptions and EditorInfo.IME_FLAG_NO_ENTER_ACTION != 0) "↵" else when (info.imeOptions and EditorInfo.IME_MASK_ACTION) {
             EditorInfo.IME_ACTION_SEARCH -> "搜索"
@@ -514,10 +566,11 @@ class AeixInputMethodService : InputMethodService() {
 
     private fun showToolPage(page: KeyboardToolPage) {
         if (chineseMode && !state?.input.isNullOrEmpty()) return
+        if (page == KeyboardToolPage.CLIPBOARD && !passwordEditor) schedulePrimaryClipboardCapture()
         val safePage = if (passwordEditor && page in setOf(KeyboardToolPage.CLIPBOARD, KeyboardToolPage.TEXT_EDIT)) {
             KeyboardToolPage.MORE
         } else page
-        inputArea?.showTools(safePage, sessionClipboard.entries(), chineseMode,
+        inputArea?.showTools(safePage, clipboardHistory.entries(), chineseMode,
             InputModePrefs.getSchema(this), passwordEditor)
     }
 
@@ -527,48 +580,112 @@ class AeixInputMethodService : InputMethodService() {
     }
 
     private fun startClipboardTracking() {
-        if (passwordEditor) {
-            stopClipboardTracking(clearHistory = false)
-            return
-        }
+        if (passwordEditor) return
+        val shouldTrack = ClipboardPrefs.autoSaveEnabled(this) ||
+            (inputViewActive && ClipboardPrefs.quickPasteEnabled(this))
+        if (!shouldTrack) { stopClipboardTracking(); return }
         val manager = getSystemService(CLIPBOARD_SERVICE) as ClipboardManager
         clipboardManager = manager
-        if (clipboardListener != null) return
-        capturePrimaryClipboard()
-        clipboardListener = ClipboardManager.OnPrimaryClipChangedListener { main.post { capturePrimaryClipboard() } }
-            .also(manager::addPrimaryClipChangedListener)
+        if (clipboardListener == null) {
+            clipboardListener = ClipboardManager.OnPrimaryClipChangedListener {
+                if (Looper.myLooper() == Looper.getMainLooper()) capturePrimaryClipboard(fromChange = true)
+                else main.post { capturePrimaryClipboard(fromChange = true) }
+            }.also(manager::addPrimaryClipChangedListener)
+        }
+        if (inputViewActive) schedulePrimaryClipboardCapture()
     }
 
-    private fun stopClipboardTracking(clearHistory: Boolean) {
+    private fun stopClipboardTracking() {
         clipboardListener?.let { listener -> clipboardManager?.removePrimaryClipChangedListener(listener) }
         clipboardListener = null
         clipboardManager = null
-        if (clearHistory) {
-            sessionClipboard.clear()
-            inputArea?.refreshClipboard(emptyList())
-        }
     }
 
-    private fun capturePrimaryClipboard() {
-        if (passwordEditor || !inputViewActive) return
-        val manager = clipboardManager ?: (getSystemService(CLIPBOARD_SERVICE) as ClipboardManager)
-        if (clipboardManager == null) clipboardManager = manager
-        val clip = runCatching { manager.primaryClip }.getOrNull() ?: return
-        if (clip.description?.hasMimeType(ClipDescription.MIMETYPE_TEXT_PLAIN) != true &&
-            clip.description?.hasMimeType(ClipDescription.MIMETYPE_TEXT_HTML) != true) return
-        for (index in 0 until clip.itemCount) {
-            val text = runCatching { clip.getItemAt(index).coerceToText(this)?.toString() }.getOrNull().orEmpty()
-            if (text.isNotBlank()) sessionClipboard.add(text)
+    override fun onWindowShown() {
+        super.onWindowShown()
+        if (inputViewActive && !passwordEditor) schedulePrimaryClipboardCapture()
+    }
+
+    private fun schedulePrimaryClipboardCapture() {
+        val generation = ++clipboardCaptureGeneration
+        fun attempt(number: Int) {
+            main.postDelayed({
+                if (generation != clipboardCaptureGeneration || !inputViewActive || passwordEditor) return@postDelayed
+                // Retry only failed reads; successful reads must not resurrect deleted clips.
+                if (!capturePrimaryClipboard() && number < 4) attempt(number + 1)
+            }, if (number == 0) 0L else 250L)
         }
-        inputArea?.refreshClipboard(sessionClipboard.entries())
+        attempt(0)
+    }
+
+    private fun clearQuickPasteSuggestion() {
+        main.removeCallbacks(clearQuickPaste)
+        topBar?.setClipboardQuickPaste(null)
+    }
+
+    private fun dismissQuickPasteSuggestion() {
+        getSharedPreferences(ClipboardPrefs.FILE, MODE_PRIVATE).edit()
+            .putString(ClipboardPrefs.DISMISSED_CLIP_KEY, lastClipboardToken).apply()
+        clearQuickPasteSuggestion()
+    }
+
+    private fun offerQuickPaste(text: String) {
+        if (passwordEditor || !inputViewActive || !ClipboardPrefs.quickPasteEnabled(this) || text.isBlank()) return
+        main.removeCallbacks(clearQuickPaste)
+        topBar?.setClipboardQuickPaste(text)
+        main.postDelayed(clearQuickPaste, QUICK_PASTE_TIMEOUT_MS)
+    }
+
+    private fun capturePrimaryClipboard(fromChange: Boolean = false): Boolean {
+        if (passwordEditor) return true
+        val manager = clipboardManager ?: (getSystemService(CLIPBOARD_SERVICE) as ClipboardManager)
+        val clip = runCatching { manager.primaryClip }.getOrNull() ?: run {
+            clearQuickPasteSuggestion()
+            return false
+        }
+        if (Build.VERSION.SDK_INT >= 24 &&
+            clip.description.extras?.getBoolean("android.content.extra.IS_SENSITIVE", false) == true) {
+            clearQuickPasteSuggestion()
+            return true
+        }
+        val plainText = clip.description.hasMimeType(ClipDescription.MIMETYPE_TEXT_PLAIN) ||
+            clip.description.hasMimeType(ClipDescription.MIMETYPE_TEXT_HTML)
+        val texts = (0 until clip.itemCount).mapNotNull { index ->
+            val item = clip.getItemAt(index)
+            runCatching { (item.text ?: if (plainText) item.coerceToText(this) else null)?.toString() }
+                .getOrNull()?.takeIf { it.isNotBlank() && it.length <= SessionClipboard.MAX_TEXT_LENGTH }
+        }.distinct()
+        if (texts.isEmpty()) { clearQuickPasteSuggestion(); return true }
+        val timestamp = if (Build.VERSION.SDK_INT >= 28) clip.description.timestamp else 0L
+        val token = ClipboardCaptureToken.create(texts, timestamp)
+        val isNew = token != lastClipboardToken || (fromChange && Build.VERSION.SDK_INT < 28)
+        lastClipboardToken = token
+        latestClipboardText = texts.first()
+        val prefs = getSharedPreferences(ClipboardPrefs.FILE, MODE_PRIVATE)
+        if (ClipboardPrefs.autoSaveEnabled(this) &&
+            (token != prefs.getString(ClipboardPrefs.LAST_SAVED_CLIP_KEY, "") || (fromChange && Build.VERSION.SDK_INT < 28))) {
+            texts.asReversed().forEach { text ->
+                clipboardHistory.add(text, timestamp.takeIf { it > 0 } ?: System.currentTimeMillis())
+            }
+            prefs.edit().putString(ClipboardPrefs.LAST_SAVED_CLIP_KEY, token).apply()
+        }
+        val age = System.currentTimeMillis() - timestamp
+        val recent = fromChange || (timestamp == 0L && isNew) || age in 0L..120_000L
+        val dismissed = prefs.getString(ClipboardPrefs.DISMISSED_CLIP_KEY, "") == token
+        if (recent && !dismissed && token != offeredClipboardToken && inputViewActive && ClipboardPrefs.quickPasteEnabled(this)) {
+            offeredClipboardToken = token
+            offerQuickPaste(texts.first())
+        }
+        return true
     }
 
     private fun handleToolEditorAction(action: String) {
         when (action) {
             "clear_clipboard" -> {
-                sessionClipboard.clear()
-                inputArea?.refreshClipboard(emptyList())
+                dismissQuickPasteSuggestion()
+                clipboardHistory.clear()
             }
+            "clipboard_settings" -> openSettings(ClipboardSettingsActivity::class.java)
             else -> enqueue(Command.EditText(action))
         }
     }
@@ -836,9 +953,8 @@ class AeixInputMethodService : InputMethodService() {
                         }
                         "copy", "cut" -> {
                             editorSelectionMode = false
-                            if (!passwordEditor) connection.getSelectedText(0)?.toString()?.let(sessionClipboard::add)
                             connection.performContextMenuAction(if (command.action == "copy") android.R.id.copy else android.R.id.cut)
-                            inputArea?.refreshClipboard(sessionClipboard.entries())
+                            main.post { capturePrimaryClipboard(fromChange = true) }
                         }
                         "paste" -> {
                             editorSelectionMode = false

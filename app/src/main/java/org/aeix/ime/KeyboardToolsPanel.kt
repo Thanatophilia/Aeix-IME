@@ -209,7 +209,11 @@ internal class KeyboardToolsPanel(context: Context) : FrameLayout(context) {
                 setPadding(dp(6), 0, dp(6), 0)
             }, LinearLayout.LayoutParams(dp(56), LayoutParams.MATCH_PARENT))
         }
-        body.addView(header, LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, dp(34)))
+        header.addView(action("设置", "剪贴板设置") { onEditorAction("clipboard_settings") }.apply {
+            textSize = 14f
+            setPadding(dp(6), 0, dp(6), 0)
+        }, LinearLayout.LayoutParams(dp(48), LayoutParams.MATCH_PARENT))
+        body.addView(header, LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, dp(40)))
 
         val visibleEntries = if (clipboardCategory == ClipboardCategory.ALL) clipboardEntries else {
             clipboardEntries.filter { ClipboardClassifier.classify(it.text) == clipboardCategory }
