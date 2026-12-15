@@ -533,9 +533,7 @@ class AeixKeyboardView(context: Context) : View(context) {
                         stopRepeatingDelete()
                     }
                     val insideKey = touch.cell.contains(event.getX(index), event.getY(index))
-                    if (touch.pageGestureKind == PageGesture.CATEGORY_SCROLL) {
-                        startScrollFling(touch, event.getPointerId(index))
-                    } else if (touch.pageGestureKind == PageGesture.NUMBER_SCROLL) {
+                    if (touch.pageGestureKind == PageGesture.NUMBER_SCROLL) {
                         startScrollFling(touch, event.getPointerId(index))
                     } else if (touch.pageGestureKind == PageGesture.SYMBOL_PAGE_SWITCH) {
                         settleSymbolPage(id)
