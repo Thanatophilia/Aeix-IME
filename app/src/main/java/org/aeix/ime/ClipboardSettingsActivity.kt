@@ -23,7 +23,6 @@ class ClipboardSettingsActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        AeixUi.window(window)
         history = ClipboardHistory.get(this)
         val pad = AeixUi.dp(this, 20)
         val column = LinearLayout(this).apply {
@@ -103,6 +102,7 @@ class ClipboardSettingsActivity : Activity() {
             }
         }
         setContentView(scroll)
+        AeixUi.window(window)
         refreshStatus()
     }
 
