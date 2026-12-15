@@ -102,7 +102,7 @@ class KeyboardLayoutTest {
         assertTrue(groupsByName.getValue("杂项").containsAll(listOf("©", "™", "☢")))
         assertTrue(groupsByName.getValue("平假").containsAll(listOf("じ", "ず", "ぴ", "ゔ")))
         assertTrue(groupsByName.getValue("片假").containsAll(listOf("ジ", "ズ", "ピ", "ヴ")))
-        assertEquals(6,
+        assertEquals(0,
             firstSymbols.count { it.key.action == KeyAction.SYMBOL_CATEGORY })
         assertTrue(firstSymbols.any { it.key.label == "，" })
         assertTrue(firstSymbols.any { it.key.action == KeyAction.DELETE })
@@ -119,9 +119,11 @@ class KeyboardLayoutTest {
         val symbolEnter = firstSymbols.single { it.key.action == KeyAction.ENTER }
         assertSame(symbolDelete, firstSymbols.asReversed().first { it.contains(
             (symbolDelete.left + symbolDelete.right) / 2f, (symbolDelete.top + symbolDelete.bottom) / 2f) })
+        assertEquals(0f, symbolViewport.top, .01f)
         assertEquals(360f, symbolViewport.right, .01f)
+        assertEquals(180f, symbolViewport.bottom, .01f)
         assertEquals(306f, symbolDelete.left, .01f)
-        assertEquals(128f, symbolDelete.top, .01f)
+        assertEquals(120f, symbolDelete.top, .01f)
         assertEquals(360f, symbolDelete.right, .01f)
         assertEquals(180f, symbolDelete.bottom, .01f)
         assertEquals(54f, symbolDelete.right - symbolDelete.left, .01f)
@@ -254,7 +256,7 @@ class KeyboardLayoutTest {
             val letters = KeyboardLayout.cells(width, height, KeyboardPage.LETTERS)
             val symbols = KeyboardLayout.cells(width, height, KeyboardPage.SYMBOLS)
             val moving = KeyboardLayout.cells(width, height, KeyboardPage.SYMBOLS,
-                symbolCategory = 4, symbolPageOffset = 1f, categoryScrollOffset = 8.25f)
+                symbolCategory = 4, symbolPageOffset = 1f)
             val originalFooter = letters.filter { it.top >= height * .75f }
             val footer = symbols.filter { it.top >= height * .75f && it.viewport == null }
             originalFooter.zip(footer).forEach { (original, actual) ->
@@ -265,7 +267,7 @@ class KeyboardLayoutTest {
             }
             assertEquals(footer.map { it.key.id }, moving.filter { it.viewport == null && it.top >= height * .75f }.map { it.key.id })
             assertEquals(symbols.single { it.key.action == KeyAction.DELETE }, moving.single { it.key.action == KeyAction.DELETE })
-            assertTrue(moving.any { it.key.action == KeyAction.SYMBOL_CATEGORY && it.key.label == "箭头" })
+            assertTrue(moving.none { it.key.action == KeyAction.SYMBOL_CATEGORY })
             assertEquals(22, KeyboardLayout.symbolCategories.size)
             assertTrue(KeyboardLayout.symbolGroups.flatten().all { it.codePointCount(0, it.length) == 1 })
             val rail = KeyboardLayout.cells(width, height, KeyboardPage.NUMERIC, numberSymbolOffset = .4f)

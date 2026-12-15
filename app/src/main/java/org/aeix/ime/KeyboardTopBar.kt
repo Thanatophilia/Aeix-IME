@@ -24,6 +24,7 @@ internal class KeyboardTopBar(context: Context) : FrameLayout(context) {
     var onExpandCandidates: () -> Unit = {}
     var onCollapseCandidates: () -> Unit = {}
     var onTool: (KeyboardToolPage) -> Unit = {}
+    var onSymbolCategory: (Int) -> Unit = {}
     var onHideKeyboard: () -> Unit = {}
     private val words = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL }
     private val scroller = HorizontalScrollView(context).apply {
@@ -67,19 +68,37 @@ internal class KeyboardTopBar(context: Context) : FrameLayout(context) {
         addView(toolButton(R.drawable.ic_toolbar_hide, "收起键盘") { onHideKeyboard() },
             LinearLayout.LayoutParams(dp(44), LayoutParams.MATCH_PARENT))
     }
+    private val symbolMoreTool = toolButton(R.drawable.ic_toolbar_more, "更多工具") { onTool(KeyboardToolPage.MORE) }
+    private val symbolTabs = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL }
+    private val symbolScroller = HorizontalScrollView(context).apply {
+        isHorizontalScrollBarEnabled = false
+        isFillViewport = false
+        addView(symbolTabs)
+        isFocusable = false
+    }
+    private val symbolCategoryRow = LinearLayout(context).apply {
+        orientation = LinearLayout.HORIZONTAL
+        contentDescription = "符号分组"
+        addView(symbolMoreTool, LinearLayout.LayoutParams(dp(40), LayoutParams.MATCH_PARENT))
+        addView(symbolScroller, LinearLayout.LayoutParams(0, LayoutParams.MATCH_PARENT, 1f))
+    }
+    private var showingSymbolCategories = false
+    private var selectedSymbolCategory = SymbolCatalog.COMMON_CATEGORY_INDEX
     private var displayedState: RimeState? = null
     private var displayedPredictions: List<String> = emptyList()
     private var predictionContext = ""
     private var showingCandidates = false
 
     private fun updateRowVisibility() {
-        toolbar.visibility = if (showingCandidates) GONE else VISIBLE
+        toolbar.visibility = if (showingCandidates || showingSymbolCategories) GONE else VISIBLE
+        symbolCategoryRow.visibility = if (!showingCandidates && showingSymbolCategories) VISIBLE else GONE
         candidateRow.visibility = if (showingCandidates) VISIBLE else GONE
     }
 
     fun setActiveTool(page: KeyboardToolPage?) {
         if (activeTool == page) return
         activeTool = page
+        updateRowVisibility()
         listOf(
             KeyboardToolPage.MORE to moreTool,
             KeyboardToolPage.EMOJI to emojiTool,
@@ -88,9 +107,15 @@ internal class KeyboardTopBar(context: Context) : FrameLayout(context) {
             KeyboardToolPage.TEXT_EDIT to textEditTool
         ).forEach { (toolPage, button) ->
             val active = toolPage == page
-            button.isSelected = active
-            button.imageTintList = if (active) ColorStateList.valueOf(ACTIVE_TOOL_ICON) else null
-            button.background = if (active) RippleDrawable(
+            styleToolButton(button, active)
+        }
+        styleToolButton(symbolMoreTool, page == KeyboardToolPage.MORE)
+    }
+
+    private fun styleToolButton(button: ImageButton, active: Boolean) {
+        button.isSelected = active
+        button.imageTintList = if (active) ColorStateList.valueOf(ACTIVE_TOOL_ICON) else null
+        button.background = if (active) RippleDrawable(
                 ColorStateList.valueOf(0x303F688C),
                 GradientDrawable().apply {
                     setColor(ACTIVE_TOOL_BACKGROUND)
@@ -98,7 +123,72 @@ internal class KeyboardTopBar(context: Context) : FrameLayout(context) {
                 },
                 null
             ) else selectableBackground()
+    }
+
+    fun setSymbolPage(shown: Boolean, category: Int) {
+        showingSymbolCategories = shown
+        selectedSymbolCategory = category.coerceIn(KeyboardLayout.symbolCategories.indices)
+        updateRowVisibility()
+        updateSymbolTabs()
+    }
+
+    internal fun isSymbolCategoryRowShown() = symbolCategoryRow.visibility == VISIBLE
+    internal fun isToolbarRowShown() = toolbar.visibility == VISIBLE
+    internal fun isSymbolMoreShown() = symbolMoreTool.visibility == VISIBLE
+    internal fun symbolCategoryTab(index: Int): View? = symbolTabs.getChildAt(index)
+
+    private fun updateSymbolTabs() {
+        if (symbolTabs.childCount != KeyboardLayout.symbolCategories.size) {
+            symbolTabs.removeAllViews()
+            KeyboardLayout.symbolCategories.forEachIndexed { index, name ->
+                val tab = TextView(context).apply {
+                    text = name
+                    textSize = 15f
+                    gravity = Gravity.CENTER
+                    isSingleLine = true
+                    isFocusable = false
+                    contentDescription = "符号分组 $name"
+                    background = selectableBackground()
+                    setOnClickListener { onSymbolCategory(index) }
+                }
+                symbolTabs.addView(tab, LinearLayout.LayoutParams(dp(64), LayoutParams.MATCH_PARENT))
+            }
         }
+        for (index in 0 until symbolTabs.childCount) {
+            val tab = symbolTabs.getChildAt(index) as TextView
+            val selected = index == selectedSymbolCategory
+            tab.isSelected = selected
+            tab.setTextColor(if (selected) ACTIVE_TOOL_ICON else 0xFF454B55.toInt())
+            tab.background = if (selected) GradientDrawable().apply {
+                setColor(ACTIVE_TOOL_BACKGROUND)
+                cornerRadius = dp(8).toFloat()
+            } else selectableBackground()
+        }
+        symbolScroller.post { scrollSelectedSymbolTabWhenLaidOut() }
+    }
+
+    private fun scrollSelectedSymbolTabWhenLaidOut() {
+        fun scrollIfReady(): Boolean {
+            val tab = symbolTabs.getChildAt(selectedSymbolCategory) ?: return true
+            if (symbolScroller.width <= 0 || tab.width <= 0) return false
+            when {
+                tab.left < symbolScroller.scrollX -> symbolScroller.smoothScrollTo(tab.left, 0)
+                tab.right > symbolScroller.scrollX + symbolScroller.width ->
+                    symbolScroller.smoothScrollTo(tab.right - symbolScroller.width, 0)
+            }
+            return true
+        }
+
+        if (scrollIfReady()) return
+        val listener = object : View.OnLayoutChangeListener {
+            override fun onLayoutChange(
+                view: View, left: Int, top: Int, right: Int, bottom: Int,
+                oldLeft: Int, oldTop: Int, oldRight: Int, oldBottom: Int
+            ) {
+                if (scrollIfReady()) symbolScroller.removeOnLayoutChangeListener(this)
+            }
+        }
+        symbolScroller.addOnLayoutChangeListener(listener)
     }
 
     init {
@@ -106,6 +196,7 @@ internal class KeyboardTopBar(context: Context) : FrameLayout(context) {
         contentDescription = "Aeix top bar"
         setBackgroundColor(AeixUi.KEYBOARD)
         addView(toolbar, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
+        addView(symbolCategoryRow, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
         addView(candidateRow, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
         render(null, false)
     }
@@ -118,7 +209,7 @@ internal class KeyboardTopBar(context: Context) : FrameLayout(context) {
         sensitiveToolsAllowed: Boolean = true
     ) {
         val composing = state != null && (state.input.isNotEmpty() || state.candidates.isNotEmpty())
-        val showingPredictions = !composing && predictions.isNotEmpty()
+        val showingPredictions = !showingSymbolCategories && !composing && predictions.isNotEmpty()
         expanded = composing && candidatePageExpanded
         clipboardTool.isEnabled = sensitiveToolsAllowed
         clipboardTool.alpha = if (sensitiveToolsAllowed) 1f else .4f

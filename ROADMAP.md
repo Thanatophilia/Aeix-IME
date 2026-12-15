@@ -15,7 +15,7 @@ Build an Android input method with an independent, customizable keyboard fronten
 - Keep the idle toolbar and active candidate row in the same permanent top-bar slot. The preedit remains a separate floating popup above that area.
 - Validate behavior on real Android IME windows, in portrait and landscape, with gesture and three-button navigation.
 
-## Current baseline: v0.8.21
+## Current baseline: v0.8.22
 
 The previous tagged release is v0.2.3. The current implementation redesigns the expanded candidate page as a scrollable browser over Rime's full candidate sequence.
 
@@ -36,6 +36,10 @@ The previous tagged release is v0.2.3. The current implementation redesigns the 
 ## v0.8.21: fewer symbol categories and clipped numeric rail
 
 The symbol picker has 22 categories. Fractions share the Mathematics category; Stars, Hearts, Weather, Decoration, and Chess/Cards share Patterns. All existing symbols remain available, and saved category selections and custom key content migrate by name. Recent and Common remain the first two categories. The numeric and phone symbol rails clip their scrolling content to the same inset rounded rectangle used for the white background, keeping partial glyphs and pressed highlights out of the surrounding gaps.
+
+## v0.8.22: symbol groups in the top bar
+
+On the symbol page, the normal toolbar is replaced by a larger horizontal category rail in the same header slot. The category tabs keep a 64 dp touch width and scroll the selected group into view; the secondary menu entry stays available on the left. The keyboard area no longer spends its top 10% on category labels, so the symbol grid uses the space up to the fixed 75% footer boundary. Leaving the symbol page restores the usual tools and hide-keyboard controls.
 
 ## v0.8.20: recent and common symbols
 

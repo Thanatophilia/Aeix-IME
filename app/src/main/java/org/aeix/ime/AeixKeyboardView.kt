@@ -20,13 +20,13 @@ class AeixKeyboardView(context: Context) : View(context) {
     internal var onAlternateSelectionAt: ((Float) -> Int?)? = null
     internal var onDeleteRepeatingStopped: () -> Unit = {}
     internal var onKeyPreviewChanged: () -> Unit = {}
+    internal var onDisplayPageChanged: (KeyboardPage, Int) -> Unit = { _, _ -> }
     private var caps = false
     private var capsLocked = false
     private var page = KeyboardPage.LETTERS
     private var recentSymbols = KeyboardPagePrefs.recentSymbols(context)
     private var symbolCategory = KeyboardPagePrefs.category(context)
     private var symbolPageOffset = KeyboardPagePrefs.symbolOffset(context, symbolCategory)
-    private var categoryScrollOffset = 0f
     private var numberSymbolOffset: Float? = null
     private var inputType = InputType.TYPE_CLASS_TEXT
     private var chineseMode = false
@@ -47,10 +47,9 @@ class AeixKeyboardView(context: Context) : View(context) {
         var gestureX: Float = 0f, var gestureY: Float = 0f,
         var alternateTouchOffsetX: Float = 0f,
         var alternateCallback: Runnable? = null)
-    private enum class PageGesture { NONE, CATEGORY_SCROLL, NUMBER_SCROLL, SYMBOL_PAGE_SWITCH }
+    private enum class PageGesture { NONE, NUMBER_SCROLL, SYMBOL_PAGE_SWITCH }
     private val touches = mutableMapOf<Int, Touch>()
     private val velocityTracker = VelocityTracker.obtain()
-    private val categoryScroller = OverScroller(context)
     private val numberScroller = OverScroller(context)
     private val pageScroller = OverScroller(context)
     private var pageDragX = 0f
@@ -102,11 +101,6 @@ class AeixKeyboardView(context: Context) : View(context) {
         override fun run() {
             scrollFramePosted = false
             var moving = false
-            if (categoryScroller.computeScrollOffset()) {
-                val tabWidth = width / KeyboardLayout.CATEGORY_VISIBLE_TABS
-                if (tabWidth > 0f) categoryScrollOffset = (categoryScroller.currX / tabWidth).coerceIn(0f, maxCategoryOffset())
-                moving = moving || !categoryScroller.isFinished
-            }
             if (numberScroller.computeScrollOffset()) {
                 val rowHeight = numberSymbolRowHeight()
                 if (rowHeight > 0f) numberSymbolOffset = (numberScroller.currY / rowHeight).coerceIn(0f, maxNumberOffset())
@@ -121,7 +115,7 @@ class AeixKeyboardView(context: Context) : View(context) {
                     if (target != null) selectSymbolPage(target)
                 }
             }
-            if (!categoryScroller.isFinished || !numberScroller.isFinished || !pageScroller.isFinished) {
+            if (!numberScroller.isFinished || !pageScroller.isFinished) {
                 rebuildCells(); invalidate(); scheduleScrollFrame()
             } else if (!moving) {
                 KeyboardPagePrefs.rememberSymbolOffset(context, symbolCategory, symbolPageOffset)
@@ -159,13 +153,12 @@ class AeixKeyboardView(context: Context) : View(context) {
         symbolCategory = KeyboardPagePrefs.category(context)
         symbolPageOffset = KeyboardPagePrefs.symbolOffset(context, symbolCategory)
             .coerceIn(0f, KeyboardLayout.maxSymbolPage(symbolCategory))
-        categoryScrollOffset = 0f
-        ensureSelectedCategoryVisible()
         numberSymbolOffset = defaultNumberSymbolIndex(editorInputType, page).toFloat()
         if (page != KeyboardPage.LETTERS) KeyboardPagePrefs.rememberPage(context, page)
         shiftTapAt = 0
         enterLabel = actionLabel
         rebuildCells()
+        onDisplayPageChanged(page, symbolCategory)
         invalidate()
     }
     internal fun setEditorInputType(editorInputType: Int, resetPage: Boolean = true) {
@@ -178,6 +171,7 @@ class AeixKeyboardView(context: Context) : View(context) {
         numberSymbolOffset = defaultNumberSymbolIndex(editorInputType, page).toFloat()
         if (nextPage != KeyboardPage.LETTERS) KeyboardPagePrefs.rememberPage(context, nextPage)
         rebuildCells()
+        onDisplayPageChanged(page, symbolCategory)
         invalidate()
     }
     fun setChineseMode(chinese: Boolean) {
@@ -208,7 +202,6 @@ class AeixKeyboardView(context: Context) : View(context) {
     }
     internal fun currentSymbolOffset() = symbolPageOffset
     internal fun currentSymbolPage() = symbolPageOffset.toInt()
-    internal fun currentCategoryScrollOffset() = categoryScrollOffset
     internal fun currentNumberSymbolOffset() = numberSymbolOffset ?: 0f
     internal fun visibleKeyCells() = cells
     private fun defaultNumberSymbolIndex(editorInputType: Int, targetPage: KeyboardPage): Int {
@@ -234,7 +227,7 @@ class AeixKeyboardView(context: Context) : View(context) {
         if (refreshSavedLayout || savedContents == null) savedContents = KeyboardLayoutPrefs.loadContents(context)
         cells = KeyboardLayout.cells(width.toFloat(), height.toFloat(), page, savedPlacements.orEmpty(),
             savedContents.orEmpty(), inputType, symbolCategory, symbolPageOffset,
-            categoryScrollOffset, numberSymbolOffset, recentSymbols)
+            numberSymbolOffset, recentSymbols)
         conflicts = KeyConflicts.find(cells.map { it.key })
     }
     internal fun reloadCustomLayout() {
@@ -246,9 +239,6 @@ class AeixKeyboardView(context: Context) : View(context) {
         super.onDraw(canvas)
         val gap = dp(2.5f)
         if (page == KeyboardPage.SYMBOLS) {
-            val header = KeyboardLayout.categoryViewport(width.toFloat(), height.toFloat())
-            paint.color = 0xFFE6EAF0.toInt()
-            canvas.drawRoundRect(header.left + dp(3f), header.top + dp(2f), header.right - dp(3f), header.bottom - dp(2f), dp(6f), dp(6f), paint)
             val viewport = KeyboardLayout.symbolViewport(width.toFloat(), height.toFloat())
             paint.color = 0xFFF1F4F8.toInt()
             canvas.drawRoundRect(viewport.left + gap, viewport.top + gap, viewport.right - gap, viewport.bottom - gap, dp(7f), dp(7f), paint)
@@ -332,24 +322,9 @@ class AeixKeyboardView(context: Context) : View(context) {
             val verticalGap = if (symbolPickerKey) dp(7f) else gap
             val pressed = touches.values.any { it.cell.key.id == key.id && !it.consumed }
             val activeShift = key.action == KeyAction.SHIFT && caps
-            val activeCategory = key.action == KeyAction.SYMBOL_CATEGORY &&
-                key.id == "symbol-category:$symbolCategory"
-            if (page == KeyboardPage.SYMBOLS && key.action == KeyAction.SYMBOL_CATEGORY) {
-                if (activeCategory) {
-                    paint.color = AeixUi.ACCENT_SURFACE
-                    canvas.drawRoundRect(cell.left + dp(2f), cell.top + dp(3f), cell.right - dp(2f), cell.bottom - dp(3f), dp(6f), dp(6f), paint)
-                }
-                textPaint.color = if (activeCategory) AeixUi.ACCENT else 0xFF454B55.toInt()
-                textPaint.textSize = minOf(dp(15f), (cell.bottom - cell.top) * .62f)
-                val baseline = (cell.top + cell.bottom) / 2f - (textPaint.ascent() + textPaint.descent()) / 2
-                canvas.drawText(key.label, (cell.left + cell.right) / 2f, baseline, textPaint)
-                canvas.restoreToCount(saved)
-                return
-            }
             paint.color = when {
                 pressed && symbolGlyph -> 0x1F24578C
                 pressed -> 0xFFB7C9E2.toInt()
-                activeCategory -> AeixUi.ACCENT_SURFACE
                 activeShift || key.action == KeyAction.ENTER -> 0xFFC5DAF5.toInt()
                 key.action in setOf(KeyAction.TEXT, KeyAction.SPACE, KeyAction.LITERAL, KeyAction.NUMBER_SYMBOL) -> 0xFFFFFFFF.toInt()
                 else -> 0xFFCCD3DD.toInt()
@@ -389,7 +364,6 @@ class AeixKeyboardView(context: Context) : View(context) {
                     KeyAction.ENTER -> enterLabel
                     else -> key.label
                 }
-                textPaint.color = if (activeCategory) AeixUi.ACCENT else textPaint.color
                 val symbolLabel = page == KeyboardPage.SYMBOLS && key.action == KeyAction.TEXT
                 val targetTextSize = when {
                     label.length > 2 || '\n' in label -> 14f
@@ -492,7 +466,6 @@ class AeixKeyboardView(context: Context) : View(context) {
                     val touch = Touch(it, lastX = event.getX(index), lastY = event.getY(index),
                         gestureX = event.getX(index), gestureY = event.getY(index))
                     touch.gestureStartScroll = when {
-                        it.key.action == KeyAction.SYMBOL_CATEGORY -> categoryScrollOffset
                         page == KeyboardPage.SYMBOLS && it.viewport != null -> symbolPageOffset
                         it.key.action == KeyAction.NUMBER_SYMBOL -> numberSymbolOffset ?: defaultNumberSymbolIndex(inputType, page).toFloat()
                         else -> 0f
@@ -611,7 +584,6 @@ class AeixKeyboardView(context: Context) : View(context) {
         onDeleteRepeatingStopped()
     }
     private fun numberSymbolRowHeight() = KeyboardLayout.numberSymbolRowHeight(height.toFloat())
-    private fun maxCategoryOffset() = (KeyboardLayout.symbolCategories.size - KeyboardLayout.CATEGORY_VISIBLE_TABS).coerceAtLeast(0f)
     private fun maxNumberOffset() = KeyboardLayout.maxNumberSymbolRows()
     private fun scheduleScrollFrame() {
         if (scrollFramePosted) return
@@ -620,7 +592,6 @@ class AeixKeyboardView(context: Context) : View(context) {
     }
     private fun stopScrollAnimations() {
         if (page == KeyboardPage.SYMBOLS) KeyboardPagePrefs.rememberSymbolOffset(context, symbolCategory, symbolPageOffset)
-        categoryScroller.forceFinished(true)
         numberScroller.forceFinished(true)
         pageScroller.forceFinished(true)
         val target = pageSettleTarget
@@ -633,14 +604,8 @@ class AeixKeyboardView(context: Context) : View(context) {
     private fun startScrollFling(touch: Touch, pointerId: Int) {
         val config = ViewConfiguration.get(context)
         velocityTracker.computeCurrentVelocity(1000, config.scaledMaximumFlingVelocity.toFloat())
-        val velocityX = -velocityTracker.getXVelocity(pointerId).toInt()
         val velocityY = -velocityTracker.getYVelocity(pointerId).toInt()
         when (touch.pageGestureKind) {
-            PageGesture.CATEGORY_SCROLL -> if (kotlin.math.abs(velocityX) >= config.scaledMinimumFlingVelocity) {
-                val tabWidth = width / KeyboardLayout.CATEGORY_VISIBLE_TABS
-                categoryScroller.fling((categoryScrollOffset * tabWidth).toInt(), 0, velocityX, 0,
-                    0, (maxCategoryOffset() * tabWidth).toInt(), 0, 0)
-            }
             PageGesture.NUMBER_SCROLL -> if (kotlin.math.abs(velocityY) >= config.scaledMinimumFlingVelocity) {
                 val rowHeight = numberSymbolRowHeight()
                 numberScroller.fling(0, ((numberSymbolOffset ?: 0f) * rowHeight).toInt(), 0, velocityY,
@@ -648,7 +613,7 @@ class AeixKeyboardView(context: Context) : View(context) {
             }
             else -> Unit
         }
-        if (!categoryScroller.isFinished || !numberScroller.isFinished) scheduleScrollFrame()
+        if (!numberScroller.isFinished) scheduleScrollFrame()
     }
 
     private fun handlePageSwipe(touch: Touch, x: Float, y: Float): Boolean {
@@ -658,11 +623,6 @@ class AeixKeyboardView(context: Context) : View(context) {
         val dx = x - touch.gestureX
         val dy = y - touch.gestureY
         when (touch.pageGestureKind) {
-            PageGesture.CATEGORY_SCROLL -> {
-                val tabWidth = width / KeyboardLayout.CATEGORY_VISIBLE_TABS
-                if (tabWidth > 0f) categoryScrollOffset = (touch.gestureStartScroll - dx / tabWidth).coerceIn(0f, maxCategoryOffset())
-                rebuildCells(); invalidate(); return true
-            }
             PageGesture.NUMBER_SCROLL -> {
                 val rowHeight = numberSymbolRowHeight()
                 if (rowHeight > 0f) numberSymbolOffset = (touch.gestureStartScroll - dy / rowHeight).coerceIn(0f, maxNumberOffset())
@@ -675,15 +635,6 @@ class AeixKeyboardView(context: Context) : View(context) {
                 invalidate(); return true
             }
             PageGesture.NONE -> Unit
-        }
-        if (key.action == KeyAction.SYMBOL_CATEGORY && page == KeyboardPage.SYMBOLS) {
-            if (kotlin.math.abs(dx) > threshold && kotlin.math.abs(dx) > kotlin.math.abs(dy) * 1.3f) {
-                touch.consumed = true; touch.pageGestureConsumed = true
-                touch.pageGestureKind = PageGesture.CATEGORY_SCROLL
-                touch.gestureStartScroll = categoryScrollOffset
-                handlePageSwipe(touch, x, y)
-            }
-            return true
         }
         if (key.action == KeyAction.NUMBER_SYMBOL && page in setOf(KeyboardPage.NUMERIC, KeyboardPage.PHONE)) {
             if (kotlin.math.abs(dy) > threshold && kotlin.math.abs(dy) > kotlin.math.abs(dx) * 1.3f) {
@@ -730,27 +681,23 @@ class AeixKeyboardView(context: Context) : View(context) {
         symbolPageOffset = target.page.toFloat().coerceIn(0f, KeyboardLayout.maxSymbolPage(symbolCategory))
         KeyboardPagePrefs.rememberSymbolOffset(context, symbolCategory, symbolPageOffset)
         KeyboardPagePrefs.rememberCategory(context, symbolCategory)
-        ensureSelectedCategoryVisible()
-        rebuildCells(); invalidate()
+        rebuildCells()
+        onDisplayPageChanged(page, symbolCategory)
+        invalidate()
     }
 
-    private fun selectSymbolCategory(category: Int) {
+    internal fun selectSymbolCategory(category: Int) {
         KeyboardPagePrefs.rememberSymbolOffset(context, symbolCategory, symbolPageOffset)
         val next = category.mod(KeyboardLayout.symbolCategories.size)
         recentSymbols = KeyboardPagePrefs.recentSymbols(context)
         symbolCategory = next
         symbolPageOffset = 0f
         KeyboardPagePrefs.rememberCategory(context, symbolCategory)
-        ensureSelectedCategoryVisible()
-        rebuildCells(); invalidate()
+        rebuildCells()
+        onDisplayPageChanged(page, symbolCategory)
+        invalidate()
     }
-    private fun ensureSelectedCategoryVisible() {
-        if (symbolCategory < categoryScrollOffset) categoryScrollOffset = symbolCategory.toFloat()
-        else if (symbolCategory + 1 > categoryScrollOffset + KeyboardLayout.CATEGORY_VISIBLE_TABS) {
-            categoryScrollOffset = (symbolCategory + 1 - KeyboardLayout.CATEGORY_VISIBLE_TABS).coerceAtLeast(0f)
-        }
-        categoryScrollOffset = categoryScrollOffset.coerceIn(0f, maxCategoryOffset())
-    }
+
 
     private fun changePage(next: KeyboardPage, actionLabel: String = "") {
         stopScrollAnimations()
@@ -761,9 +708,9 @@ class AeixKeyboardView(context: Context) : View(context) {
             symbolPageOffset = KeyboardPagePrefs.symbolOffset(context, symbolCategory)
                 .coerceIn(0f, KeyboardLayout.maxSymbolPage(symbolCategory))
         }
-        if (next == KeyboardPage.SYMBOLS) ensureSelectedCategoryVisible()
         cancelTouches()
         rebuildCells()
+        onDisplayPageChanged(page, symbolCategory)
         invalidate()
         onKey(KeyAction.SYMBOLS, actionLabel)
     }
@@ -833,12 +780,8 @@ class AeixKeyboardView(context: Context) : View(context) {
                 page = KeyboardPage.LETTERS
                 cancelTouches()
                 rebuildCells()
+                onDisplayPageChanged(page, symbolCategory)
                 onKey(key.action, key.label)
-            }
-            KeyAction.SYMBOL_CATEGORY -> {
-                val category = key.id.substringAfterLast(':').toIntOrNull() ?: return
-                if (category != symbolCategory || symbolPageOffset != 0f ||
-                    category == SymbolCatalog.RECENT_CATEGORY_INDEX) selectSymbolCategory(category)
             }
             KeyAction.LITERAL -> onKey(key.action, key.outputText ?: key.label)
             KeyAction.NUMBER_SYMBOL -> onKey(KeyAction.LITERAL, key.label)

@@ -237,6 +237,14 @@ internal class InputAreaView(context: Context, private val keyboard: AeixKeyboar
         }
         candidates.onShowCandidateActions = { anchor, text, onCopy -> candidateActions.show(anchor, text, onCopy) }
         candidates.onDismissCandidateActions = { candidateActions.dismiss() }
+        keyboard.onDisplayPageChanged = { page, category ->
+            topBar.setSymbolPage(page == KeyboardPage.SYMBOLS, category)
+        }
+        topBar.onSymbolCategory = { category ->
+            keyboard.onCancelPendingInputEvents()
+            keyboard.selectSymbolCategory(category)
+        }
+        topBar.setSymbolPage(keyboard.currentPage() == KeyboardPage.SYMBOLS, keyboard.currentSymbolCategory())
         candidateActions.onVisibilityChanged = { shown ->
             candidates.importantForAccessibility = if (shown) View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
                 else View.IMPORTANT_FOR_ACCESSIBILITY_AUTO

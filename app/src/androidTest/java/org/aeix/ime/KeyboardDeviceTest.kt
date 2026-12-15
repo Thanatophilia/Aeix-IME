@@ -197,6 +197,11 @@ class KeyboardDeviceTest {
         }
         return page
     }
+    private fun selectSymbolCategory(name: String) {
+        val tab = device.wait(Until.findObject(By.desc("符号分组 $name")), 5000)
+            ?: error("Symbol category $name is not visible")
+        tab.click()
+    }
     private fun setEditorInputType(inputType: Int) {
         instrumentation.runOnMainSync {
             val editor = testEditor()
@@ -2195,11 +2200,11 @@ class KeyboardDeviceTest {
             assertEquals(listOf(","), KeyboardPagePrefs.recentSymbols(target).take(1))
             tapFraction(.95f, .685f)
             assertEditor("")
-            tapFraction(.05f, .05f)
+            selectSymbolCategory("最近")
             assertEquals(SymbolCatalog.RECENT_CATEGORY_INDEX, keyboardSymbolCategory())
             tapFraction(.05f, .2f)
             assertEditor(",")
-            tapFraction(.66f, .05f)
+            selectSymbolCategory("英文")
             assertEquals(englishCategory, keyboardSymbolCategory())
             tapFraction(.95f, .685f)
 
@@ -2215,7 +2220,7 @@ class KeyboardDeviceTest {
             assertEditor("(")
             tapFraction(.95f, .685f)
 
-            tapFraction(.98f, .05f)
+            selectSymbolCategory("序号")
             assertEquals(sequenceCategory, keyboardSymbolCategory())
             tapFraction(.05f, .2f)
             assertEditor("⓪")

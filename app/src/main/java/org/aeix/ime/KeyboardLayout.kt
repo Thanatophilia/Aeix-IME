@@ -81,7 +81,7 @@ internal object KeyboardLayout {
         KeySpec("↵", KeyAction.ENTER, 1.5f)
     ))
     fun defaultPlacements(): Map<String, KeyPlacement> =
-        (baseCells(1f, 1f, KeyboardPage.LETTERS) + symbolCells(1f, 1f, 0, 0f, 0f) +
+        (baseCells(1f, 1f, KeyboardPage.LETTERS) + symbolCells(1f, 1f, 0, 0f) +
             numericCells(1f, 1f, KeyboardPage.NUMERIC, 0f))
             .filter { it.viewport == null }
             .associate { cell ->
@@ -106,14 +106,13 @@ internal object KeyboardLayout {
         inputType: Int = InputType.TYPE_CLASS_NUMBER,
         symbolCategory: Int = SymbolCatalog.COMMON_CATEGORY_INDEX,
         symbolPageOffset: Float = 0f,
-        categoryScrollOffset: Float = 0f,
         numberSymbolOffset: Float? = null,
         recentSymbols: List<String> = emptyList()
     ): List<KeyCell> {
         if (width <= 0f || height <= 0f) return emptyList()
         val base = when (page) {
             KeyboardPage.SYMBOLS, KeyboardPage.SYMBOLS_MORE -> symbolCells(
-                width, height, symbolCategory, symbolPageOffset, categoryScrollOffset, recentSymbols)
+                width, height, symbolCategory, symbolPageOffset, recentSymbols)
             KeyboardPage.NUMERIC, KeyboardPage.PHONE -> {
                 val inputClass = inputType and InputType.TYPE_MASK_CLASS
                 val variation = inputType and InputType.TYPE_MASK_VARIATION
@@ -138,8 +137,7 @@ internal object KeyboardLayout {
             // Scrolling cells own their geometry. Old saved positions cannot pin them
             // in place or undo the numeric grid/zero alignment.
             if (cell.viewport != null || page == KeyboardPage.NUMERIC || page == KeyboardPage.PHONE ||
-                page == KeyboardPage.SYMBOLS && (cell.key.action == KeyAction.SYMBOL_CATEGORY ||
-                    cell.key.action == KeyAction.DELETE || cell.top >= height * .75f)) return@map cell
+                page == KeyboardPage.SYMBOLS && (cell.key.action == KeyAction.DELETE || cell.top >= height * .75f)) return@map cell
             val placement = placements[cell.key.id] ?: when (cell.key.id) {
                 // Reuse the former globe/ABC slots for the page switches after migration.
                 "SYMBOLS:NUMERIC" -> placements["LANGUAGE:🌐"]
@@ -183,13 +181,11 @@ internal object KeyboardLayout {
     private const val SYMBOL_BACKSPACE_ROW = SYMBOL_VISIBLE_ROWS - 1
     private const val SYMBOL_BACKSPACE_WIDTH_RATIO = .15f
     const val SYMBOL_PAGE_SLOTS = 28
-    const val CATEGORY_VISIBLE_TABS = 5.25f
     const val NUMBER_VISIBLE_SYMBOLS = 4
 
-    internal fun symbolViewport(width: Float, height: Float) = KeyViewport(0f, height * .10f, width, height * .75f)
-    internal fun categoryViewport(width: Float, height: Float) = KeyViewport(0f, 0f, width, height * .10f)
+    internal fun symbolViewport(width: Float, height: Float) = KeyViewport(0f, 0f, width, height * .75f)
     internal fun numberViewport(width: Float, height: Float) = KeyViewport(0f, 0f, width * .15f, height * .75f)
-    internal fun symbolRowHeight(height: Float) = (height * .65f) / SYMBOL_VISIBLE_ROWS
+    internal fun symbolRowHeight(height: Float) = (height * .75f) / SYMBOL_VISIBLE_ROWS
     internal fun numberSymbolRowHeight(height: Float) = (height * .75f) / NUMBER_VISIBLE_SYMBOLS
     internal fun maxNumberSymbolRows() = (numberSymbols.size - NUMBER_VISIBLE_SYMBOLS).coerceAtLeast(0).toFloat()
     internal fun symbolPageCount(category: Int): Int =
@@ -210,31 +206,18 @@ internal object KeyboardLayout {
         }
     }
 
-    /** The header is a short shared rail; symbols are shown as horizontal snapped pages. */
+    /** Categories live in the top bar; the full key area holds horizontal symbol pages. */
     private fun symbolCells(
-        width: Float, height: Float, category: Int, pageOffset: Float, categoryOffset: Float,
-        recentSymbols: List<String> = emptyList()
+        width: Float, height: Float, category: Int, pageOffset: Float, recentSymbols: List<String> = emptyList()
     ): List<KeyCell> {
         if (width <= 0f || height <= 0f) return emptyList()
         val group = category.coerceIn(symbolCategories.indices)
         val unit = width / SYMBOL_COLUMNS
         val viewport = symbolViewport(width, height)
-        val headerBottom = viewport.top
         val symbolsTop = viewport.top
         val bottomTop = height * .75f
         val symbolRowHeight = viewport.height / SYMBOL_VISIBLE_ROWS
         val result = mutableListOf<KeyCell>()
-        val visibleTabs = CATEGORY_VISIBLE_TABS
-        val tabWidth = width / visibleTabs
-        val safeCategoryOffset = categoryOffset.coerceIn(0f, (symbolCategories.size - visibleTabs).coerceAtLeast(0f))
-        val firstTab = safeCategoryOffset.toInt()
-        val lastTab = (firstTab + visibleTabs.toInt() + 2).coerceAtMost(symbolCategories.size)
-        for (index in firstTab until lastTab) {
-            val name = symbolCategories[index]
-            val left = (index - safeCategoryOffset) * tabWidth
-            if (left < width) result += KeyCell(KeySpec(name, KeyAction.SYMBOL_CATEGORY, layoutId = "symbol-category:$index"),
-                left, 0f, left + tabWidth, headerBottom, categoryViewport(width, height))
-        }
         val symbols = if (group == SymbolCatalog.RECENT_CATEGORY_INDEX) RecentSymbols.normalize(recentSymbols) else symbolGroups[group]
         val safePage = pageOffset.coerceIn(0f, maxSymbolPage(group)).toInt()
         val pageStart = safePage * SYMBOL_PAGE_SLOTS

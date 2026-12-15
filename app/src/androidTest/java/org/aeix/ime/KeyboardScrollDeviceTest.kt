@@ -6,12 +6,46 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.text.InputType
 import android.view.MotionEvent
+import android.view.View
 import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.Assert.*
 import org.junit.Test
 
 /** Verifies horizontal symbol pages, category handoff, and the independent numeric rail. */
 class KeyboardScrollDeviceTest {
+    @Test fun symbolCategoriesMoveIntoTheTopBarAndKeepTheMoreMenu() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val context = instrumentation.targetContext
+        val lastCategory = KeyboardLayout.symbolCategories.lastIndex
+        var selectedCategory = -1
+        lateinit var bar: KeyboardTopBar
+        instrumentation.runOnMainSync {
+            bar = KeyboardTopBar(context)
+            val width = 600
+            val height = (40 * context.resources.displayMetrics.density + .5f).toInt()
+            bar.measure(
+                View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(height, View.MeasureSpec.EXACTLY))
+            bar.layout(0, 0, width, height)
+            bar.onSymbolCategory = { category ->
+                selectedCategory = category
+                bar.setSymbolPage(true, category)
+            }
+            bar.setSymbolPage(true, lastCategory)
+        }
+        instrumentation.waitForIdleSync()
+        instrumentation.runOnMainSync {
+            assertTrue(bar.isSymbolCategoryRowShown())
+            assertFalse("The ordinary toolbar is replaced on the symbol page", bar.isToolbarRowShown())
+            assertTrue("The secondary menu remains available", bar.isSymbolMoreShown())
+            assertTrue(bar.symbolCategoryTab(lastCategory)!!.performClick())
+            assertEquals(lastCategory, selectedCategory)
+            bar.setSymbolPage(false, lastCategory)
+            assertFalse(bar.isSymbolCategoryRowShown())
+            assertTrue("The toolbar returns on the letter page", bar.isToolbarRowShown())
+        }
+    }
+
     @Test fun numericSymbolsStayInsideTheInsetRailWhileScrolling() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val context = instrumentation.targetContext
@@ -144,13 +178,6 @@ class KeyboardScrollDeviceTest {
                 swipe(350f, 400f, 350f, 300f)
                 assertEquals("Vertical drags do not move the symbol page", category, view.currentSymbolCategory())
                 assertEquals(page, view.currentSymbolPage())
-                val categoryBeforeHeaderDrag = view.currentSymbolCategory()
-                event(MotionEvent.ACTION_DOWN, 400f, 40f)
-                event(MotionEvent.ACTION_MOVE, 200f, 40f)
-                assertTrue(view.currentCategoryScrollOffset() > 1f)
-                assertEquals(categoryBeforeHeaderDrag, view.currentSymbolCategory())
-                view.onCancelPendingInputEvents()
-
                 view.resetForEditor("发送", InputType.TYPE_CLASS_NUMBER)
                 val before = view.visibleKeyCells().filter { it.key.action == KeyAction.NUMBER_SYMBOL }
                 assertEquals(4, before.size)
