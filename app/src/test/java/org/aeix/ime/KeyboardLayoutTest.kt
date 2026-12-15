@@ -182,7 +182,9 @@ class KeyboardLayoutTest {
         assertTrue(numeric.any { it.key.action == KeyAction.ALPHABET })
         assertEquals(7, numeric.filter { it.top >= 180f }.size)
         assertTrue(numeric.any { it.key.label == "%" })
-        assertEquals(" ", numeric.first { it.key.label == "空格" }.key.outputText)
+        val numericSpace = numeric.first { it.key.outputText == " " }
+        assertEquals("␣", numericSpace.key.label)
+        assertEquals(KeyAction.LITERAL, numericSpace.key.action)
         val zero = numeric.first { it.key.label == "0" }
         assertEquals(180f, zero.top, .01f)
         assertEquals(360f / 2, (zero.left + zero.right) / 2, .01f)

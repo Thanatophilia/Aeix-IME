@@ -296,7 +296,7 @@ internal object KeyboardLayout {
                         0f, top, sideWidth, top + symbolRowHeight).copy(viewport = viewport))
                 }
             }
-            listOf(KeySpec("%", KeyAction.LITERAL), KeySpec("空格", KeyAction.LITERAL, outputText = " "), KeySpec("⌫", KeyAction.DELETE))
+            listOf(KeySpec("%", KeyAction.LITERAL), KeySpec("␣", KeyAction.LITERAL, outputText = " "), KeySpec("⌫", KeyAction.DELETE))
                 .forEachIndexed { row, key ->
                     add(cell(key, width - sideWidth, row * rowHeight, width, (row + 1) * rowHeight))
                 }
