@@ -936,10 +936,21 @@ class KeyboardDeviceTest {
         while (!scrolled && android.os.SystemClock.uptimeMillis() < deadline) {
             instrumentation.runOnMainSync {
                 val settings = WindowInspector.getGlobalWindowViews().firstNotNullOfOrNull { root ->
-                    findView(root) { it is android.widget.ScrollView && it.childCount == 1 && it.isShown }
-                } as? android.widget.ScrollView
-                if (settings != null) {
-                    val targetScroll = (160 * settings.resources.displayMetrics.density + .5f).toInt()
+                    findView(root) { candidate ->
+                        candidate is android.widget.ScrollView && candidate.childCount == 1 && candidate.isShown &&
+                            findView(candidate) { it.contentDescription == "小鹤双拼键位映射提示" } != null
+                    }
+                } as? android.widget.ScrollView ?: return@runOnMainSync
+                val mode = findView(settings) { it.contentDescription == "小鹤双拼输入模式" }
+                val hints = findView(settings) { it.contentDescription == "小鹤双拼键位映射提示" }
+                if (mode != null && hints != null) {
+                    fun contentBounds(view: View): Rect = Rect(0, 0, view.width, view.height).also {
+                        settings.offsetDescendantRectToMyCoords(view, it)
+                    }
+                    val modeBounds = contentBounds(mode)
+                    val hintsBounds = contentBounds(hints)
+                    val targetScroll = ((modeBounds.centerY() + hintsBounds.centerY()) / 2f - settings.height / 2f)
+                        .toInt().coerceIn(0, (settings.getChildAt(0).height - settings.height).coerceAtLeast(0))
                     settings.scrollTo(0, targetScroll)
                     scrolled = true
                 }
