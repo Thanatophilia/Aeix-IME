@@ -106,7 +106,7 @@ The pinyin rail is built from the syllable codes represented in Rime's active ca
 
 - The launcher switches between full pinyin and Xiaohe double pinyin, with full pinyin as the default. The selected mode is saved and applied to the active Rime session.
 - Xiaohe key sequences use the existing bundled pinyin_simp dictionary. The floating preedit and raw-pinyin commit show decoded full spelling, and the candidate-derived pinyin rail, paging, Backspace, punctuation, and language switching share the existing frontend paths.
-- The adapted spelling and preedit mappings come from Rime's GPL-3.0 double-pinyin schema; its upstream license is included in the APK. The Aeix project license remains open for an owner decision.
+- The adapted spelling and preedit mappings come from Rime's GPL-3.0 double-pinyin schema; its upstream license is included in the APK. Aeix-authored software is licensed under GPL-3.0-or-later; third-party materials retain their own licenses.
 - Offline emulator checks cover `nihc` → `你好`, syllable choices, schema changes, and switching back to full pinyin.
 
 ## Completed in v0.4.1: candidate expand arrow motion
@@ -282,10 +282,10 @@ Resume additional key appearance/layout options after the core typing and everyd
 Before treating builds as stable end-user releases:
 
 - Keep the persistent signing key safely backed up. The v0.8.23 signing identity has been rewrapped with a strong PKCS#12 password and assigned to the distribution signing configuration. Cloud run 49573871321 passed compile, APK certificate verification, and Android 35 device checks; the legacy secret was removed afterward.
-- Choose the Aeix project license after reviewing the upstream licenses and notices. No non-commercial restriction has been requested.
+- Aeix-authored software is licensed under GPL-3.0-or-later. Preserve third-party licenses and attribution, including in the APK.
 - Keep the offline guarantee and Android device checks in the release validation.
 
-The current v0.8.23 GitHub asset is a debug APK signed with the persistent CI key. The workflow restores the rewrapped PKCS#12 key and checks the APK certificate; later builds keep the same certificate for in-place upgrades. Cloud run 49573871321 also matched the published v0.8.23 certificate (`e14ee2070ac2b357821c6fba7a1228b6e65470b976e8c65e65c51ef47562486d`). The old v0.2.3 asset used a different certificate and requires a clean install. The production build and project license remain open decisions.
+The current v0.8.23 GitHub asset is a debug APK signed with the persistent CI key. The workflow restores the rewrapped PKCS#12 key and checks the APK certificate; later builds keep the same certificate for in-place upgrades. Cloud run 49573871321 also matched the published v0.8.23 certificate (`e14ee2070ac2b357821c6fba7a1228b6e65470b976e8c65e65c51ef47562486d`). The old v0.2.3 asset used a different certificate and requires a clean install. A production build remains an open decision.
 
 ## Prediction-data evaluation outcome
 

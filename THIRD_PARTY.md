@@ -1,6 +1,6 @@
 # Engine and data provenance
 
-The Android UI and JNI adapter in this repository are Aeix implementations. No Trime/Fcitx frontend code is included.
+Except for files or components listed below or carrying their own license notice, Aeix-authored software in this repository is licensed under GPL-3.0-or-later; see [LICENSE](LICENSE). The Android UI and JNI adapter are Aeix implementations. No Trime/Fcitx frontend code is included.
 
 | Component | Pinned source | License notice |
 | --- | --- | --- |

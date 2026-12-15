@@ -50,6 +50,7 @@ if [ -d "$ndk_directory" ]; then
     done
 fi
 cp "$vendor/librime/LICENSE" "$assets/licenses/librime-LICENSE"
+cp "$PWD/LICENSE" "$assets/licenses/aeix-GPL-3.0-or-later.txt"
 cp "$vendor/boost_1_88_0/LICENSE_1_0.txt" "$assets/licenses/boost-LICENSE"
 for dependency in leveldb yaml-cpp marisa-trie opencc; do
     source="$vendor/librime/deps/$dependency"
