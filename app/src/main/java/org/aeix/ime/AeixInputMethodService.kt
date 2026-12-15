@@ -24,7 +24,7 @@ import android.util.Log
 import java.util.ArrayDeque
 import java.util.concurrent.Executors
 
-private const val QUICK_PASTE_TIMEOUT_MS = 60_000L
+private const val QUICK_PASTE_TIMEOUT_MS = 15_000L
 
 class AeixInputMethodService : InputMethodService() {
     private var keyboard: AeixKeyboardView? = null
