@@ -532,7 +532,7 @@ class KeyboardDeviceTest {
         assertEditor(committed)
         assertPreeditVisible(false, "Deleting all pinyin must dismiss the floating encoding")
         tap(.07f, 3)
-        assertToolbar(stable, "Chinese symbols")
+        assertSymbolCategories(stable, "Chinese symbols")
         tap(.07f, 3)
 
         typePinyin("ni")
@@ -845,6 +845,13 @@ class KeyboardDeviceTest {
     private fun assertToolbar(expected: Geometry, stage: String) {
         assertTrue("$stage must show the toolbar", device.wait(Until.hasObject(By.desc("Aeix toolbar")), 5000))
         assertTrue("$stage must hide old candidates", device.wait(Until.gone(By.desc("Aeix candidates")), 5000))
+        assertSameBarBounds(expected, stage)
+    }
+    private fun assertSymbolCategories(expected: Geometry, stage: String) {
+        assertTrue("$stage must show symbol categories", device.wait(Until.hasObject(By.desc("符号分组")), 5000))
+        assertTrue("$stage must hide the ordinary toolbar", device.wait(Until.gone(By.desc("Aeix toolbar")), 5000))
+        assertTrue("$stage must hide old candidates", device.wait(Until.gone(By.desc("Aeix candidates")), 5000))
+        assertTrue("$stage must keep the secondary menu", device.wait(Until.hasObject(By.desc("更多工具")), 5000))
         assertSameBarBounds(expected, stage)
     }
     private fun verifyToolbarActions() {
@@ -2348,9 +2355,9 @@ class KeyboardDeviceTest {
             tap(.925f, 2) // Delete
             assertEditor(alphabet + "QwQW")
             tap(.07f, 3) // Symbols
-            assertToolbar(assertHeight(false), "English symbols")
+            assertSymbolCategories(assertHeight(false), "English symbols")
             screenshot("portrait-symbols")
-            tapFraction(.66f, .05f) // English punctuation stays within the symbol page.
+            selectSymbolCategory("英文")
             assertEquals(KeyboardPage.SYMBOLS, keyboardPage())
             assertEquals(KeyboardLayout.symbolCategories.indexOf("英文"), keyboardSymbolCategory())
             tapFraction(.05f, .2f) // comma
@@ -2362,7 +2369,7 @@ class KeyboardDeviceTest {
             tap(.5f, 3) // 0
             tap(.317f, 3) // Return to the categorized symbol page.
             assertEquals(KeyboardPage.SYMBOLS, keyboardPage())
-            tapFraction(.66f, .05f) // English category
+            selectSymbolCategory("英文")
             assertEquals(KeyboardLayout.symbolCategories.indexOf("英文"), keyboardSymbolCategory())
             screenshot("portrait-symbols-english")
             tapFraction(.05f, .2f) // comma
