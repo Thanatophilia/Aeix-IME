@@ -356,10 +356,12 @@ class AeixKeyboardView(context: Context) : View(context) {
                 drawIcon(canvas, icon, rect, key.action == KeyAction.SHIFT && capsLocked)
             } else if (key.id == "SYMBOLS:NUMERIC") {
                 drawNumberPageLabel(canvas, rect)
+            } else if (SpaceKeyLabel.matches(key)) {
+                SpaceKeyLabel.draw(canvas, rect, textPaint, resources.displayMetrics.density,
+                    upper = key.action == KeyAction.SPACE)
             } else {
                 val label = when (key.action) {
                     KeyAction.TEXT -> if (caps && page == KeyboardPage.LETTERS) key.label.uppercase() else key.label
-                    KeyAction.SPACE -> if (chineseMode) "中文" else "English"
                     KeyAction.ALPHABET -> key.label
                     KeyAction.ENTER -> enterLabel
                     else -> key.label

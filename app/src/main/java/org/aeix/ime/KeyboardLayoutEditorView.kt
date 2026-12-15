@@ -176,7 +176,12 @@ internal class KeyboardLayoutEditorView(context: Context) : View(context) {
             val hint = key.symbolHint?.takeIf { key.action == KeyAction.TEXT && it.isNotEmpty() }
             val baseline = rect.centerY() + (if (hint != null) dp(3f) else 0f) -
                 (labelPaint.ascent() + labelPaint.descent()) / 2f
-            canvas.drawText(label, rect.centerX(), baseline, labelPaint)
+            if (SpaceKeyLabel.matches(key)) {
+                SpaceKeyLabel.draw(canvas, rect, labelPaint, resources.displayMetrics.density,
+                    upper = key.action == KeyAction.SPACE)
+            } else {
+                canvas.drawText(label, rect.centerX(), baseline, labelPaint)
+            }
             if (hint != null) {
                 hintPaint.color = if (key.id in conflicts.hint) 0xFFC62828.toInt() else 0xFF66707E.toInt()
                 hintPaint.textSize = minOf(dp(9f), rect.height() * .2f)
@@ -334,11 +339,12 @@ internal class KeyboardLayoutEditorView(context: Context) : View(context) {
         KeyAction.SHIFT -> "⇧"
         KeyAction.DELETE -> "⌫"
         KeyAction.LANGUAGE -> "🌐"
-        KeyAction.SPACE -> "空格"
+        KeyAction.SPACE -> key.label
         KeyAction.ENTER -> "↵"
         KeyAction.SYMBOLS -> key.label
         KeyAction.ALPHABET -> key.label
-        KeyAction.LITERAL, KeyAction.NUMBER_SYMBOL, KeyAction.SYMBOL_CATEGORY -> key.outputText ?: key.label
+        KeyAction.LITERAL, KeyAction.NUMBER_SYMBOL, KeyAction.SYMBOL_CATEGORY ->
+            if (SpaceKeyLabel.matches(key)) key.label else key.outputText ?: key.label
         else -> key.label
     }
 

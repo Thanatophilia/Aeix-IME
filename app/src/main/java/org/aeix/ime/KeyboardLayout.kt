@@ -76,7 +76,7 @@ internal object KeyboardLayout {
         KeySpec("?123", KeyAction.SYMBOLS, 1.5f, layoutId = "SYMBOLS:?123"),
         KeySpec(",", KeyAction.COMMA, 1f),
         KeySpec("🌐", KeyAction.LANGUAGE, 1f),
-        KeySpec("English", KeyAction.SPACE, 4f),
+        KeySpec("␣", KeyAction.SPACE, 4f, layoutId = "SPACE:English"),
         KeySpec(".", KeyAction.PERIOD, 1f),
         KeySpec("↵", KeyAction.ENTER, 1.5f)
     ))
@@ -246,7 +246,7 @@ internal object KeyboardLayout {
         val bottom = listOf(
             KeySpec("返回", KeyAction.ALPHABET, 1.5f, layoutId = "SYMBOLS:BACK"),
             KeySpec(",", KeyAction.COMMA), KeySpec("12\n34", KeyAction.SYMBOLS, layoutId = "SYMBOLS:NUMERIC"),
-            KeySpec("English", KeyAction.SPACE, 4f), KeySpec(".", KeyAction.PERIOD), KeySpec("↵", KeyAction.ENTER, 1.5f)
+            KeySpec("␣", KeyAction.SPACE, 4f, layoutId = "SPACE:English"), KeySpec(".", KeyAction.PERIOD), KeySpec("↵", KeyAction.ENTER, 1.5f)
         )
         val total = bottom.sumOf { it.weight.toDouble() }.toFloat()
         var x = 0f
