@@ -6,7 +6,7 @@ An offline Android input method with a Canvas QWERTY keyboard, official librime 
 
 Install JDK 17, Android SDK 35, NDK 28.2.13676358 and CMake 3.31.6, run `bash ci/prepare-rime.sh`, then open the project in Android Studio or run `gradle assembleDebug`. Preparation downloads pinned engine sources and dictionary data during the build. GitHub Actions builds an APK for arm64-v8a and x86_64 on pushes to `main`, and publishes it as `aeix-ime-debug-apk`. Runtime input and first-use deployment work offline; the app does not request Internet permission.
 
-CI restores its persistent debug keystore from the `AEIX_DEBUG_KEYSTORE_BASE64` repository secret and verifies the APK certificate before publishing artifacts. For local builds that must upgrade over those APKs, set `AEIX_DEBUG_KEYSTORE` to the same keystore. A different local debug key cannot replace an installed CI build. The published v0.8.23 APK uses this persistent debug key; production release signing remains undecided.
+CI restores the persistent PKCS#12 signing keystore from the `AEIX_RELEASE_KEYSTORE_BASE64` and `AEIX_RELEASE_STORE_PASSWORD` repository secrets, then verifies the APK certificate before publishing artifacts. The v0.8.23 APK and later CI builds use the same certificate, so they can update in place. For local builds that must replace a CI build, set `AEIX_SIGNING_KEYSTORE`, `AEIX_SIGNING_STORE_PASSWORD`, and `AEIX_SIGNING_KEY_ALIAS=aeix-release` to the same signing identity. The `debug` artifact remains the build output; both debug and release build types use the persistent distribution signer when it is configured.
 
 ## Install and enable
 

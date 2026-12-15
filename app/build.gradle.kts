@@ -37,11 +37,23 @@ android {
     kotlinOptions {
         jvmTarget = "17"
     }
-    signingConfigs.getByName("debug") {
-        storeType = "PKCS12"
-        System.getenv("AEIX_DEBUG_KEYSTORE")?.takeIf { it.isNotBlank() }?.let {
-            storeFile = File(it)
+    val distributionKeystore = System.getenv("AEIX_SIGNING_KEYSTORE")?.takeIf { it.isNotBlank() }
+    if (distributionKeystore != null) {
+        val distributionPassword = System.getenv("AEIX_SIGNING_STORE_PASSWORD")
+            ?.takeIf { it.isNotBlank() }
+            ?: error("AEIX_SIGNING_STORE_PASSWORD is required when AEIX_SIGNING_KEYSTORE is set")
+        val distributionAlias = System.getenv("AEIX_SIGNING_KEY_ALIAS")
+            ?.takeIf { it.isNotBlank() }
+            ?: error("AEIX_SIGNING_KEY_ALIAS is required when AEIX_SIGNING_KEYSTORE is set")
+        val distributionSigning = signingConfigs.create("distribution") {
+            storeType = "PKCS12"
+            storeFile = File(distributionKeystore)
+            storePassword = distributionPassword
+            keyAlias = distributionAlias
+            keyPassword = distributionPassword
         }
+        buildTypes.getByName("debug").signingConfig = distributionSigning
+        buildTypes.getByName("release").signingConfig = distributionSigning
     }
     externalNativeBuild {
         cmake {

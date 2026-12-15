@@ -48,13 +48,17 @@ jobs:
       - name: Restore persistent APK signing key
         if: inputs.checks_only != true
         env:
-          AEIX_DEBUG_KEYSTORE_BASE64: ${{ secrets.AEIX_DEBUG_KEYSTORE_BASE64 }}
+          AEIX_RELEASE_KEYSTORE_BASE64: ${{ secrets.AEIX_RELEASE_KEYSTORE_BASE64 }}
+          AEIX_RELEASE_STORE_PASSWORD: ${{ secrets.AEIX_RELEASE_STORE_PASSWORD }}
         run: |
-          test -n "$AEIX_DEBUG_KEYSTORE_BASE64" || { echo 'Missing persistent debug signing key'; exit 1; }
+          test -n "$AEIX_RELEASE_KEYSTORE_BASE64" || { echo 'Missing release signing keystore'; exit 1; }
+          test -n "$AEIX_RELEASE_STORE_PASSWORD" || { echo 'Missing release signing password'; exit 1; }
           install -d -m 700 "$HOME/.android"
-          printf '%s' "$AEIX_DEBUG_KEYSTORE_BASE64" | base64 --decode > "$HOME/.android/debug.keystore"
-          chmod 600 "$HOME/.android/debug.keystore"
-          echo "AEIX_DEBUG_KEYSTORE=$HOME/.android/debug.keystore" >> "$GITHUB_ENV"
+          printf '%s' "$AEIX_RELEASE_KEYSTORE_BASE64" | base64 --decode > "$HOME/.android/aeix-release.p12"
+          chmod 600 "$HOME/.android/aeix-release.p12"
+          printf 'AEIX_SIGNING_KEYSTORE=%s\n' "$HOME/.android/aeix-release.p12" >> "$GITHUB_ENV"
+          printf 'AEIX_SIGNING_STORE_PASSWORD=%s\n' "$AEIX_RELEASE_STORE_PASSWORD" >> "$GITHUB_ENV"
+          printf 'AEIX_SIGNING_KEY_ALIAS=aeix-release\n' >> "$GITHUB_ENV"
       - name: Compile and run geometry checks
         env:
           AEIX_CHECKS_ONLY: ${{ inputs.checks_only }}
@@ -68,7 +72,7 @@ jobs:
         if: inputs.checks_only != true
         run: |
           apksigner="$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -n 1)"
-          expected="$(keytool -list -v -keystore "$HOME/.android/debug.keystore" -storepass android -alias androiddebugkey | sed -n 's/.*SHA256: //p' | head -n 1 | tr -d ':' | tr '[:upper:]' '[:lower:]')"
+          expected="$(keytool -list -v -keystore "$HOME/.android/aeix-release.p12" -storetype PKCS12 -storepass:env AEIX_SIGNING_STORE_PASSWORD -alias aeix-release | sed -n 's/.*SHA256: //p' | head -n 1 | tr -d ':' | tr '[:upper:]' '[:lower:]')"
           actual="$("$apksigner" verify --print-certs app/build/outputs/apk/debug/app-debug.apk | sed -n 's/.*certificate SHA-256 digest: //p' | head -n 1)"
           test -n "$expected" && test "$expected" = "$actual"
           echo "APK certificate SHA-256: $actual"
