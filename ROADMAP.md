@@ -281,11 +281,11 @@ Resume additional key appearance/layout options after the core typing and everyd
 
 Before treating builds as stable end-user releases:
 
-- Keep the persistent signing key safely backed up. The v0.8.23 signing identity has been rewrapped with a strong PKCS#12 password and assigned to the distribution signing configuration; verify the first CI build before removing the legacy secret.
+- Keep the persistent signing key safely backed up. The v0.8.23 signing identity has been rewrapped with a strong PKCS#12 password and assigned to the distribution signing configuration. Cloud run 49573871321 passed compile, APK certificate verification, and Android 35 device checks; the legacy secret was removed afterward.
 - Choose the Aeix project license after reviewing the upstream licenses and notices. No non-commercial restriction has been requested.
 - Keep the offline guarantee and Android device checks in the release validation.
 
-The current v0.8.23 GitHub asset is a debug APK signed with the persistent CI key. The workflow restores the rewrapped PKCS#12 key and checks the APK certificate; later builds keep the same certificate for in-place upgrades. The old v0.2.3 asset used a different certificate and requires a clean install. The production build and project license remain open decisions.
+The current v0.8.23 GitHub asset is a debug APK signed with the persistent CI key. The workflow restores the rewrapped PKCS#12 key and checks the APK certificate; later builds keep the same certificate for in-place upgrades. Cloud run 49573871321 also matched the published v0.8.23 certificate (`e14ee2070ac2b357821c6fba7a1228b6e65470b976e8c65e65c51ef47562486d`). The old v0.2.3 asset used a different certificate and requires a clean install. The production build and project license remain open decisions.
 
 ## Prediction-data evaluation outcome
 
