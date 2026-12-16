@@ -33,6 +33,10 @@ The owner has accepted v0.8.23 on the realme GT Neo6, and it is the current publ
 - Emoji data is bundled and offline. Recent emoji are local preferences. Clipboard text persists in an app-private history with configurable limits, quick paste, and JSON backup/restore. Password editors and Android-marked sensitive clips are not saved.
 - Tool panels occupy the existing key area and retain editor focus and geometry. Inserting text and changing input mode are serialized with active Rime composition.
 
+## v0.8.25: balanced space-bar label and icon
+
+The development build is v0.8.25 / versionCode 67. Following the v0.8.24 space-bar icon change, the language label and icon now form one vertically centered group. Visible text bounds determine the label position, a small gap keeps it close to the icon, and the group scales down inside shorter or narrower saved keys. The space icon is wider and uses a lighter rounded stroke. This change is awaiting the owner's real-device acceptance; v0.8.23 remains the accepted published baseline.
+
 ## v0.8.21: fewer symbol categories and clipped numeric rail
 
 The symbol picker has 22 categories. Fractions share the Mathematics category; Stars, Hearts, Weather, Decoration, and Chess/Cards share Patterns. All existing symbols remain available, and saved category selections and custom key content migrate by name. Recent and Common remain the first two categories. The numeric and phone symbol rails clip their scrolling content to the same inset rounded rectangle used for the white background, keeping partial glyphs and pressed highlights out of the surrounding gaps.

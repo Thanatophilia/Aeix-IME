@@ -4,6 +4,7 @@ import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Path
 import android.graphics.Paint
+import android.graphics.Rect
 import android.graphics.RectF
 import android.widget.OverScroller
 import android.view.VelocityTracker
@@ -69,6 +70,7 @@ class AeixKeyboardView(context: Context) : View(context) {
         typeface = android.graphics.Typeface.create("sans-serif", android.graphics.Typeface.NORMAL)
     }
     private val rect = RectF()
+    private val spaceLanguageBounds = Rect()
     // Load once; draw vector paths at the key size without rasterising assets.
     private val shiftLowercaseIcon = requireNotNull(context.getDrawable(R.drawable.ic_key_shift))
     private val shiftUppercaseIcon = requireNotNull(context.getDrawable(R.drawable.ic_key_shift_filled))
@@ -354,14 +356,7 @@ class AeixKeyboardView(context: Context) : View(context) {
                 else -> null
             }
             if (key.action == KeyAction.SPACE) {
-                // Space-bar icon in the centre of the key; the current IME language just above it.
-                drawIcon(canvas, spaceIcon, rect, false)
-                textPaint.color = if (key.id in conflicts.text) 0xFFC62828.toInt() else 0xFF20242A.toInt()
-                textPaint.textAlign = Paint.Align.CENTER
-                val langLabel = if (chineseMode) "中文" else "English"
-                textPaint.textSize = minOf(dp(if (langLabel.length > 2) 12f else 13f), rect.height() * .26f)
-                val langBaseline = rect.top + dp(6f) - (textPaint.ascent() + textPaint.descent()) / 2
-                canvas.drawText(langLabel, rect.centerX(), langBaseline, textPaint)
+                drawSpaceKey(canvas, rect)
                 canvas.restoreToCount(saved)
                 return
             }
@@ -412,6 +407,37 @@ class AeixKeyboardView(context: Context) : View(context) {
                 }
             }
             canvas.restoreToCount(saved)
+    }
+    private fun drawSpaceKey(canvas: Canvas, bounds: RectF) {
+        val language = if (chineseMode) "中文" else "English"
+        val padding = minOf(dp(7f), bounds.height() * .16f, bounds.width() * .08f)
+        val availableWidth = (bounds.width() - padding * 2f).coerceAtLeast(1f)
+        textPaint.textAlign = Paint.Align.CENTER
+        textPaint.textSize = minOf(dp(if (chineseMode) 12f else 11f), bounds.height() * .26f)
+        val textWidth = textPaint.measureText(language)
+        if (textWidth > availableWidth) textPaint.textSize *= availableWidth / textWidth
+        textPaint.getTextBounds(language, 0, language.length, spaceLanguageBounds)
+        var iconWidth = minOf(dp(28f), availableWidth)
+        var iconHeight = iconWidth * 10f / 28f
+        var gap = minOf(dp(3f), bounds.height() * .06f)
+        val availableHeight = (bounds.height() - padding * 2f).coerceAtLeast(1f)
+        val contentHeight = spaceLanguageBounds.height() + gap + iconHeight
+        if (contentHeight > availableHeight) {
+            val scale = availableHeight / contentHeight
+            textPaint.textSize *= scale
+            iconWidth *= scale
+            iconHeight *= scale
+            gap *= scale
+            textPaint.getTextBounds(language, 0, language.length, spaceLanguageBounds)
+        }
+        // Center the visible text and icon together, independent of font ascent or key height.
+        val top = bounds.centerY() - (spaceLanguageBounds.height() + gap + iconHeight) / 2f
+        canvas.drawText(language, bounds.centerX(), top - spaceLanguageBounds.top, textPaint)
+        val iconLeft = bounds.centerX() - iconWidth / 2f
+        val iconTop = top + spaceLanguageBounds.height() + gap
+        spaceIcon.setBounds(iconLeft.toInt(), iconTop.toInt(),
+            (iconLeft + iconWidth).toInt(), (iconTop + iconHeight).toInt())
+        spaceIcon.draw(canvas)
     }
     private fun drawNumberPageLabel(canvas: Canvas, bounds: RectF) {
         textPaint.color = 0xFF20242A.toInt()

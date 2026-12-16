@@ -16,6 +16,10 @@ Tap the globe to switch English/Chinese and hold it to open Android's input-meth
 
 The engine and its full dictionary ship in the APK. The first launch deploys the dictionary on a worker thread; Chinese key input waits for readiness, while English input remains available. Subsequent engine calls are serialized on that worker. When the expanded-page pinyin rail has manual syllable choices, Backspace first undoes those choices from the last one back while preserving the raw pinyin; only then does it delete pinyin letters or committed text. Repeat events waiting for the worker are removed when the finger releases. Ending input clears the session, and callbacks from an old editor cannot write into a newly focused editor.
 
+## Space bar (0.8.25)
+
+The space bar centers its language label and icon together with a small gap and balanced padding. The wider, lighter icon is drawn as a vector, and both elements shrink together when a saved key size leaves less room. The language label switches between 中文 and English.
+
 ## Tools, keyboard and pinyin (0.8.23)
 
 The “输入框显示拼音” setting controls whether active pinyin also appears as composing text in the application editor. It defaults on. When off, pinyin stays in Aeix's floating encoding area; selecting a candidate still commits its converted text normally.
