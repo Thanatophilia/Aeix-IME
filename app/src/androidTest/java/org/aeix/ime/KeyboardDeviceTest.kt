@@ -2282,6 +2282,13 @@ class KeyboardDeviceTest {
 
     @Test fun realImePortraitAndLandscape() {
         EmulatorUi.prepare(device)
+        // App data is cleared between navigation modes, but the system clipboard is not.
+        // A copied candidate from the previous run would replace the idle toolbar with quick paste.
+        instrumentation.runOnMainSync {
+            val clipboard = instrumentation.targetContext.getSystemService(Context.CLIPBOARD_SERVICE)
+                as android.content.ClipboardManager
+            clipboard.setPrimaryClip(android.content.ClipData.newPlainText("", ""))
+        }
         val pagePrefs = instrumentation.targetContext.getSharedPreferences("keyboard-pages", Context.MODE_PRIVATE)
         val oldPageState = pagePrefs.all
         KeyboardPagePrefs.rememberCategory(instrumentation.targetContext,
