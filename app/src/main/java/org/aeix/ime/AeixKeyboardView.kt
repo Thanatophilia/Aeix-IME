@@ -76,6 +76,7 @@ class AeixKeyboardView(context: Context) : View(context) {
     private val backspaceIcon = requireNotNull(context.getDrawable(R.drawable.ic_key_backspace))
     private val sendIcon = requireNotNull(context.getDrawable(R.drawable.ic_key_send))
     private val languageIcon = requireNotNull(context.getDrawable(R.drawable.ic_key_language))
+    private val spaceIcon = requireNotNull(context.getDrawable(R.drawable.ic_key_space))
     private val longPress = Runnable {
         touches.values.firstOrNull { it.cell.key.action == KeyAction.LANGUAGE && !it.consumed }?.let {
             it.consumed = true
@@ -351,6 +352,18 @@ class AeixKeyboardView(context: Context) : View(context) {
                     else -> null
                 }
                 else -> null
+            }
+            if (key.action == KeyAction.SPACE) {
+                // Space-bar icon in the centre of the key; the current IME language just above it.
+                drawIcon(canvas, spaceIcon, rect, false)
+                textPaint.color = if (key.id in conflicts.text) 0xFFC62828.toInt() else 0xFF20242A.toInt()
+                textPaint.textAlign = Paint.Align.CENTER
+                val langLabel = if (chineseMode) "中文" else "English"
+                textPaint.textSize = minOf(dp(if (langLabel.length > 2) 12f else 13f), rect.height() * .26f)
+                val langBaseline = rect.top + dp(6f) - (textPaint.ascent() + textPaint.descent()) / 2
+                canvas.drawText(langLabel, rect.centerX(), langBaseline, textPaint)
+                canvas.restoreToCount(saved)
+                return
             }
             if (icon != null) {
                 drawIcon(canvas, icon, rect, key.action == KeyAction.SHIFT && capsLocked)
