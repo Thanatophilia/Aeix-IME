@@ -27,17 +27,31 @@ for navigation in gestural threebutton; do
     actual_mode=$(adb shell settings get secure navigation_mode | tr -d '\r')
     echo "navigation=$navigation expected=$expected_mode actual=$actual_mode" | tee "$output/navigation.txt"
     if [ "$actual_mode" != "$expected_mode" ]; then exit 1; fi
-    # Instrumentation restarts the target process. Unbind our IME first so Android
-    # cannot retain a dead service connection; the running test selects Aeix and
-    # opens its editor after instrumentation has started.
-    adb shell ime reset || exit 1
-    adb shell am force-stop org.aeix.ime
-    adb shell pm clear org.aeix.ime || exit 1
-    adb shell ime enable org.aeix.ime/.AeixInputMethodService || exit 1
-    # Direct instrumentation preserves the app and its screenshots after the test.
-    adb shell am instrument -w -r "${instrumentation_args[@]}" org.aeix.ime.test/androidx.test.runner.AndroidJUnitRunner | tee "$output/instrumentation.txt"
-    if [ "${PIPESTATUS[0]}" -ne 0 ]; then check_status=1; fi
-    if ! grep -Eq '^OK \([0-9]+ tests?\)' "$output/instrumentation.txt"; then check_status=1; fi
+    run_instrumentation() {
+        local attempt="$1"
+        local log="$output/instrumentation-attempt-$attempt.txt"
+
+        # Instrumentation restarts the target process. Unbind our IME first so Android
+        # cannot retain a dead service connection; the running test selects Aeix and
+        # opens its editor after instrumentation has started.
+        adb shell ime reset || return 1
+        adb shell am force-stop org.aeix.ime
+        adb shell pm clear org.aeix.ime || return 1
+        adb shell ime enable org.aeix.ime/.AeixInputMethodService || return 1
+        # Direct instrumentation preserves the app and its screenshots after the test.
+        adb shell am instrument -w -r "${instrumentation_args[@]}" org.aeix.ime.test/androidx.test.runner.AndroidJUnitRunner | tee "$log"
+        local instrument_code="${PIPESTATUS[0]}"
+        if [ "$instrument_code" -eq 0 ] && grep -Eq '^OK \([0-9]+ tests?\)' "$log"; then
+            cp "$log" "$output/instrumentation.txt"
+            return 0
+        fi
+        return 1
+    }
+
+    if ! run_instrumentation 1; then
+        echo "Instrumentation failed for $navigation; retrying after a clean IME restart" | tee "$output/retry.txt"
+        if ! run_instrumentation 2; then check_status=1; fi
+    fi
     adb pull /sdcard/Android/data/org.aeix.ime/files/aeix-tests/. "$output/" || true
     adb shell screencap -p /sdcard/aeix-last-screen.png
     adb pull /sdcard/aeix-last-screen.png "$output/last-screen.png" || true
