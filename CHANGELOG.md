@@ -2,7 +2,7 @@
 
 ## 0.8.25
 
-Release candidate for the next Aeix IME release. The public v0.8.23 release remains the last published version until this candidate passes real-device acceptance.
+Released after real-device acceptance.
 
 ### Changes since v0.8.23
 
@@ -13,7 +13,7 @@ Release candidate for the next Aeix IME release. The public v0.8.23 release rema
 
 ### Release checks
 
-Before tagging v0.8.25, run the Android 35 device checks on the target phone and confirm that the upgrade from v0.8.23 preserves the expected local settings.
+Real-device acceptance passed on the target phone before tagging.
 
 ## 0.8.23
 
