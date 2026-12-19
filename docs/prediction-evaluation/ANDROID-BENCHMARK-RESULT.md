@@ -1,6 +1,6 @@
 # Android 字符联想索引实测结果
 
-本结果来自 GitHub Actions 运行 [48509895238](https://github.com/Thanatophilia/Aeix-IME/actions/runs/48509895238)，使用 Android 35 x86_64 Pixel 2 模拟器。模型文件在构建前按固定 SHA-256 校验，只注入 instrumentation 测试 APK；普通应用 APK 没有这份模型。
+本结果来自 GitHub Actions 运行 [48509895238](https://github.com/Thanatophilia/Aeix-IME/actions/runs/48509895238)，使用 Android 35 x86_64 Pixel 2 模拟器。该次基准只把模型注入 instrumentation 测试 APK；当前应用构建流程已经另外通过 ci/prepare-prediction.sh 生成并校验普通 APK 使用的 AIXPRED1 资源。
 
 ## 结果
 
@@ -28,6 +28,6 @@
 
 SQLite 的查找速度满足候选栏后台查询需要，重开数据库也很快。这次单独运行从 gzip JSON 导入用时约 28.6 秒，不适合作为用户首次启动流程；若采用 SQLite，应在发布构建阶段生成只读数据库。
 
-后续已完成[二进制格式对比](ANDROID-INDEX-COMPARISON.md)，并实现了正式 AIXPRED1 只读映射读取器。新版对比同一随机上下文样本时，AIXPRED1 为 19,392,150 字节、预热 p95 4.713 µs；SQLite 为 28,741,632 字节、预热 p95 46.779 µs。PSS 在 instrumentation 测试中存在共享运行时状态，详见对比报告。后续接入候选栏时会保留数据来源与许可信息，并继续验证实际候选质量。
+后续已完成[二进制格式对比](ANDROID-INDEX-COMPARISON.md)，并实现了正式 AIXPRED1 只读映射读取器。新版对比同一随机上下文样本时，AIXPRED1 为 19,392,150 字节、预热 p95 4.713 µs；SQLite 为 28,741,632 字节、预热 p95 46.779 µs。PSS 在 instrumentation 测试中存在共享运行时状态，详见对比报告。候选栏已经接入，数据来源与许可信息会随应用保留，后续继续验证实际候选质量。
 
-两种格式都应在 Android 真机上复测；本次是模拟器结果，不能直接当作 realme GT Neo6 的内存或速度承诺。当前 APK 和候选栏交互仍未接入预测模型。
+两种格式都应在 Android 真机上复测；本次是模拟器结果，不能直接当作 realme GT Neo6 的内存或速度承诺。当前应用已经接入预测模型和候选栏交互，仍需真实设备验证资源占用与体感。

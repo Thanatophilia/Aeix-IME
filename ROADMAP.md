@@ -15,9 +15,9 @@ Build an Android input method with an independent, customizable keyboard fronten
 - Keep the idle toolbar and active candidate row in the same permanent top-bar slot. The preedit remains a separate floating popup above that area.
 - Validate behavior on real Android IME windows, in portrait and landscape, with gesture and three-button navigation.
 
-## Current baseline: v0.8.23
+## Current baseline: v0.8.25 release candidate
 
-The owner has accepted v0.8.23 on the realme GT Neo6, and it is the current published release. The obsolete v0.2.3 GitHub release was removed; its source tag remains for history. The current implementation redesigns the expanded candidate page as a scrollable browser over Rime's full candidate sequence.
+The owner has accepted v0.8.23 on the realme GT Neo6, and it remains the current published release. The main branch now contains the v0.8.25 release candidate (versionCode 67); it still needs real-device acceptance and publication. The obsolete v0.2.3 GitHub release was removed; its source tag remains for history. The current implementation redesigns the expanded candidate page as a scrollable browser over Rime's full candidate sequence.
 
 - Android IME frontend with a Canvas QWERTY keyboard: letters, Shift, Backspace, symbols, comma, language switch, Space, period, and Enter.
 - Shift supports one-shot uppercase and double-tap caps lock. Backspace repeats while held and stops on release, slide-off, cancellation, or keyboard dismissal.
@@ -35,7 +35,7 @@ The owner has accepted v0.8.23 on the realme GT Neo6, and it is the current publ
 
 ## v0.8.25: balanced space-bar label and icon
 
-The development build is v0.8.25 / versionCode 67. Following the v0.8.24 space-bar icon change, the language label and icon now form one vertically centered group. Visible text bounds determine the label position, a small gap keeps it close to the icon, and the group scales down inside shorter or narrower saved keys. The space icon is wider and uses a lighter rounded stroke. This change is awaiting the owner's real-device acceptance; v0.8.23 remains the accepted published baseline.
+The development build is v0.8.25 / versionCode 67. Following the v0.8.24 space-bar icon change, the language label and icon now form one vertically centered group. Visible text bounds determine the label position, a small gap keeps it close to the icon, and the group scales down inside shorter or narrower saved keys. The space icon is wider and uses a lighter rounded stroke. This is the current release candidate; v0.8.23 remains the accepted published baseline until real-device acceptance is complete.
 
 ## v0.8.21: fewer symbol categories and clipped numeric rail
 
@@ -289,7 +289,7 @@ Before treating builds as stable end-user releases:
 - Aeix-authored software is licensed under GPL-3.0-or-later. Preserve third-party licenses and attribution, including in the APK.
 - Keep the offline guarantee and Android device checks in the release validation.
 
-The current v0.8.23 GitHub asset is a debug APK signed with the persistent CI key. The workflow restores the rewrapped PKCS#12 key and checks the APK certificate; later builds keep the same certificate for in-place upgrades. Cloud run 49573871321 also matched the published v0.8.23 certificate (`e14ee2070ac2b357821c6fba7a1228b6e65470b976e8c65e65c51ef47562486d`). The old v0.2.3 asset used a different certificate and requires a clean install. A production build remains an open decision.
+The current v0.8.23 GitHub asset is a debug APK signed with the persistent CI key. The workflow restores the rewrapped PKCS#12 key and checks the APK certificate; later builds keep the same certificate for in-place upgrades. Cloud run 49573871321 also matched the published v0.8.23 certificate (e14ee2070ac2b357821c6fba7a1228b6e65470b976e8c65e65c51ef47562486d). The old v0.2.3 asset used a different certificate and requires a clean install. The tag-based release workflow now prepares a signed release APK and AAB, verifies the tag against versionName, writes SHA-256 checksums, and attaches the artifacts to the GitHub release.
 
 ## Prediction-data evaluation outcome
 
@@ -297,7 +297,7 @@ The [Octagram experiment](docs/prediction-evaluation/README.md) established that
 
 The pinned Simplified Chinese Wikimedia snapshot was selected for an experimental character model. Its article-level test, corpus-domain limits, and source license are recorded below. The model is now bundled with attribution; the evaluation is not a claim of chat quality.
 
-The first pinned Wikimedia character slice is now measured: trigram plus bigram backoff reaches 48.6% top-5 on disjoint articles; a training-count threshold of 2 reduces the top-5 candidate index to about 5.8 MiB with 47.9% top-5 on that same validation split. This earlier one-shard validation is only a parameter-selection result, not final accuracy. The final independent test across all six shards is recorded below. The current APK remains unchanged.
+The first pinned Wikimedia character slice is now measured: trigram plus bigram backoff reaches 48.6% top-5 on disjoint articles; a training-count threshold of 2 reduces the top-5 candidate index to about 5.8 MiB with 47.9% top-5 on that same validation split. This earlier one-shard validation is only a parameter-selection result, not final accuracy. The final independent test across all six shards is recorded below.
 
 The six-shard Wikimedia matrix is complete. With training count threshold 2 and trigram plus bigram backoff, independent shard validation top-5 ranges from 47.9% to 55.8% (mean 50.6%) with 99.9–100% context coverage. Per-shard top-5 gzip proxies range from about 1.9 to 5.8 MiB and overlap; they are not additive APK estimates. The global merge is now complete: the approximately 20% training page split across all six shards produces 10,588,176 compressed bytes of top-5 indexes. On a separate, previously unused page-id test split, trigram with bigram backoff reaches 52.38% top-5 and 99.99% candidate coverage. These are encyclopedia next-character results, not messaging quality. See the [merged report](docs/prediction-evaluation/WIKIMEDIA-MERGED-REPORT.md).
 
@@ -305,4 +305,4 @@ The Android benchmark is complete; see the [method](docs/prediction-evaluation/A
 
 The [Android format comparison](docs/prediction-evaluation/ANDROID-INDEX-COMPARISON.md) is complete. The full AIXPRED1 binary index is 19,392,150 bytes versus SQLite's 28,741,632 bytes. A production Android 23 compatible reader now maps it read-only and returns ordered candidates with two-character lookup and one-character fallback. The complete model passed 8,192 candidate and order checks on Android 35.
 
-The owner has accepted v0.8.23 on the realme GT Neo6. Continue fixing issues found in normal use before extending customization. Prediction quality and candidate-count tuning remain postponed until the owner is ready to return to them.
+The owner has accepted v0.8.23 on the realme GT Neo6. The current branch includes the prediction reader, background lookup, user setting, and end-to-end prediction device checks; the remaining prediction work is real-device resource and usefulness validation. Continue fixing issues found in normal use before extending customization.

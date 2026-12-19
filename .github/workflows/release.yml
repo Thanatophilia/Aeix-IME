@@ -1,0 +1,129 @@
+name: Release Aeix IME
+
+on:
+  push:
+    tags:
+      - 'v*.*.*'
+
+permissions:
+  contents: write
+  actions: read
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+
+      - name: Install Android native toolchain
+        run: '"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;28.2.13676358" "cmake;3.31.6"'
+
+      - uses: actions/cache@v4
+        with:
+          path: native/vendor
+          key: rime-1.18.0-boost-1.88.0-v1
+
+      - name: Verify tag and application version
+        run: bash ci/verify-release-version.sh "$GITHUB_REF_NAME"
+
+      - name: Prepare pinned librime sources and offline dictionary
+        run: bash ci/prepare-rime.sh
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Generate verified offline prediction assets
+        run: bash ci/prepare-prediction.sh data/prediction
+
+      - name: Restore persistent APK signing key
+        env:
+          AEIX_RELEASE_KEYSTORE_BASE64: ${{ secrets.AEIX_RELEASE_KEYSTORE_BASE64 }}
+          AEIX_RELEASE_STORE_PASSWORD: ${{ secrets.AEIX_RELEASE_STORE_PASSWORD }}
+        run: |
+          test -n "$AEIX_RELEASE_KEYSTORE_BASE64" || { echo 'Missing release signing keystore'; exit 1; }
+          test -n "$AEIX_RELEASE_STORE_PASSWORD" || { echo 'Missing release signing password'; exit 1; }
+          install -d -m 700 "$HOME/.android"
+          printf '%s' "$AEIX_RELEASE_KEYSTORE_BASE64" | base64 --decode > "$HOME/.android/aeix-release.p12"
+          chmod 600 "$HOME/.android/aeix-release.p12"
+          printf 'AEIX_SIGNING_KEYSTORE=%s\n' "$HOME/.android/aeix-release.p12" >> "$GITHUB_ENV"
+          printf 'AEIX_SIGNING_STORE_PASSWORD=%s\n' "$AEIX_RELEASE_STORE_PASSWORD" >> "$GITHUB_ENV"
+          printf 'AEIX_SIGNING_KEY_ALIAS=aeix-release\n' >> "$GITHUB_ENV"
+
+      - name: Build release APK and AAB
+        run: gradle testDebugUnitTest assembleDebugAndroidTest assembleRelease bundleRelease
+
+      - name: Verify release APK certificate and checksums
+        run: |
+          apksigner="$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -n 1)"
+          expected="$(keytool -list -v -keystore "$HOME/.android/aeix-release.p12" -storetype PKCS12 -storepass:env AEIX_SIGNING_STORE_PASSWORD -alias aeix-release | sed -n 's/.*SHA256: //p' | head -n 1 | tr -d ':' | tr '[:upper:]' '[:lower:]')"
+          actual="$("$apksigner" verify --print-certs app/build/outputs/apk/release/app-release.apk | sed -n 's/.*certificate SHA-256 digest: //p' | head -n 1)"
+          test -n "$expected" && test "$expected" = "$actual"
+          mkdir -p release
+          version="$(printf '%s' "$GITHUB_REF_NAME" | sed 's/^v//')"
+          cp app/build/outputs/apk/release/app-release.apk "release/Aeix-IME-$version.apk"
+          cp app/build/outputs/bundle/release/app-release.aab "release/Aeix-IME-$version.aab"
+          (cd release && sha256sum ./* > SHA256SUMS.txt)
+          echo "APK certificate SHA-256: $actual"
+          cat release/SHA256SUMS.txt
+
+      - name: Enable emulator hardware acceleration
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          ls -l /dev/kvm
+
+      - name: Exercise release IME on Android 35
+        uses: reactivecircus/android-emulator-runner@v2
+        env:
+          AEIX_APK_PATH: app/build/outputs/apk/release/app-release.apk
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_2
+          disable-animations: false
+          emulator-boot-timeout: 180
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none
+          script: bash ci/device-check.sh
+
+      - name: Upload workflow artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: aeix-ime-${{ github.ref_name }}
+          path: release/
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Create or update GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version="$(printf '%s' "$GITHUB_REF_NAME" | sed 's/^v//')"
+          notes_file="$RUNNER_TEMP/release-notes.md"
+          awk -v version="$version" '
+            $0 == "## " version { found=1; next }
+            found && /^## / { exit }
+            found { print }
+          ' CHANGELOG.md > "$notes_file"
+          if [ ! -s "$notes_file" ]; then
+            echo "Aeix IME $version" > "$notes_file"
+          fi
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" release/* --clobber
+          else
+            gh release create "$GITHUB_REF_NAME" \
+              --title "Aeix IME $version" \
+              --notes-file "$notes_file" \
+              release/*
+          fi
