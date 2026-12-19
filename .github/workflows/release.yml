@@ -60,7 +60,7 @@ jobs:
           printf 'AEIX_SIGNING_KEY_ALIAS=aeix-release\n' >> "$GITHUB_ENV"
 
       - name: Build release APK and AAB
-        run: gradle testDebugUnitTest assembleDebugAndroidTest assembleRelease bundleRelease
+        run: gradle testDebugUnitTest assembleDebug assembleDebugAndroidTest assembleRelease bundleRelease
 
       - name: Verify release APK certificate and checksums
         run: |
@@ -83,10 +83,13 @@ jobs:
           sudo udevadm trigger --name-match=kvm
           ls -l /dev/kvm
 
-      - name: Exercise release IME on Android 35
+      # The instrumentation APK is compiled against the debug variant, whose Kotlin
+      # internal members are name-mangled for that variant; run the checks against the
+      # tag's signed debug APK, which uses the same source and distribution key.
+      - name: Exercise tag build IME on Android 35
         uses: reactivecircus/android-emulator-runner@v2
         env:
-          AEIX_APK_PATH: app/build/outputs/apk/release/app-release.apk
+          AEIX_APK_PATH: app/build/outputs/apk/debug/app-debug.apk
         with:
           api-level: 35
           target: google_apis
