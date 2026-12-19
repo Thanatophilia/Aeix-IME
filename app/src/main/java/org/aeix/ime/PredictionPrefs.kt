@@ -5,6 +5,8 @@ import android.content.Context
 internal object PredictionPrefs {
     const val FILE = "prediction-settings"
     const val ENABLED_KEY = "next_character_enabled"
+    const val MODEL_KEY = "active_model_id"
+    const val BUILTIN_MODEL_ID = "builtin"
 
     fun isEnabled(context: Context): Boolean = context.getSharedPreferences(FILE, Context.MODE_PRIVATE)
         .getBoolean(ENABLED_KEY, true)
@@ -14,10 +16,22 @@ internal object PredictionPrefs {
             .putBoolean(ENABLED_KEY, enabled).apply()
     }
 
-    fun isIndexAvailable(context: Context): Boolean =
+    fun getActiveModelId(context: Context): String =
+        context.getSharedPreferences(FILE, Context.MODE_PRIVATE)
+            .getString(MODEL_KEY, BUILTIN_MODEL_ID) ?: BUILTIN_MODEL_ID
+
+    fun setActiveModelId(context: Context, modelId: String) {
+        context.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit()
+            .putString(MODEL_KEY, modelId).apply()
+    }
+
+    fun hasBuiltinIndex(context: Context): Boolean =
         context.assets.list("prediction").orEmpty().toList().containsAll(
-            listOf("merged-bigram-top5.aixp", "merged-trigram-top5.aixp")
+            listOf(CharacterPredictionIndex.BIGRAM_ASSET, CharacterPredictionIndex.TRIGRAM_ASSET)
         )
+
+    fun isIndexAvailable(context: Context): Boolean =
+        PredictionModelStore.activeModel(context) != null
 }
 
 /** Holds at most two trailing adjacent Han code points. Non-Han input clears the chain. */

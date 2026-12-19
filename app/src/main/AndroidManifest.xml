@@ -1,4 +1,5 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <uses-permission android:name="android.permission.INTERNET" />
     <application
         android:allowBackup="false"
         android:label="Aeix IME"
@@ -27,6 +28,10 @@
             android:name=".ClipboardTransferActivity"
             android:exported="false"
             android:label="剪贴板数据" />
+        <activity
+            android:name=".PredictionModelActivity"
+            android:exported="false"
+            android:label="联想模型" />
         <service
             android:name=".AeixInputMethodService"
             android:exported="true"

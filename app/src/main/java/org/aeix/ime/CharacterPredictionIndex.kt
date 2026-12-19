@@ -1,6 +1,7 @@
 package org.aeix.ime
 
 import android.content.res.AssetManager
+import java.io.File
 import java.io.FileInputStream
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
@@ -61,8 +62,8 @@ internal class CharacterPredictionIndex private constructor(
         codePoint in 0x3400..0x9fff || codePoint in 0x20000..0x2fa1f
 
     companion object {
-        private const val BIGRAM_ASSET = "merged-bigram-top5.aixp"
-        private const val TRIGRAM_ASSET = "merged-trigram-top5.aixp"
+        internal const val BIGRAM_ASSET = "merged-bigram-top5.aixp"
+        internal const val TRIGRAM_ASSET = "merged-trigram-top5.aixp"
         private val MAGIC = "AIXPRED1".toByteArray(Charsets.US_ASCII)
         private const val VERSION = 1
         private const val HEADER_BYTES = 20
@@ -75,6 +76,12 @@ internal class CharacterPredictionIndex private constructor(
             CharacterPredictionIndex(
                 MappedIndex.open(assets, BIGRAM_ASSET, expectedContextLength = 1),
                 MappedIndex.open(assets, TRIGRAM_ASSET, expectedContextLength = 2)
+            )
+
+        fun openDirectory(directory: File): CharacterPredictionIndex =
+            CharacterPredictionIndex(
+                MappedIndex.openFile(File(directory, BIGRAM_ASSET), expectedContextLength = 1),
+                MappedIndex.openFile(File(directory, TRIGRAM_ASSET), expectedContextLength = 2)
             )
 
         /** Names are injectable for instrumentation fixtures; production uses [open]. */
@@ -216,6 +223,16 @@ internal class CharacterPredictionIndex private constructor(
                 }
                 return MappedIndex(mapped).also {
                     check(it.contextLength == expectedContextLength) { "Wrong AIXPRED1 index kind: $name" }
+                }
+            }
+
+            fun openFile(file: File, expectedContextLength: Int): MappedIndex {
+                check(file.isFile) { "Missing prediction index: ${file.name}" }
+                val mapped = FileInputStream(file).channel.use { channel ->
+                    channel.map(FileChannel.MapMode.READ_ONLY, 0, channel.size())
+                }
+                return MappedIndex(mapped).also {
+                    check(it.contextLength == expectedContextLength) { "Wrong AIXPRED1 index kind: ${file.name}" }
                 }
             }
         }

@@ -9,15 +9,16 @@ Build an Android input method with an independent, customizable keyboard fronten
 ## Design principles
 
 - Keep the keyboard responsive and fully usable without network access.
+- Keep keyboard input and local model import offline; allow network access only for explicit user-initiated model-pack list and download actions.
 - Finish and validate normal daily typing, including the everyday toolbar, before expanding customization or adding optional enhancements.
 - Use a custom View and Canvas for the keyboard. Keep drawing and hit testing driven by the same layout model so key geometry stays consistent.
 - Keep the measured keyboard height separate from the floating pinyin preedit and system navigation insets.
 - Keep the idle toolbar and active candidate row in the same permanent top-bar slot. The preedit remains a separate floating popup above that area.
 - Validate behavior on real Android IME windows, in portrait and landscape, with gesture and three-button navigation.
 
-## Current baseline: v0.8.25
+## Current baseline: v0.8.26
 
-The owner has accepted v0.8.25 (versionCode 67) after real-device testing, and it is the current published release. The obsolete v0.2.3 GitHub release was removed; its source tag remains for history. The current implementation redesigns the expanded candidate page as a scrollable browser over Rime's full candidate sequence.
+The owner has accepted v0.8.25 (versionCode 67) after real-device testing, and it is the current published release. The main branch now contains the v0.8.26 development baseline (versionCode 68), which adds downloadable and importable prediction model packs. The obsolete v0.2.3 GitHub release was removed; its source tag remains for history. The current implementation redesigns the expanded candidate page as a scrollable browser over Rime's full candidate sequence.
 
 - Android IME frontend with a Canvas QWERTY keyboard: letters, Shift, Backspace, symbols, comma, language switch, Space, period, and Enter.
 - Shift supports one-shot uppercase and double-tap caps lock. Backspace repeats while held and stops on release, slide-off, cancellation, or keyboard dismissal.
@@ -32,6 +33,10 @@ The owner has accepted v0.8.25 (versionCode 67) after real-device testing, and i
 - The idle toolbar has Aeix's own set of Emoji, clipboard, input mode, text editing, secondary menu, and hide-keyboard actions. The secondary menu contains settings and layout editing.
 - Emoji data is bundled and offline. Recent emoji are local preferences. Clipboard text persists in an app-private history with configurable limits, quick paste, and JSON backup/restore. Password editors and Android-marked sensitive clips are not saved.
 - Tool panels occupy the existing key area and retain editor focus and geometry. Inserting text and changing input mode are serialized with active Rime composition.
+
+## v0.8.26: prediction model packs
+
+The development build is v0.8.26 / versionCode 68. The launcher's “联想模型管理” screen lists the built-in Wikimedia model, installed packs, and online packs from the `model-packs` GitHub release manifest. Packs are ZIP files named `.aixmodel` with `manifest.json`, per-file SHA-256 and sizes, and AIXPRED1 indexes; downloads verify the archive and every file before atomically installing them under app-private storage. Local packs can be imported through the system document picker, and the built-in model remains the fallback when the active pack is deleted. The app now requests the INTERNET permission only for the user-initiated model list and pack downloads; keyboard input, local import, and all other features remain offline. The manually dispatched `Publish model packs` workflow generates the verified assets, packages the current model pack and remote manifest, and uploads them to the `model-packs` release without becoming the latest app release.
 
 ## v0.8.25: balanced space-bar label and icon
 
@@ -291,7 +296,7 @@ Before treating builds as stable end-user releases:
 
 - Keep the persistent signing key safely backed up. The v0.8.23 signing identity has been rewrapped with a strong PKCS#12 password and assigned to the distribution signing configuration. Cloud run 49573871321 passed compile, APK certificate verification, and Android 35 device checks; the legacy secret was removed afterward.
 - Aeix-authored software is licensed under GPL-3.0-or-later. Preserve third-party licenses and attribution, including in the APK.
-- Keep the offline guarantee and Android device checks in the release validation.
+- Keep offline keyboard input and Android device checks in the release validation; network access is limited to explicit user-initiated model downloads.
 
 The v0.8.23 GitHub asset is a debug APK signed with the persistent CI key. The workflow restores the rewrapped PKCS#12 key and checks the APK certificate; later builds keep the same certificate for in-place upgrades. Cloud run 49573871321 also matched the published v0.8.23 certificate (e14ee2070ac2b357821c6fba7a1228b6e65470b976e8c65e65c51ef47562486d). The old v0.2.3 asset used a different certificate and requires a clean install. The v0.8.25 release was built and published by the tag-based release workflow (run 50527881830), which prepares a signed release APK and AAB, verifies the tag against versionName and the APK certificate, writes SHA-256 checksums, runs the Android 35 IME checks against the tag's debug APK, and attaches the artifacts to the GitHub release. The v0.8.25 APK keeps certificate e14ee2070ac2b357821c6fba7a1228b6e65470b976e8c65e65c51ef47562486d, passed all 27 Android 35 IME checks in both navigation modes, and is published with SHA-256 e6dd34f262547ea9175b3e0999801f4f3da10dbd444b61bfee9bac11a02aeaaf for the APK and 5b7f4327c5d7c51b151db913c0a39b43121b97a170595c4cfef30968e6d6a957 for the AAB.
 

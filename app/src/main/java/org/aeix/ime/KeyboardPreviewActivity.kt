@@ -175,6 +175,13 @@ class KeyboardPreviewActivity : Activity() {
             }
         }
         inputSettings.addView(predictionSwitch)
+        inputSettings.addView(Button(this).apply {
+            text = "联想模型管理"
+            contentDescription = "打开联想模型管理"
+            setOnClickListener {
+                startActivity(Intent(this@KeyboardPreviewActivity, PredictionModelActivity::class.java))
+            }
+        })
         settings.addView(sectionHeading("键盘"))
         val keyboardSettings = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL

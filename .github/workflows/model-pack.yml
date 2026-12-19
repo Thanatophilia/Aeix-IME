@@ -1,0 +1,42 @@
+name: Publish model packs
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Generate verified offline prediction assets
+        run: bash ci/prepare-prediction.sh data/prediction build/model-pack/prediction
+
+      - name: Package model pack and manifest
+        run: |
+          python tools/prediction/package_model_pack.py \
+            --index-dir build/model-pack/prediction \
+            --out-dir build/model-pack \
+            --id wikimedia-char-v1 \
+            --name "维基百科字级模型 v1" \
+            --version 1.0.0 \
+            --description "由中文维基百科训练的单字级下一字联想模型（AIXPRED1）。" \
+            --license "Wikipedia CC BY-SA 3.0 / GFDL 1.3"
+
+      - name: Publish model-pack release assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if ! gh release view model-packs >/dev/null 2>&1; then
+            gh release create model-packs --target main --latest=false \
+              --title "Aeix model packs" \
+              --notes "Optional prediction model packs for Aeix IME. The app downloads manifest.json and .aixmodel assets from this release."
+          fi
+          gh release upload model-packs build/model-pack/manifest.json build/model-pack/*.aixmodel --clobber

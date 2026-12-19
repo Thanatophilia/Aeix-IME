@@ -57,6 +57,7 @@ class AeixInputMethodService : InputMethodService() {
     private var predictionResultFor = ""
     private var predictionRequestedFor: String? = null
     private var predictionGeneration = 0
+    private var predictionLoadGeneration = 0
     private var predictionLoadStarted = false
     private var predictionClosed = false
     private var predictionKnownSelection: Int? = null
@@ -126,12 +127,15 @@ class AeixInputMethodService : InputMethodService() {
         }.also { inputModePreferences?.registerOnSharedPreferenceChangeListener(it) }
         predictionPreferences = getSharedPreferences(PredictionPrefs.FILE, MODE_PRIVATE)
         predictionListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
-            if (key == PredictionPrefs.ENABLED_KEY) {
-                predictionGeneration++
-                predictionCandidates = emptyList()
-                predictionResultFor = ""
-                predictionRequestedFor = null
-                renderComposition()
+            when (key) {
+                PredictionPrefs.ENABLED_KEY -> {
+                    predictionGeneration++
+                    predictionCandidates = emptyList()
+                    predictionResultFor = ""
+                    predictionRequestedFor = null
+                    renderComposition()
+                }
+                PredictionPrefs.MODEL_KEY -> reloadPredictionIndex()
             }
         }.also { predictionPreferences?.registerOnSharedPreferenceChangeListener(it) }
         loadPredictionIndex()
@@ -506,6 +510,7 @@ class AeixInputMethodService : InputMethodService() {
         inputModePreferences?.let { prefs -> inputModeListener?.let(prefs::unregisterOnSharedPreferenceChangeListener) }
         predictionPreferences?.let { prefs -> predictionListener?.let(prefs::unregisterOnSharedPreferenceChangeListener) }
         predictionClosed = true
+        predictionLoadGeneration++
         invalidatePredictions()
         predictionWorker.shutdownNow()
         inputModePreferences = null
@@ -787,16 +792,26 @@ class AeixInputMethodService : InputMethodService() {
         if (predictionLoadStarted) return
         predictionLoadStarted = true
         if (!PredictionPrefs.isIndexAvailable(this)) return
+        val generation = ++predictionLoadGeneration
         predictionWorker.execute {
-            val loaded = runCatching { CharacterPredictionIndex.open(assets) }
+            val loaded = runCatching { PredictionModelStore.openIndex(applicationContext) }
             main.post {
-                if (predictionClosed) return@post
+                if (predictionClosed || generation != predictionLoadGeneration) return@post
                 loaded.fold(
                     onSuccess = { predictionIndex = it; renderComposition() },
                     onFailure = { Log.e("Aeix-Prediction", "Cannot open offline prediction index", it) }
                 )
             }
         }
+    }
+
+    private fun reloadPredictionIndex() {
+        predictionLoadStarted = false
+        predictionIndex = null
+        predictionLoadGeneration++
+        invalidatePredictions()
+        loadPredictionIndex()
+        renderComposition()
     }
 
     private fun requestPredictions() {

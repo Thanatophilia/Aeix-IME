@@ -4,15 +4,19 @@ An offline Android input method with a Canvas QWERTY keyboard, official librime 
 
 ## Release status
 
-- Development baseline: **0.8.25** (versionCode 67).
+- Development baseline: **0.8.26** (versionCode 68).
 - Latest published release: **v0.8.25**, accepted on real-device testing.
 - A tag-based workflow runs the Android 35 IME checks, then publishes signed APK and AAB artifacts.
 
 ## Build
 
-Install JDK 17, Android SDK 35, NDK 28.2.13676358 and CMake 3.31.6. Run bash ci/prepare-rime.sh and bash ci/prepare-prediction.sh data/prediction, then open the project in Android Studio or run gradle assembleDebug. Preparation downloads pinned engine sources and dictionary data during the build. The prediction script creates the verified AIXPRED1 assets used by the normal application build. GitHub Actions builds a signed debug APK for arm64-v8a and x86_64 on pushes to main, and publishes it as aeix-ime-debug-apk. Pushing a matching tag such as v0.8.25 runs the release workflow, which builds and verifies the signed release APK and AAB and attaches them to the GitHub release. Runtime input and first-use deployment work offline; the app does not request Internet permission.
+Install JDK 17, Android SDK 35, NDK 28.2.13676358 and CMake 3.31.6. Run bash ci/prepare-rime.sh and bash ci/prepare-prediction.sh data/prediction, then open the project in Android Studio or run gradle assembleDebug. Preparation downloads pinned engine sources and dictionary data during the build. The prediction script creates the verified AIXPRED1 assets used by the normal application build. GitHub Actions builds a signed debug APK for arm64-v8a and x86_64 on pushes to main, and publishes it as aeix-ime-debug-apk. Pushing a matching tag such as v0.8.25 runs the release workflow, which builds and verifies the signed release APK and AAB and attaches them to the GitHub release. Runtime input and first-use deployment work offline. The app requests the INTERNET permission only for the user-initiated prediction model list and pack download from the configured HTTPS manifest; local model-pack import and all input paths work without network access.
 
 CI restores the persistent PKCS#12 signing keystore from AEIX_RELEASE_KEYSTORE_BASE64 and AEIX_RELEASE_STORE_PASSWORD repository secrets, then verifies the APK certificate before publishing artifacts. The v0.8.23 APK and later CI builds use the same certificate, so they can update in place. For local builds that must replace a CI build, set AEIX_SIGNING_KEYSTORE, AEIX_SIGNING_STORE_PASSWORD, and AEIX_SIGNING_KEY_ALIAS=aeix-release to the same signing identity. gradle assembleRelease bundleRelease produces the distribution variants when those variables are configured.
+
+## Prediction models
+
+The built-in Wikimedia character model ships in the APK and works offline. The launcher's “联想模型管理” screen lists the built-in model, installed model packs, and online packs fetched from the `model-packs` GitHub release manifest (`https://github.com/Thanatophilia/Aeix-IME/releases/download/model-packs/manifest.json`). Fetching the model list and downloading a pack are the only network operations and run only after an explicit tap. A pack is a ZIP file named `*.aixmodel` containing `manifest.json` with per-file SHA-256 and size values; downloads are also verified against the manifest's pack SHA-256. The app verifies every file and the AIXPRED1 indexes before atomically installing the pack under app-private storage, and keeps each pack's license notice. Local `.aixmodel` files can be imported through Android's document picker without network access. Installed packs can be enabled, switched, or deleted; deleting the active pack returns to the built-in model. The manually dispatched `Publish model packs` workflow regenerates the verified assets, packages `aeix-model-wikimedia-char-v1.aixmodel` and the online `manifest.json`, and uploads them to the `model-packs` GitHub release.
 
 ## Install and enable
 

@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.8.26
+
+Development baseline for the next Aeix IME release.
+
+### Changes since v0.8.25
+
+- Added prediction model management: the launcher's “联想模型管理” screen lists the built-in model, installed packs, and online packs from the `model-packs` release manifest; packs download over HTTPS on user request, import from local `.aixmodel` files through the system document picker, switch the active model, and delete installed packs.
+- Model packs are verified by SHA-256 and size for the archive and every file, then validated as AIXPRED1 indexes before atomic installation in app-private storage; the built-in model remains the fallback.
+- Added the INTERNET permission for user-initiated model list and pack downloads; keyboard input, local import, and all other features remain offline.
+
 ## 0.8.25
 
 Released after real-device acceptance.
