@@ -136,6 +136,10 @@ class AeixInputMethodService : InputMethodService() {
                     renderComposition()
                 }
                 PredictionPrefs.MODEL_KEY -> reloadPredictionIndex()
+                PredictionPrefs.PERSONAL_ENABLED_KEY -> {
+                    invalidatePredictions()
+                    renderComposition()
+                }
             }
         }.also { predictionPreferences?.registerOnSharedPreferenceChangeListener(it) }
         loadPredictionIndex()
@@ -512,7 +516,11 @@ class AeixInputMethodService : InputMethodService() {
         predictionClosed = true
         predictionLoadGeneration++
         invalidatePredictions()
-        predictionWorker.shutdownNow()
+        predictionWorker.execute {
+            runCatching { PersonalPredictionStore.flush(applicationContext) }
+                .onFailure { Log.e("Aeix-Prediction", "Cannot flush personal prediction data", it) }
+        }
+        predictionWorker.shutdown()
         inputModePreferences = null
         inputModeListener = null
         inputGeneration++
@@ -831,7 +839,15 @@ class AeixInputMethodService : InputMethodService() {
         val generation = ++predictionGeneration
         predictionRequestedFor = context
         predictionWorker.execute {
-            val result = runCatching { index.nextCandidates(context) }
+            val result = runCatching {
+                val base = index.nextCandidates(context)
+                val personal = if (PredictionPrefs.isPersonalEnabled(applicationContext)) {
+                    runCatching { PersonalPredictionStore.candidates(applicationContext, context) }
+                        .onFailure { Log.e("Aeix-Prediction", "Cannot read personal predictions", it) }
+                        .getOrDefault(emptyList())
+                } else emptyList()
+                mergePredictionCandidates(personal, base)
+            }
             main.post {
                 if (predictionClosed || generation != predictionGeneration || context != predictionContext ||
                     !inputViewActive || processing || pending.isNotEmpty() ||
@@ -864,6 +880,16 @@ class AeixInputMethodService : InputMethodService() {
 
     private fun recordCommittedText(text: CharSequence) {
         if (text.isEmpty() || !supportsPredictions) return
+        val previousContext = predictionContext
+        if (!passwordEditor && chineseMode && PredictionPrefs.isEnabled(this) &&
+            PredictionPrefs.isPersonalEnabled(this)) {
+            val committed = text.toString()
+            val appContext = applicationContext
+            predictionWorker.execute {
+                runCatching { PersonalPredictionStore.record(appContext, previousContext, committed) }
+                    .onFailure { Log.e("Aeix-Prediction", "Cannot record personal prediction data", it) }
+            }
+        }
         predictionContext = PredictionContext.append(predictionContext, text)
         val caret = currentCaret(currentInputConnection)
         predictionKnownSelection = caret

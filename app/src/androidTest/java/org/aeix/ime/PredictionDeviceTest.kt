@@ -149,10 +149,12 @@ class PredictionDeviceTest {
     @Test fun postCommitPredictionsPreserveGeometryAndFollowEditorState() {
         EmulatorUi.prepare(device)
         assumeTrue("This suite requires the application prediction assets", PredictionPrefs.isIndexAvailable(target))
+        val previousPersonal = PredictionPrefs.isPersonalEnabled(target)
         try {
             device.setOrientationNatural()
             instrumentation.runOnMainSync {
                 PredictionPrefs.setEnabled(target, true)
+                PredictionPrefs.setPersonalEnabled(target, false)
                 InputModePrefs.setSchema(target, InputModePrefs.FULL_PINYIN_SCHEMA)
                 target.getSharedPreferences("input-language", Context.MODE_PRIVATE).edit()
                     .putBoolean("chinese", true).commit()
@@ -277,6 +279,7 @@ class PredictionDeviceTest {
         } finally {
             instrumentation.runOnMainSync {
                 PredictionPrefs.setEnabled(target, false)
+                PredictionPrefs.setPersonalEnabled(target, previousPersonal)
                 InputModePrefs.setSchema(target, InputModePrefs.FULL_PINYIN_SCHEMA)
             }
             device.setOrientationNatural()

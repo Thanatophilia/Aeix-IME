@@ -15,6 +15,7 @@ import android.view.WindowInsets
 import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.ScrollView
+import android.widget.Switch
 import android.widget.TextView
 import java.util.Locale
 import java.util.concurrent.Executors
@@ -28,6 +29,9 @@ class PredictionModelActivity : Activity() {
     private var remoteLoaded = false
     private var remoteModels: List<RemotePredictionModel> = emptyList()
     private lateinit var currentView: TextView
+    private lateinit var personalSwitch: Switch
+    private lateinit var personalStatsView: TextView
+    private lateinit var clearPersonalButton: Button
     private lateinit var builtinContainer: LinearLayout
     private lateinit var installedContainer: LinearLayout
     private lateinit var remoteContainer: LinearLayout
@@ -54,6 +58,30 @@ class PredictionModelActivity : Activity() {
             contentDescription = "当前联想模型"
         }
         column.addView(currentView)
+        column.addView(sectionHeading("本机个性化"))
+        personalSwitch = Switch(this).apply {
+            text = "本机个性化联想"
+            contentDescription = "本机个性化联想"
+            isChecked = PredictionPrefs.isPersonalEnabled(this@PredictionModelActivity)
+            setOnCheckedChangeListener { _, checked ->
+                PredictionPrefs.setPersonalEnabled(applicationContext, checked)
+                setStatus(if (checked) "已开启本机个性化学习" else "已关闭本机个性化学习")
+            }
+        }
+        column.addView(personalSwitch)
+        column.addView(description("只在本机记录你上屏的中文词句与上下文，用于把常用表达排在前面；不上传，不记录密码或敏感输入框，可随时清空。"))
+        personalStatsView = TextView(this).apply {
+            textSize = 14f
+            setTextColor(AeixUi.SECONDARY)
+            setPadding(0, dp(2), 0, dp(6))
+        }
+        column.addView(personalStatsView)
+        clearPersonalButton = Button(this).apply {
+            text = "清空本机学习数据"
+            contentDescription = "清空本机学习数据"
+            setOnClickListener { confirmClearPersonal() }
+        }
+        column.addView(clearPersonalButton)
         column.addView(sectionHeading("本地模型"))
         builtinContainer = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         column.addView(builtinContainer)
@@ -108,6 +136,7 @@ class PredictionModelActivity : Activity() {
         setContentView(scroll)
         AeixUi.window(window)
         refreshModels()
+        refreshPersonalStats()
     }
 
     private fun dp(value: Int) = AeixUi.dp(this, value)
@@ -142,7 +171,55 @@ class PredictionModelActivity : Activity() {
         busy = value
         if (::checkButton.isInitialized) checkButton.isEnabled = !value
         if (::importButton.isInitialized) importButton.isEnabled = !value
+        if (::clearPersonalButton.isInitialized) clearPersonalButton.isEnabled = !value
         if (message != null) setStatus(message)
+    }
+
+    private fun refreshPersonalStats() {
+        val app = applicationContext
+        worker.execute {
+            val result = runCatching { PersonalPredictionStore.stats(app) }
+            main.post {
+                if (destroyed || !::personalStatsView.isInitialized) return@post
+                result.fold(
+                    onSuccess = { stats ->
+                        personalStatsView.text = if (stats.entries == 0) "尚未学习本机词句。"
+                        else "已学习 ${stats.contexts} 个上下文 / ${stats.tokens} 个词句（${stats.entries} 条记录）"
+                    },
+                    onFailure = { personalStatsView.text = "无法读取本机学习数据。" }
+                )
+            }
+        }
+    }
+
+    private fun confirmClearPersonal() {
+        if (busy) return
+        AlertDialog.Builder(this)
+            .setTitle("清空本机学习数据")
+            .setMessage("确定清空本机记录的联想词句和上下文吗？清空后无法恢复，且不会影响已安装的模型包。")
+            .setPositiveButton("清空") { _, _ -> clearPersonalData() }
+            .setNegativeButton("取消", null)
+            .show()
+    }
+
+    private fun clearPersonalData() {
+        if (busy) return
+        setBusy(true, "正在清空本机学习数据…")
+        val app = applicationContext
+        worker.execute {
+            val result = runCatching { PersonalPredictionStore.clear(app) }
+            main.post {
+                if (destroyed) return@post
+                setBusy(false)
+                result.fold(
+                    onSuccess = {
+                        setStatus("已清空本机学习数据")
+                        refreshPersonalStats()
+                    },
+                    onFailure = { setStatus("清空失败：${it.message ?: "未知错误"}", error = true) }
+                )
+            }
+        }
     }
 
     private fun refreshModels() {

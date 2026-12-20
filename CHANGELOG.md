@@ -11,6 +11,7 @@ Development baseline for the next Aeix IME release.
 - Added the INTERNET permission for user-initiated model list and pack downloads; keyboard input, local import, and all other features remain offline.
 - Added the optional `dialogue-phrase-v1` AIXPRED2 phrase model pack trained from pinned Tatoeba Chinese sentences (CC BY 2.0 FR), KdConv and CPED dialogues (Apache-2.0). Prediction can now suggest complete words or phrases (1–4 Han characters) using up to four trailing Han characters of context; AIXPRED1 character packs remain supported.
 - Updated the `Publish model packs` workflow to build and merge both the Wikimedia character pack and the dialogue phrase pack, and extended prediction context and model loading for phrase indexes.
+- Added optional on-device personalized prediction: committed Chinese words/phrases and up to four Han characters of context are counted in app-private storage, never uploaded, skipped in password and non-prediction editors, ranked ahead of base-model candidates, and can be toggled off or cleared in “联想模型管理”.
 
 ## 0.8.25
 

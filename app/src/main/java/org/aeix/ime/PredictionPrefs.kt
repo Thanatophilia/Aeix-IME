@@ -7,6 +7,7 @@ internal object PredictionPrefs {
     const val ENABLED_KEY = "next_character_enabled"
     const val MODEL_KEY = "active_model_id"
     const val BUILTIN_MODEL_ID = "builtin"
+    const val PERSONAL_ENABLED_KEY = "personal_prediction_enabled"
 
     fun isEnabled(context: Context): Boolean = context.getSharedPreferences(FILE, Context.MODE_PRIVATE)
         .getBoolean(ENABLED_KEY, true)
@@ -23,6 +24,15 @@ internal object PredictionPrefs {
     fun setActiveModelId(context: Context, modelId: String) {
         context.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit()
             .putString(MODEL_KEY, modelId).apply()
+    }
+
+    fun isPersonalEnabled(context: Context): Boolean =
+        context.getSharedPreferences(FILE, Context.MODE_PRIVATE)
+            .getBoolean(PERSONAL_ENABLED_KEY, true)
+
+    fun setPersonalEnabled(context: Context, enabled: Boolean) {
+        context.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit()
+            .putBoolean(PERSONAL_ENABLED_KEY, enabled).apply()
     }
 
     fun hasBuiltinIndex(context: Context): Boolean =
