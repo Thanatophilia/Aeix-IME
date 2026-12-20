@@ -34,8 +34,10 @@ internal object PredictionPrefs {
         PredictionModelStore.activeModel(context) != null
 }
 
-/** Holds at most two trailing adjacent Han code points. Non-Han input clears the chain. */
+/** Holds at most four trailing adjacent Han code points. Non-Han input clears the chain. */
 internal object PredictionContext {
+    private const val MAX_CONTEXT_CHARS = 4
+
     fun append(previous: String, committed: CharSequence): String {
         var context = previous
         var offset = 0
@@ -61,7 +63,7 @@ internal object PredictionContext {
             }
             if (isHan(codePoint)) {
                 context += committed.subSequence(offset, end)
-                context = lastTwo(context)
+                context = trimContext(context)
             } else {
                 context = ""
             }
@@ -73,17 +75,16 @@ internal object PredictionContext {
     fun fromBeforeCursor(text: CharSequence?): String =
         if (text == null) "" else append("", text)
 
-    private fun lastTwo(text: String): String {
-        var end = text.length
+    private fun trimContext(text: String): String {
+        var start = text.length
         var count = 0
-        var start = end
-        while (start > 0 && count < 2) {
+        while (start > 0 && count < MAX_CONTEXT_CHARS) {
             val last = text[start - 1]
             start = if (Character.isLowSurrogate(last) && start >= 2 &&
                 Character.isHighSurrogate(text[start - 2])) start - 2 else start - 1
             count++
         }
-        return text.substring(start, end)
+        return text.substring(start)
     }
 
     private fun isHan(codePoint: Int): Boolean =

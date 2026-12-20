@@ -13,6 +13,9 @@ import java.security.MessageDigest
 import java.util.zip.ZipInputStream
 import javax.net.ssl.HttpsURLConnection
 
+internal const val MODEL_TYPE_CHARACTER = "character-ngram"
+internal const val MODEL_TYPE_PHRASE = "phrase-ngram"
+
 internal data class PredictionModelInfo(
     val id: String,
     val name: String,
@@ -21,7 +24,8 @@ internal data class PredictionModelInfo(
     val license: String,
     val sizeBytes: Long,
     val builtin: Boolean,
-    val directory: File?
+    val directory: File?,
+    val modelType: String = MODEL_TYPE_CHARACTER
 )
 
 internal data class RemotePredictionModel(
@@ -99,11 +103,17 @@ internal object PredictionModelStore {
         return null
     }
 
-    fun openIndex(context: Context): CharacterPredictionIndex {
+    fun openIndex(context: Context): PredictionSource {
         val model = activeModel(context) ?: error("No prediction model is available")
-        return if (model.builtin) CharacterPredictionIndex.open(context.assets)
-        else CharacterPredictionIndex.openDirectory(requireNotNull(model.directory))
+        return openIndex(context, model)
     }
+
+    fun openIndex(context: Context, model: PredictionModelInfo): PredictionSource =
+        if (model.builtin) CharacterPredictionIndex.open(context.assets)
+        else when (model.modelType) {
+            MODEL_TYPE_PHRASE -> PhrasePredictionIndex.openDirectory(requireNotNull(model.directory))
+            else -> CharacterPredictionIndex.openDirectory(requireNotNull(model.directory))
+        }
 
     fun installPack(context: Context, input: InputStream): PredictionModelInfo {
         val packs = packsDirectory(context)
@@ -245,7 +255,8 @@ internal object PredictionModelStore {
             license = manifest.optString("license"),
             sizeBytes = files.sumOf { it.sizeBytes },
             builtin = false,
-            directory = directory
+            directory = directory,
+            modelType = manifest.optString("modelType", MODEL_TYPE_CHARACTER)
         )
     }
 
@@ -255,6 +266,8 @@ internal object PredictionModelStore {
         require(MODEL_ID.matches(id) && id != PredictionPrefs.BUILTIN_MODEL_ID) { "无效的模型 ID" }
         require(manifest.optString("name").isNotBlank()) { "模型缺少名称" }
         require(manifest.optString("version").isNotBlank()) { "模型缺少版本" }
+        val modelType = manifest.optString("modelType", MODEL_TYPE_CHARACTER)
+        require(modelType == MODEL_TYPE_CHARACTER || modelType == MODEL_TYPE_PHRASE) { "不支持的模型类型" }
         val array = manifest.optJSONArray("files") ?: error("模型清单缺少文件列表")
         require(array.length() in 1..MAX_PACK_ENTRIES) { "模型文件列表无效" }
         val files = ArrayList<PackFile>(array.length())
@@ -273,8 +286,13 @@ internal object PredictionModelStore {
             require(total <= MAX_UNCOMPRESSED_BYTES) { "模型文件过大" }
             files.add(PackFile(name, sha256, size))
         }
-        require(files.any { it.name == CharacterPredictionIndex.BIGRAM_ASSET }) { "模型包缺少单字索引" }
-        require(files.any { it.name == CharacterPredictionIndex.TRIGRAM_ASSET }) { "模型包缺少双字索引" }
+        when (modelType) {
+            MODEL_TYPE_PHRASE -> require(files.any { it.name == PhrasePredictionIndex.ASSET_NAME }) { "模型包缺少词级索引" }
+            else -> {
+                require(files.any { it.name == CharacterPredictionIndex.BIGRAM_ASSET }) { "模型包缺少单字索引" }
+                require(files.any { it.name == CharacterPredictionIndex.TRIGRAM_ASSET }) { "模型包缺少双字索引" }
+            }
+        }
         return files
     }
 
@@ -298,7 +316,10 @@ internal object PredictionModelStore {
             if (expectedVersion != null) require(version == expectedVersion) { "模型包版本与清单不符" }
             extractPackFiles(packFile, staging, files.associateBy { it.name })
             File(staging, MANIFEST_FILE).writeBytes(manifestBytes)
-            CharacterPredictionIndex.openDirectory(staging)
+            when (manifest.optString("modelType", MODEL_TYPE_CHARACTER)) {
+                MODEL_TYPE_PHRASE -> PhrasePredictionIndex.openDirectory(staging)
+                else -> CharacterPredictionIndex.openDirectory(staging)
+            }
             val target = File(packs, id)
             val backup = File(packs, ".old-$id-${System.nanoTime()}")
             var movedOld = false

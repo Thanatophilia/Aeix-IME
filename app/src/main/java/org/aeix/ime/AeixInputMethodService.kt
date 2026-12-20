@@ -51,7 +51,7 @@ class AeixInputMethodService : InputMethodService() {
     private var languageManuallyOverridden = false
     private var activeEditorIdentity: Pair<String?, Int>? = null
     private var state: RimeState? = null
-    @Volatile private var predictionIndex: CharacterPredictionIndex? = null
+    @Volatile private var predictionIndex: PredictionSource? = null
     private var predictionContext = ""
     private var predictionCandidates: List<String> = emptyList()
     private var predictionResultFor = ""
@@ -831,7 +831,7 @@ class AeixInputMethodService : InputMethodService() {
         val generation = ++predictionGeneration
         predictionRequestedFor = context
         predictionWorker.execute {
-            val result = runCatching { index.nextCharacters(context) }
+            val result = runCatching { index.nextCandidates(context) }
             main.post {
                 if (predictionClosed || generation != predictionGeneration || context != predictionContext ||
                     !inputViewActive || processing || pending.isNotEmpty() ||

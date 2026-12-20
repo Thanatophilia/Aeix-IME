@@ -1,0 +1,40 @@
+Dialogue phrase prediction model
+===============================
+
+This model is derived from the following openly licensed text corpora and a
+build-time word list. Only aggregated n-gram counts are distributed; no
+original sentences are included.
+
+Tatoeba Chinese sentences
+  Source: https://tatoeba.org
+  Export: https://downloads.tatoeba.org/exports/per_language/cmn/cmn_sentences.tsv.bz2
+  Copyright: Tatoeba contributors
+  License: Creative Commons Attribution 2.0 France (CC BY 2.0 FR)
+  License text: https://creativecommons.org/licenses/by/2.0/fr/legalcode
+  Changes: traditional-to-simplified conversion, whitespace normalization,
+           filtering and deterministic train/dev/test splitting.
+
+KdConv
+  Source: https://github.com/thu-coai/KdConv/tree/653db76432de09a004ba708a68f8bbd5500e6bec
+  Copyright: THU CoAI
+  License: Apache License 2.0 (see LICENSE-APACHE-2.0.txt)
+  Changes: traditional-to-simplified conversion, whitespace normalization and
+           filtering.
+
+CPED (Chinese Personalized Emotional Dialogue)
+  Source: https://github.com/scutcyr/CPED/tree/1e4b81c28a123f22387e06664f37e5dc9322380f
+  Copyright: CPED authors
+  License: Apache License 2.0 (see LICENSE-APACHE-2.0.txt)
+  Changes: traditional-to-simplified conversion, whitespace normalization and
+           filtering.
+
+Rime pinyin_simp dictionary (build-time word segmentation vocabulary)
+  Source: https://github.com/rime/rime-pinyin-simp/tree/0c6861ef7420ee780270ca6d993d18d4101049d0
+  Derived from the Android open source project PinyinIME.
+  License: Apache License 2.0 (see LICENSE-APACHE-2.0.txt)
+  Changes: Han word entries and weights are used for maximum-matching
+           segmentation during model training; the dictionary is not shipped.
+
+Traditional-to-simplified normalization
+  OpenCC: https://github.com/BYVoid/OpenCC
+  License: Apache License 2.0.

@@ -2,6 +2,11 @@ name: Publish model packs
 
 on:
   workflow_dispatch:
+    inputs:
+      publish:
+        description: Upload packs and manifest to the model-packs release
+        type: boolean
+        default: true
 
 permissions:
   contents: write
@@ -16,21 +21,89 @@ jobs:
         with:
           python-version: '3.12'
 
-      - name: Generate verified offline prediction assets
-        run: bash ci/prepare-prediction.sh data/prediction build/model-pack/prediction
+      - name: Install pinned corpus normalization dependency
+        run: python -m pip install opencc-python-reimplemented==0.1.7
 
-      - name: Package model pack and manifest
+      - name: Generate verified offline prediction assets
+        run: bash ci/prepare-prediction.sh data/prediction build/model-pack/wikimedia/prediction
+
+      - name: Package Wikimedia character pack
         run: |
           python tools/prediction/package_model_pack.py \
-            --index-dir build/model-pack/prediction \
-            --out-dir build/model-pack \
+            --index-dir build/model-pack/wikimedia/prediction \
+            --out-dir build/model-pack/wikimedia \
             --id wikimedia-char-v1 \
             --name "维基百科字级模型 v1" \
             --version 1.0.0 \
             --description "由中文维基百科训练的单字级下一字联想模型（AIXPRED1）。" \
-            --license "Wikipedia CC BY-SA 3.0 / GFDL 1.3"
+            --license "Wikipedia CC BY-SA 3.0 / GFDL 1.3" \
+            --model-type character-ngram
+
+      - name: Prepare dialogue phrase corpus
+        run: |
+          python tools/prediction/prepare_dialogue_corpus.py \
+            --sources tools/prediction/dialogue_sources.json \
+            --out build/model-pack/dialogue/corpus \
+            --cache build/model-pack/dialogue/cache
+
+      - name: Build dialogue phrase index
+        run: |
+          python tools/prediction/build_phrase_index.py \
+            --train build/model-pack/dialogue/corpus/train.txt \
+            --dictionary build/model-pack/dialogue/corpus/rime_pinyin_simp.dict.yaml \
+            --out build/model-pack/dialogue/index
+
+      - name: Evaluate dialogue phrase model
+        run: |
+          python tools/prediction/evaluate_phrase_index.py \
+            --index build/model-pack/dialogue/index/dialogue-phrase-top5.aixp \
+            --dictionary build/model-pack/dialogue/corpus/rime_pinyin_simp.dict.yaml \
+            --dev build/model-pack/dialogue/corpus/dev.txt \
+            --test build/model-pack/dialogue/corpus/test.txt \
+            --sources-report build/model-pack/dialogue/corpus/sources-report.json \
+            --build-report build/model-pack/dialogue/index/phrase-build-report.json \
+            --out-md docs/prediction-evaluation/DIALOGUE-PHRASE-REPORT.md \
+            --out-json docs/prediction-evaluation/DIALOGUE-PHRASE-REPORT.json
+
+      - name: Assemble dialogue pack inputs
+        run: |
+          mkdir -p build/model-pack/dialogue/pack
+          cp build/model-pack/dialogue/index/dialogue-phrase-top5.aixp build/model-pack/dialogue/pack/
+          cp build/model-pack/dialogue/corpus/NOTICE.txt build/model-pack/dialogue/corpus/LICENSE-APACHE-2.0.txt build/model-pack/dialogue/corpus/LICENSE-CC-BY-2.0-FR.txt build/model-pack/dialogue/pack/
+          cp build/model-pack/dialogue/corpus/sources-report.json build/model-pack/dialogue/pack/model-source-report.json
+
+      - name: Package dialogue phrase pack
+        run: |
+          python tools/prediction/package_model_pack.py \
+            --index-dir build/model-pack/dialogue/pack \
+            --out-dir build/model-pack/dialogue \
+            --id dialogue-phrase-v1 \
+            --name "对话词句模型 v1" \
+            --version 1.0.0 \
+            --description "由 Tatoeba、KdConv、CPED 对话语料训练的词/短语级联想模型（AIXPRED2）。" \
+            --license "CC BY 2.0 FR; Apache-2.0" \
+            --model-type phrase-ngram \
+            --files dialogue-phrase-top5.aixp NOTICE.txt LICENSE-APACHE-2.0.txt LICENSE-CC-BY-2.0-FR.txt model-source-report.json
+
+      - name: Merge model manifests
+        run: |
+          python tools/prediction/merge_model_manifests.py \
+            --out build/model-pack/manifest.json \
+            build/model-pack/wikimedia/manifest.json \
+            build/model-pack/dialogue/manifest.json
+
+      - name: Upload build reports
+        uses: actions/upload-artifact@v4
+        with:
+          name: model-pack-reports
+          path: |
+            docs/prediction-evaluation/DIALOGUE-PHRASE-REPORT.md
+            docs/prediction-evaluation/DIALOGUE-PHRASE-REPORT.json
+            build/model-pack/dialogue/corpus/sources-report.json
+            build/model-pack/dialogue/index/phrase-build-report.json
 
       - name: Publish model-pack release assets
+        if: ${{ inputs.publish != false && inputs.publish != 'false' }}
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -39,4 +112,8 @@ jobs:
               --title "Aeix model packs" \
               --notes "Optional prediction model packs for Aeix IME. The app downloads manifest.json and .aixmodel assets from this release."
           fi
-          gh release upload model-packs build/model-pack/manifest.json build/model-pack/*.aixmodel --clobber
+          gh release upload model-packs \
+            build/model-pack/manifest.json \
+            build/model-pack/wikimedia/aeix-model-wikimedia-char-v1.aixmodel \
+            build/model-pack/dialogue/aeix-model-dialogue-phrase-v1.aixmodel \
+            --clobber

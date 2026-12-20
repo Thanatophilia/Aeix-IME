@@ -16,10 +16,12 @@ import java.nio.channels.FileChannel
 internal class CharacterPredictionIndex private constructor(
     private val bigram: MappedIndex,
     private val trigram: MappedIndex
-) {
+) : PredictionSource {
     internal val bigramContextCount: Int get() = bigram.contextCount
     internal val trigramContextCount: Int get() = trigram.contextCount
     internal val mappedBytes: Long get() = bigram.fileBytes + trigram.fileBytes
+
+    override fun nextCandidates(committedText: CharSequence): List<String> = nextCharacters(committedText)
 
     /**
      * Return next-character candidates after [committedText].

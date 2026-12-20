@@ -23,4 +23,11 @@ The pinned Wikimedia evaluator is under evaluate_wikimedia_char_model.py. It kee
 
 The global merge and independent final test are complete; see the [merged report](../../docs/prediction-evaluation/WIKIMEDIA-MERGED-REPORT.md). Android lookup and memory measurement is documented in [Android benchmark](../../docs/prediction-evaluation/ANDROID-BENCHMARK.md). The app build uses the fixed gzip files under `data/prediction/`; CI verifies their SHA-256 and the generated AIXPRED1 index hashes.
 
-The `Publish model packs` workflow runs `package_model_pack.py` after the same pinned-asset verification and uploads `aeix-model-wikimedia-char-v1.aixmodel` plus the remote `manifest.json` to the `model-packs` GitHub release. The Android app fetches that manifest for user-initiated downloads and can also import `.aixmodel` files locally; every pack embeds per-file SHA-256 and size values and a notice.
+The `Publish model packs` workflow runs `package_model_pack.py` after the same pinned-asset verification and uploads `aeix-model-wikimedia-char-v1.aixmodel` plus the merged remote `manifest.json` to the `model-packs` GitHub release. The Android app fetches that manifest for user-initiated downloads and can also import `.aixmodel` files locally; every pack embeds per-file SHA-256 and size values and a notice.
+
+The same workflow builds the optional `dialogue-phrase-v1` AIXPRED2 phrase pack:
+
+- `prepare_dialogue_corpus.py` downloads the pinned Tatoeba, KdConv and CPED files and Rime `pinyin_simp` dictionary listed in `dialogue_sources.json`, verifies every SHA-256, normalizes with OpenCC `t2s`, and writes train/dev/test utterance files.
+- `build_phrase_index.py` segments Han runs with maximum matching over Rime dictionary words, counts next-token transitions for 1–4 Han characters of context, and writes `dialogue-phrase-top5.aixp` with a token table and per-length binary-search sections.
+- `evaluate_phrase_index.py` measures coverage and top-1/top-3/top-5 token accuracy on held-out dev/test splits and writes `docs/prediction-evaluation/DIALOGUE-PHRASE-REPORT.md` and `.json`.
+- `package_model_pack.py --model-type phrase-ngram` packages the verified index and notices, and `merge_model_manifests.py` combines both packs into one online manifest. The `publish` workflow input can be set to `false` to build and upload reports without updating the release assets.

@@ -1,0 +1,104 @@
+{
+  "format": 1,
+  "dictionary": {
+    "name": "rime-pinyin-simp",
+    "url": "https://raw.githubusercontent.com/rime/rime-pinyin-simp/0c6861ef7420ee780270ca6d993d18d4101049d0/pinyin_simp.dict.yaml",
+    "sha256": "e341598343a0f0f2035bb1aafc34a7f3bb7887deeecb3f60796262aaa2983e6b",
+    "license": "Apache-2.0",
+    "source": "https://github.com/rime/rime-pinyin-simp/tree/0c6861ef7420ee780270ca6d993d18d4101049d0"
+  },
+  "sources": [
+    {
+      "id": "tatoeba",
+      "name": "Tatoeba Chinese sentences",
+      "license": "CC-BY-2.0-FR",
+      "source": "https://tatoeba.org",
+      "format": "tatoeba",
+      "files": [
+        {
+          "url": "https://downloads.tatoeba.org/exports/per_language/cmn/cmn_sentences.tsv.bz2",
+          "sha256": "15b0a9cd4ca288c87954b2fa1e0e16fb04cf46cb58964203384140e6307bcf3a",
+          "split": "auto"
+        }
+      ]
+    },
+    {
+      "id": "kdconv",
+      "name": "KdConv",
+      "license": "Apache-2.0",
+      "source": "https://github.com/thu-coai/KdConv/tree/653db76432de09a004ba708a68f8bbd5500e6bec",
+      "format": "kdconv",
+      "files": [
+        {
+          "url": "https://raw.githubusercontent.com/thu-coai/KdConv/653db76432de09a004ba708a68f8bbd5500e6bec/data/film/train.json",
+          "sha256": "b48a491c30ace856914c6863679ba5c8ea95d7e3a1734f45177f69afbcd88e74",
+          "split": "train"
+        },
+        {
+          "url": "https://raw.githubusercontent.com/thu-coai/KdConv/653db76432de09a004ba708a68f8bbd5500e6bec/data/film/dev.json",
+          "sha256": "2f156d8d34bdd3eac31c196772156d36e017f8cb2255a2c312bd98e367ed363e",
+          "split": "dev"
+        },
+        {
+          "url": "https://raw.githubusercontent.com/thu-coai/KdConv/653db76432de09a004ba708a68f8bbd5500e6bec/data/film/test.json",
+          "sha256": "5ba2b79f9791bedbe5fe8a1bf5d7cbf277697743ee426ecd05459d9e28bcf21b",
+          "split": "test"
+        },
+        {
+          "url": "https://raw.githubusercontent.com/thu-coai/KdConv/653db76432de09a004ba708a68f8bbd5500e6bec/data/music/train.json",
+          "sha256": "d5835bb6a61da0067ab2d0dc3ba90059f07cfa781a70206a8266ecafd22641ad",
+          "split": "train"
+        },
+        {
+          "url": "https://raw.githubusercontent.com/thu-coai/KdConv/653db76432de09a004ba708a68f8bbd5500e6bec/data/music/dev.json",
+          "sha256": "ee34a4af167195db43fdcc910f8d125956222517f0572d248a069057493d557f",
+          "split": "dev"
+        },
+        {
+          "url": "https://raw.githubusercontent.com/thu-coai/KdConv/653db76432de09a004ba708a68f8bbd5500e6bec/data/music/test.json",
+          "sha256": "46f048c5db9dde45127cf6630b2fa06b685be369b71c5bc2dc3022d3f4bbad65",
+          "split": "test"
+        },
+        {
+          "url": "https://raw.githubusercontent.com/thu-coai/KdConv/653db76432de09a004ba708a68f8bbd5500e6bec/data/travel/train.json",
+          "sha256": "b582a7171f8a7bb6b579bbf8d31a06cebd0966e520c95301a143b1629d20fb2f",
+          "split": "train"
+        },
+        {
+          "url": "https://raw.githubusercontent.com/thu-coai/KdConv/653db76432de09a004ba708a68f8bbd5500e6bec/data/travel/dev.json",
+          "sha256": "8d1f31295888cf61eff398bab8aa042f7fccd04a088bd63c939f0b79625a9093",
+          "split": "dev"
+        },
+        {
+          "url": "https://raw.githubusercontent.com/thu-coai/KdConv/653db76432de09a004ba708a68f8bbd5500e6bec/data/travel/test.json",
+          "sha256": "730426b0997b8375c8477c7e658c0ec645fced6ab8d546adda114b21cf30faac",
+          "split": "test"
+        }
+      ]
+    },
+    {
+      "id": "cped",
+      "name": "CPED",
+      "license": "Apache-2.0",
+      "source": "https://github.com/scutcyr/CPED/tree/1e4b81c28a123f22387e06664f37e5dc9322380f",
+      "format": "cped",
+      "files": [
+        {
+          "url": "https://raw.githubusercontent.com/scutcyr/CPED/1e4b81c28a123f22387e06664f37e5dc9322380f/data/CPED/train_split.csv",
+          "sha256": "7bce6a11f0bf0ac353d28e96f6cfa03ff5e83b95810647abb55d18ff7299e487",
+          "split": "train"
+        },
+        {
+          "url": "https://raw.githubusercontent.com/scutcyr/CPED/1e4b81c28a123f22387e06664f37e5dc9322380f/data/CPED/valid_split.csv",
+          "sha256": "f434a04d21640bb38c849f3e9598c2b7b2fbdb49be6a7365b2ae016019bd389b",
+          "split": "dev"
+        },
+        {
+          "url": "https://raw.githubusercontent.com/scutcyr/CPED/1e4b81c28a123f22387e06664f37e5dc9322380f/data/CPED/test_split.csv",
+          "sha256": "a4bcde678438ba1f95224d8e772e40f1f1df7c72f348796b3fafd421c2443a53",
+          "split": "test"
+        }
+      ]
+    }
+  ]
+}

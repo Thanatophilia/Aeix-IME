@@ -1,0 +1,14 @@
+Tatoeba Chinese sentence attribution
+====================================
+
+Sentence text used to build this model comes from Tatoeba:
+  https://tatoeba.org
+  Export: https://downloads.tatoeba.org/exports/per_language/cmn/cmn_sentences.tsv.bz2
+
+Copyright: Tatoeba contributors (https://tatoeba.org/en/users)
+License: Creative Commons Attribution 2.0 France (CC BY 2.0 FR)
+  https://creativecommons.org/licenses/by/2.0/fr/legalcode
+
+The exported sentences were converted from traditional to simplified Chinese,
+whitespace-normalized, filtered, and aggregated into n-gram counts. No original
+sentence text is redistributed in the model file.
