@@ -18,7 +18,7 @@ Build an Android input method with an independent, customizable keyboard fronten
 
 ## Current baseline: v0.8.26
 
-The owner has accepted v0.8.25 (versionCode 67) after real-device testing, and it is the current published release. The main branch now contains the v0.8.26 development baseline (versionCode 68), which adds downloadable and importable prediction model packs. The obsolete v0.2.3 GitHub release was removed; its source tag remains for history. The current implementation redesigns the expanded candidate page as a scrollable browser over Rime's full candidate sequence.
+The main branch contains the v0.8.26 release (versionCode 68), which adds downloadable and importable prediction model packs and on-device personalized prediction; v0.8.25 (versionCode 67) was the previous published release accepted after real-device testing. The obsolete v0.2.3 GitHub release was removed; its source tag remains for history. The current implementation redesigns the expanded candidate page as a scrollable browser over Rime's full candidate sequence.
 
 - Android IME frontend with a Canvas QWERTY keyboard: letters, Shift, Backspace, symbols, comma, language switch, Space, period, and Enter.
 - Shift supports one-shot uppercase and double-tap caps lock. Backspace repeats while held and stops on release, slide-off, cancellation, or keyboard dismissal.

@@ -2,7 +2,7 @@
 
 ## 0.8.26
 
-Development baseline for the next Aeix IME release.
+Released with downloadable and importable prediction model packs and on-device personalized prediction.
 
 ### Changes since v0.8.25
 
