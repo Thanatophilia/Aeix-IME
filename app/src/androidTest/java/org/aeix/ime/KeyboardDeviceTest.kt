@@ -1795,7 +1795,7 @@ class KeyboardDeviceTest {
                 assertEditor("ä")
                 setEditorText("")
                 tap(.075f, 2)
-                selectLongPressCharacter('n', listOf("\"", "n", "N", "ñ"), "ñ",
+                selectLongPressCharacter('n', listOf("~", "n", "N", "ñ"), "ñ",
                     "$orientation-long-press-one-shot-shift")
                 typePinyin("q")
                 assertEditor("ñq")
@@ -1815,7 +1815,7 @@ class KeyboardDeviceTest {
                 data class LiteralCase(val letter: Char, val choices: List<String>, val chosen: String, val output: String)
                 for (case in listOf(
                     LiteralCase('a', listOf("@", "a", "A", "ā", "á", "ǎ", "à"), "ā", "你ā"),
-                    LiteralCase('m', listOf("'", "m", "M"), "'", "你'"),
+                    LiteralCase('m', listOf("\\", "m", "M"), "\\", "你\\"),
                     LiteralCase('q', listOf("1", "q", "Q"), "Q", "你Q")
                 )) {
                     setEditorText("")
@@ -1831,7 +1831,7 @@ class KeyboardDeviceTest {
                 instrumentation.runOnMainSync { InputModePrefs.setSchema(target, InputModePrefs.FLYPY_SCHEMA) }
                 awaitKeyboardSecondaryHint("q", "iu")
                 typePinyin("nih")
-                selectLongPressCharacter('c', listOf(",", "c", "C"), "c", "$orientation-long-press-xiaohe")
+                selectLongPressCharacter('c', listOf("\"", "c", "C"), "c", "$orientation-long-press-xiaohe")
                 assertEditor("nihao", timeout = 90000)
                 tap(.545f, 3)
                 assertEditor("你好")
