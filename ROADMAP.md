@@ -18,7 +18,7 @@ Build an Android input method with an independent, customizable keyboard fronten
 
 ## Current baseline: v0.8.27
 
-The main branch contains the v0.8.27 development build (versionCode 69), which aligns the letter-key corner symbol hints with the fcitx5 QWERTY layout; v0.8.26 (versionCode 68) was the previous published release. The obsolete v0.2.3 GitHub release was removed; its source tag remains for history. The current implementation redesigns the expanded candidate page as a scrollable browser over Rime's full candidate sequence.
+The main branch contains the v0.8.27 release (versionCode 69), which aligns the letter-key corner symbol hints with the fcitx5 QWERTY layout; v0.8.26 (versionCode 68) was the previous published release. The obsolete v0.2.3 GitHub release was removed; its source tag remains for history. The current implementation redesigns the expanded candidate page as a scrollable browser over Rime's full candidate sequence.
 
 - Android IME frontend with a Canvas QWERTY keyboard: letters, Shift, Backspace, symbols, comma, language switch, Space, period, and Enter.
 - Shift supports one-shot uppercase and double-tap caps lock. Backspace repeats while held and stops on release, slide-off, cancellation, or keyboard dismissal.

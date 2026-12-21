@@ -2,7 +2,7 @@
 
 ## 0.8.27
 
-Development baseline for the next Aeix IME release.
+Released with fcitx5-aligned letter-key corner symbol hints.
 
 ### Changes since v0.8.26
 
