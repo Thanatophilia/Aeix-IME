@@ -16,9 +16,9 @@ Build an Android input method with an independent, customizable keyboard fronten
 - Keep the idle toolbar and active candidate row in the same permanent top-bar slot. The preedit remains a separate floating popup above that area.
 - Validate behavior on real Android IME windows, in portrait and landscape, with gesture and three-button navigation.
 
-## Current baseline: v0.8.26
+## Current baseline: v0.8.27
 
-The main branch contains the v0.8.26 release (versionCode 68), which adds downloadable and importable prediction model packs and on-device personalized prediction; v0.8.25 (versionCode 67) was the previous published release accepted after real-device testing. The obsolete v0.2.3 GitHub release was removed; its source tag remains for history. The current implementation redesigns the expanded candidate page as a scrollable browser over Rime's full candidate sequence.
+The main branch contains the v0.8.27 development build (versionCode 69), which aligns the letter-key corner symbol hints with the fcitx5 QWERTY layout; v0.8.26 (versionCode 68) was the previous published release. The obsolete v0.2.3 GitHub release was removed; its source tag remains for history. The current implementation redesigns the expanded candidate page as a scrollable browser over Rime's full candidate sequence.
 
 - Android IME frontend with a Canvas QWERTY keyboard: letters, Shift, Backspace, symbols, comma, language switch, Space, period, and Enter.
 - Shift supports one-shot uppercase and double-tap caps lock. Backspace repeats while held and stops on release, slide-off, cancellation, or keyboard dismissal.
@@ -33,6 +33,10 @@ The main branch contains the v0.8.26 release (versionCode 68), which adds downlo
 - The idle toolbar has Aeix's own set of Emoji, clipboard, input mode, text editing, secondary menu, and hide-keyboard actions. The secondary menu contains settings and layout editing.
 - Emoji data is bundled and offline. Recent emoji are local preferences. Clipboard text persists in an app-private history with configurable limits, quick paste, and JSON backup/restore. Password editors and Android-marked sensitive clips are not saved.
 - Tool panels occupy the existing key area and retain editor focus and geometry. Inserting text and changing input mode are serialized with active Rime composition.
+
+## v0.8.27: fcitx5 corner symbol hints
+
+The development build is v0.8.27 / versionCode 69. Letter keys now use the fcitx5 QWERTY corner symbol hints: Q–P show 1–0, A–L show @ * + - = / # ( ), and Z–M show ' : " ? ! ~ \. Long-press menus and the layout editor use these defaults; saved custom key contents still take precedence.
 
 ## v0.8.26: prediction model packs
 

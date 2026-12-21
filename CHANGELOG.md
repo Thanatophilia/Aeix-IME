@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.8.27
+
+Development baseline for the next Aeix IME release.
+
+### Changes since v0.8.26
+
+- Aligned the default letter-key corner symbol hints with the fcitx5 QWERTY layout: Q–P show 1–0, A–L show @ * + - = / # ( ), and Z–M show ' : " ? ! ~ \.
+- Updated the keyboard and long-press checks for the new corner symbols.
+
 ## 0.8.26
 
 Released with downloadable and importable prediction model packs and on-device personalized prediction.
