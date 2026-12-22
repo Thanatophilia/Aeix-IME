@@ -11,11 +11,11 @@ texts and source report into `app/src/main/assets/prediction/`.
 
 | File | SHA-256 |
 | --- | --- |
-| dialogue-phrase-top5.aixp | d129e2c14e464cdbe1132d10920652e625c13507605ff163337983cf3a957a46 |
+| dialogue-phrase-top5.aixp | 1fed720534c446616763d57d069c299ef345ce2c946337e843802e3496c9e435 |
 
-Model parameters: max context 4 Han characters, max 5 candidates per context,
-max 4 Han characters per candidate token; 775,260 contexts, 56,841 tokens,
-5,905 scalar characters. The training pipeline and evaluation report live in
+Model parameters: max context 4 Han characters, max 10 candidates per context,
+max 4 Han characters per candidate token; 775,250 contexts, 65,535 tokens,
+5,941 scalar characters. The training pipeline and evaluation report live in
 the separate `Thanatophilia/aeix-lccc-model` repository. See `NOTICE.txt` and
 `model-source-report.json` for sources, licenses, evaluation metrics and limits.
 

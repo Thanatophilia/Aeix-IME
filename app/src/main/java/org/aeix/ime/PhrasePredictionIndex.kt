@@ -203,7 +203,7 @@ internal class PhrasePredictionIndex private constructor(private val bytes: Byte
         private const val ID_BYTES = 2
         private const val SCALAR_BYTES = 3
         private const val MAX_CONTEXT_LENGTH = 4
-        private const val MAX_CANDIDATES = 5
+        private const val MAX_CANDIDATES = 10
         private const val MAX_TOKEN_CHARS = 4
         private const val MAX_SCALARS = 65535
         private const val MAX_TOKENS = 65535

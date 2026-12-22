@@ -7,7 +7,7 @@ output_dir="${2:-app/src/main/assets/prediction}"
 (
     cd "$input_dir"
     printf '%s  %s\n' \
-        d129e2c14e464cdbe1132d10920652e625c13507605ff163337983cf3a957a46 dialogue-phrase-top5.aixp \
+        1fed720534c446616763d57d069c299ef345ce2c946337e843802e3496c9e435 dialogue-phrase-top5.aixp \
         | sha256sum -c -
 )
 mkdir -p "$output_dir"

@@ -20,7 +20,7 @@ internal object PersonalPredictionStore {
     private const val FILE_NAME = "personal.json"
     private const val MAX_CONTEXT_LENGTH = 4
     private const val MAX_TOKEN_CHARS = 4
-    private const val MAX_CANDIDATES = 5
+    private const val MAX_CANDIDATES = 10
     private const val MAX_ENTRIES = 30_000
     private const val SAVE_DEBOUNCE_MS = 3_000L
 

@@ -175,7 +175,7 @@ class PredictionDeviceTest {
             assertEquals(idleKeys, device.findObject(By.desc("Aeix keyboard")).visibleBounds)
             assertEquals(idleBar, device.findObject(By.desc("Aeix top bar")).visibleBounds)
             assertFalse("Predictions must not display a pinyin rail", device.hasObject(By.desc("候选拼音选项")))
-            assertFalse("Five predictions do not open the pinyin candidate drawer", device.hasObject(By.desc("展开候选页")))
+            assertFalse("Top predictions do not open the pinyin candidate drawer", device.hasObject(By.desc("展开候选页")))
             screenshot("prediction-after-wo")
 
             device.findObject(By.desc("联想候选 1 们")).click()
