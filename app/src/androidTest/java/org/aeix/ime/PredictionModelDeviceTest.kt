@@ -43,9 +43,6 @@ class PredictionModelDeviceTest {
         }
     }
 
-    private fun assetBytes(name: String): ByteArray =
-        target.assets.open("prediction/$name").use { it.readBytes() }
-
     private fun sha256(bytes: ByteArray): String {
         val digest = MessageDigest.getInstance("SHA-256").digest(bytes)
         return buildString(digest.size * 2) {
@@ -64,13 +61,11 @@ class PredictionModelDeviceTest {
         extraEntries: List<Pair<String, ByteArray>> = emptyList(),
         overrideHash: String? = null
     ): File {
-        val files = listOf(
-            CharacterPredictionIndex.BIGRAM_ASSET to assetBytes(CharacterPredictionIndex.BIGRAM_ASSET),
-            CharacterPredictionIndex.TRIGRAM_ASSET to assetBytes(CharacterPredictionIndex.TRIGRAM_ASSET)
-        )
+        val files = listOf(PhrasePredictionIndex.ASSET_NAME to buildPhraseIndex())
         val manifest = JSONObject().apply {
             put("format", 1)
             put("id", id)
+            put("modelType", MODEL_TYPE_PHRASE)
             put("name", name)
             put("version", version)
             put("description", "Device test model pack")
@@ -79,7 +74,7 @@ class PredictionModelDeviceTest {
                 files.forEach { (fileName, bytes) ->
                     put(JSONObject().apply {
                         put("name", fileName)
-                        put("sha256", if (overrideHash != null && fileName == CharacterPredictionIndex.BIGRAM_ASSET) overrideHash else sha256(bytes))
+                        put("sha256", if (overrideHash != null && fileName == PhrasePredictionIndex.ASSET_NAME) overrideHash else sha256(bytes))
                         put("sizeBytes", bytes.size)
                     })
                 }
@@ -106,7 +101,7 @@ class PredictionModelDeviceTest {
         assertEquals("test-model-pack", installed.id)
         assertFalse(installed.builtin)
         val directory = requireNotNull(installed.directory)
-        assertTrue(File(directory, CharacterPredictionIndex.BIGRAM_ASSET).isFile)
+        assertTrue(File(directory, PhrasePredictionIndex.ASSET_NAME).isFile)
         assertTrue(File(directory, "manifest.json").isFile)
         PredictionPrefs.setActiveModelId(target, installed.id)
         assertEquals(installed.id, PredictionModelStore.activeModel(target)?.id)

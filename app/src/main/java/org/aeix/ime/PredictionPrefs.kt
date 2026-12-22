@@ -36,9 +36,7 @@ internal object PredictionPrefs {
     }
 
     fun hasBuiltinIndex(context: Context): Boolean =
-        context.assets.list("prediction").orEmpty().toList().containsAll(
-            listOf(CharacterPredictionIndex.BIGRAM_ASSET, CharacterPredictionIndex.TRIGRAM_ASSET)
-        )
+        context.assets.list("prediction").orEmpty().toList().contains(PhrasePredictionIndex.ASSET_NAME)
 
     fun isIndexAvailable(context: Context): Boolean =
         PredictionModelStore.activeModel(context) != null

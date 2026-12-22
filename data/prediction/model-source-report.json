@@ -1,0 +1,299 @@
+{
+  "format": "aeix-lccc-phrase-source-report-1",
+  "created": "2026-12-21",
+  "project": "Aeix-IME",
+  "model_type": "phrase-ngram (AIXPRED2)",
+  "index": {
+    "scalars": 5905,
+    "tokens": 56841,
+    "contexts": 775260,
+    "bytes": 14245850,
+    "sha256": "d129e2c14e464cdbe1132d10920652e625c13507605ff163337983cf3a957a46",
+    "contexts_by_length": {
+      "1": 5570,
+      "2": 119999,
+      "3": 249999,
+      "4": 399692
+    }
+  },
+  "parameters": {
+    "max_context": 4,
+    "max_candidates": 5,
+    "max_token_chars": 4,
+    "min_count": 2,
+    "max_tokens": 65000,
+    "count_rows": 3301457,
+    "raw_contexts": 775260,
+    "contexts_dropped_by_token_limit": 0,
+    "unique_tokens_before_limit": 56841
+  },
+  "sources": [
+    {
+      "id": "lccc-train",
+      "name": "LCCC-base train",
+      "url": "https://huggingface.co/datasets/silver/lccc/resolve/main/lccc_base_train.jsonl.gz",
+      "license": "MIT",
+      "sha256": "2162e0ed923fba62329cabf7e1493fbe59248afc94a62508e4abdea61e624627",
+      "split": "train",
+      "dialogs": 6820506,
+      "utterances": 20073720
+    },
+    {
+      "id": "lccc-valid",
+      "name": "LCCC-base valid",
+      "url": "https://huggingface.co/datasets/silver/lccc/resolve/main/lccc_base_valid.jsonl.gz",
+      "license": "MIT",
+      "sha256": "5cc27e7ac3447c5a31386178f82ff01cab56e27827445ef8d429809301491759",
+      "split": "dev",
+      "dialogs": 20000,
+      "utterances": 56917
+    },
+    {
+      "id": "lccc-test",
+      "name": "LCCC-base test",
+      "url": "https://huggingface.co/datasets/silver/lccc/resolve/main/lccc_base_test.jsonl.gz",
+      "license": "MIT",
+      "sha256": "cf8757587bdb8f360cc94fc38baadf9e185bad65a26155527a8430c048676016",
+      "split": "test",
+      "dialogs": 10000,
+      "utterances": 29008
+    },
+    {
+      "id": "opensubtitles-zh_cn",
+      "name": "OPUS OpenSubtitles v2018 zh_cn mono",
+      "url": "https://object.pouta.csc.fi/OPUS-OpenSubtitles/v2018/mono/zh_cn.txt.gz",
+      "license": "OpenSubtitles / OPUS terms",
+      "sha256": "6714021a39b65d44b616d7eb1aba0b2f5127fe0ce4891ba908357c890ff0784e",
+      "lines_total": 16316804,
+      "split": "CRC32 of line: 0=test(2%), 1=dev(2%), else train(96%)"
+    },
+    {
+      "id": "jieba-dict",
+      "name": "jieba 0.42.1 dict.txt",
+      "url": "https://raw.githubusercontent.com/fxsjy/jieba/v0.42.1/jieba/dict.txt",
+      "license": "MIT",
+      "sha256": "7197c3211ddd98962b036cdf40324d1ea2bfaa12bd028e68faa70111a88e12a8",
+      "usage": "build-time segmentation vocabulary only"
+    }
+  ],
+  "tokenized_runs": {
+    "lccc_train": {
+      "runs": 27652100,
+      "tokens": 140318781
+    },
+    "os_train": {
+      "runs": 16872084,
+      "tokens": 73965636
+    },
+    "lccc_valid": {
+      "runs": 79737,
+      "tokens": 408216
+    },
+    "lccc_test": {
+      "runs": 40797,
+      "tokens": 210023
+    },
+    "os_dev": {
+      "runs": 347512,
+      "tokens": 1536173
+    },
+    "os_test": {
+      "runs": 347076,
+      "tokens": 1530232
+    }
+  },
+  "selection": {
+    "sample_mod": 8,
+    "min_total_sample": 5,
+    "caps": [
+      6000,
+      120000,
+      250000,
+      400000
+    ],
+    "min_count": 2,
+    "top_candidates": 5,
+    "context_shards": 6
+  },
+  "evaluation": {
+    "metric": "next-token hit rate at word boundaries after committing preceding tokens; jieba tokenization; max 5 candidates",
+    "new_model": {
+      "lccc_dev": {
+        "runs": 79737,
+        "positions": 328479,
+        "covered": 328442,
+        "coverage": 0.999887,
+        "top1": 0.15594,
+        "top3": 0.275957,
+        "top5": 0.34457,
+        "covered_top1": 0.155958,
+        "covered_top3": 0.275988,
+        "covered_top5": 0.344609
+      },
+      "lccc_test": {
+        "runs": 40797,
+        "positions": 169226,
+        "covered": 169212,
+        "coverage": 0.999917,
+        "top1": 0.157228,
+        "top3": 0.278775,
+        "top5": 0.345827,
+        "covered_top1": 0.157241,
+        "covered_top3": 0.278798,
+        "covered_top5": 0.345856
+      },
+      "os_dev": {
+        "runs": 347512,
+        "positions": 1188661,
+        "covered": 1188211,
+        "coverage": 0.999621,
+        "top1": 0.146933,
+        "top3": 0.263502,
+        "top5": 0.329636,
+        "covered_top1": 0.146988,
+        "covered_top3": 0.263602,
+        "covered_top5": 0.32976
+      },
+      "os_test": {
+        "runs": 347076,
+        "positions": 1183156,
+        "covered": 1182691,
+        "coverage": 0.999607,
+        "top1": 0.146124,
+        "top3": 0.263761,
+        "top5": 0.328384,
+        "covered_top1": 0.146182,
+        "covered_top3": 0.263864,
+        "covered_top5": 0.328514
+      }
+    },
+    "baseline_dialogue_phrase_v1": {
+      "lccc_dev": {
+        "runs": 79737,
+        "positions": 328479,
+        "covered": 326146,
+        "coverage": 0.992898,
+        "top1": 0.066452,
+        "top3": 0.111356,
+        "top5": 0.135872,
+        "covered_top1": 0.066927,
+        "covered_top3": 0.112152,
+        "covered_top5": 0.136844
+      },
+      "lccc_test": {
+        "runs": 40797,
+        "positions": 169226,
+        "covered": 168121,
+        "coverage": 0.99347,
+        "top1": 0.065971,
+        "top3": 0.11139,
+        "top5": 0.135854,
+        "covered_top1": 0.066405,
+        "covered_top3": 0.112122,
+        "covered_top5": 0.136747
+      },
+      "os_dev": {
+        "runs": 347512,
+        "positions": 1188661,
+        "covered": 1181247,
+        "coverage": 0.993763,
+        "top1": 0.083103,
+        "top3": 0.134214,
+        "top5": 0.162092,
+        "covered_top1": 0.083624,
+        "covered_top3": 0.135056,
+        "covered_top5": 0.16311
+      },
+      "os_test": {
+        "runs": 347076,
+        "positions": 1183156,
+        "covered": 1175953,
+        "coverage": 0.993912,
+        "top1": 0.082441,
+        "top3": 0.133667,
+        "top5": 0.161229,
+        "covered_top1": 0.082945,
+        "covered_top3": 0.134486,
+        "covered_top5": 0.162217
+      }
+    }
+  },
+  "samples": {
+    "我": [
+      "们",
+      "的",
+      "也",
+      "是",
+      "要"
+    ],
+    "你": [
+      "的",
+      "们",
+      "是",
+      "在",
+      "也"
+    ],
+    "我们": [
+      "的",
+      "都",
+      "要",
+      "在",
+      "是"
+    ],
+    "今天": [
+      "的",
+      "是",
+      "我",
+      "也",
+      "晚上"
+    ],
+    "不知道": [
+      "你",
+      "我",
+      "啊",
+      "怎么",
+      "为什么"
+    ],
+    "这个": [
+      "是",
+      "人",
+      "世界",
+      "问题",
+      "我"
+    ],
+    "什么": [
+      "时候",
+      "都",
+      "事",
+      "意思",
+      "的"
+    ],
+    "好的": [
+      "好",
+      "呀",
+      "朋友",
+      "人",
+      "谢谢"
+    ],
+    "谢谢": [
+      "你",
+      "啦",
+      "了",
+      "谢",
+      "谢谢"
+    ],
+    "天气": [
+      "好",
+      "预报",
+      "很",
+      "不错",
+      "真"
+    ]
+  },
+  "limits": [
+    "Evaluation tokens are jieba-segmented; the existing dialogue-phrase-v1 pack was trained with Rime pinyin_simp segmentation, so the baseline is measured under the jieba tokenization used here.",
+    "OpenSubtitles is subtitle language, not chat; its dev/test split is a deterministic CRC32 split of the same file.",
+    "The model stores aggregated counts only; it contains no user data and no original sentences.",
+    "The model pack is not published to the model-packs release by this training run."
+  ]
+}

@@ -1,25 +1,40 @@
-Aeix experimental offline next-character index
+LCCC + OpenSubtitles Chinese dialogue prediction model
+=======================================================
 
-Source: Chinese Wikipedia contributors, Wikimedia Foundation.
-Snapshot: 2023-11-01; Wikimedia/wikipedia dataset, config 20231101.zh.
-Dataset revision: b04c8d1ceb2f5cd4588862100d08de323dccfbaa
-Dataset card and attribution:
-https://huggingface.co/datasets/wikimedia/wikipedia/tree/b04c8d1ceb2f5cd4588862100d08de323dccfbaa
-Upstream:
-https://zh.wikipedia.org/
-https://dumps.wikimedia.org/
+This model (AIXPRED2 phrase index) is derived from openly distributed Chinese
+conversational text corpora and a build-time word list. Only aggregated
+n-gram counts (context -> continuation) are distributed; no original sentences
+are included.
 
-The dataset card lists Creative Commons Attribution-ShareAlike 3.0 and
-GNU Free Documentation License 1.3. The derived research index is provided
-with its source attribution and CC BY-SA 3.0 notice:
-https://creativecommons.org/licenses/by-sa/3.0/
-https://creativecommons.org/licenses/by-sa/3.0/legalcode
-https://www.gnu.org/licenses/fdl-1.3.html
+LCCC (Large-scale Cleaned Chinese Conversation corpus), LCCC-base
+  Source used: https://huggingface.co/datasets/silver/lccc
+  Original project: https://github.com/thu-coai/CDial-GPT
+  Paper: Wang et al., A Large-Scale Chinese Short-Text Conversation Dataset (NLPCC 2020)
+  License: MIT (see LICENSE-MIT-LCCC.txt)
+  Files used (SHA-256):
+    lccc_base_train.jsonl.gz  2162e0ed923fba62329cabf7e1493fbe59248afc94a62508e4abdea61e624627
+    lccc_base_valid.jsonl.gz  5cc27e7ac3447c5a31386178f82ff01cab56e27827445ef8d429809301491759
+    lccc_base_test.jsonl.gz   cf8757587bdb8f360cc94fc38baadf9e185bad65a26155527a8430c048676016
+  Changes: spaces between provided tokens removed; text re-segmented with
+           jieba; filtered to Han-only token runs; no traditional-to-simplified
+           conversion was applied because LCCC-base is simplified Chinese.
 
-Changes by Aeix: OpenCC t2s normalization, adjacent Han-character n-gram
-counting on the fixed training article partition, global minimum frequency
-2, top 5 ordered candidates, and AIXPRED1 binary encoding. No article prose
-or personal input history is included. See model-source-report.json for
-the pinned source shard hashes, preprocessing version and evaluation.
+OpenSubtitles v2018 (OPUS), Chinese monolingual subtitles
+  Source used: https://object.pouta.csc.fi/OPUS-OpenSubtitles/v2018/mono/zh_cn.txt.gz
+  OPUS corpus page: https://opus.nlpl.eu/OpenSubtitles.php
+  Terms: OpenSubtitles / OPUS terms (accepted by the project owner 2026-10-10)
+  SHA-256: 6714021a39b65d44b616d7eb1aba0b2f5127fe0ce4891ba908357c890ff0784e
+  Changes: traditional-to-simplified conversion with OpenCC t2s, filtering and
+           deterministic train/dev/test split (CRC32 of each line, 96/2/2).
 
-This is an experimental encyclopedia-derived single-character model.
+jieba dictionary (build-time word segmentation vocabulary)
+  Source: https://github.com/fxsjy/jieba (v0.42.1, jieba/dict.txt)
+  License: MIT (see LICENSE-MIT-jieba.txt)
+  SHA-256: 7197c3211ddd98962b036cdf40324d1ea2bfaa12bd028e68faa70111a88e12a8
+  Changes: word weights used for build-time maximum-probability segmentation
+           (HMM disabled); the dictionary itself is not distributed.
+
+OpenCC (traditional-to-simplified conversion, OpenSubtitles only)
+  Source: https://github.com/BYVoid/OpenCC
+  License: Apache License 2.0 (see LICENSE-APACHE-2.0.txt)
+  Version used: 1.1.9 (t2s configuration)

@@ -207,6 +207,16 @@ internal class PhrasePredictionIndex private constructor(private val bytes: Byte
         private const val MAX_SCALARS = 65535
         private const val MAX_TOKENS = 65535
 
+        fun open(assets: AssetManager): PhrasePredictionIndex {
+            val asset = assets.openFd("prediction/$ASSET_NAME")
+            val mapped = asset.use { descriptor ->
+                FileInputStream(descriptor.fileDescriptor).channel.use { channel ->
+                    channel.map(FileChannel.MapMode.READ_ONLY, descriptor.startOffset, descriptor.length)
+                }
+            }
+            return PhrasePredictionIndex(mapped)
+        }
+
         fun openDirectory(directory: File): PhrasePredictionIndex =
             openFile(File(directory, ASSET_NAME))
 

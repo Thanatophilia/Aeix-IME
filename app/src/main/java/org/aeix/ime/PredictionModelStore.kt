@@ -62,20 +62,19 @@ internal object PredictionModelStore {
     fun builtinModel(context: Context): PredictionModelInfo? {
         if (!PredictionPrefs.hasBuiltinIndex(context)) return null
         val assets = context.assets
-        val size = listOf(CharacterPredictionIndex.BIGRAM_ASSET, CharacterPredictionIndex.TRIGRAM_ASSET)
-            .sumOf { name ->
-                runCatching { assets.openFd("prediction/$name").use { it.length } }.getOrDefault(0L)
-            }
-            .coerceAtLeast(0L)
+        val size = runCatching {
+            assets.openFd("prediction/${PhrasePredictionIndex.ASSET_NAME}").use { it.length }
+        }.getOrDefault(0L).coerceAtLeast(0L)
         return PredictionModelInfo(
             id = PredictionPrefs.BUILTIN_MODEL_ID,
-            name = "内置维基百科字级模型",
+            name = "内置 LCCC 对话联想模型",
             version = "1.0",
-            description = "随应用打包的中文维基百科单字级下一字联想模型。",
-            license = "Wikipedia CC BY-SA 3.0 / GFDL 1.3",
+            description = "随应用打包的 LCCC-base 与 OpenSubtitles 对话语料词/短语级联想模型（AIXPRED2）。",
+            license = "LCCC MIT; OpenSubtitles/OPUS terms; jieba MIT; OpenCC Apache-2.0",
             sizeBytes = size,
             builtin = true,
-            directory = null
+            directory = null,
+            modelType = MODEL_TYPE_PHRASE
         )
     }
 
@@ -109,7 +108,7 @@ internal object PredictionModelStore {
     }
 
     fun openIndex(context: Context, model: PredictionModelInfo): PredictionSource =
-        if (model.builtin) CharacterPredictionIndex.open(context.assets)
+        if (model.builtin) PhrasePredictionIndex.open(context.assets)
         else when (model.modelType) {
             MODEL_TYPE_PHRASE -> PhrasePredictionIndex.openDirectory(requireNotNull(model.directory))
             else -> CharacterPredictionIndex.openDirectory(requireNotNull(model.directory))
