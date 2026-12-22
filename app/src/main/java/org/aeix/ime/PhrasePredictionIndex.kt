@@ -1,5 +1,6 @@
 package org.aeix.ime
 
+import android.content.res.AssetManager
 import java.io.File
 import java.io.FileInputStream
 import java.nio.ByteBuffer
