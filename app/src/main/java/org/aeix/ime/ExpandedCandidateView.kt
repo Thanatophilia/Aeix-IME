@@ -32,6 +32,7 @@ import kotlin.math.roundToInt
 /** A scrolling candidate list shares the key area's height and uses native accessible items. */
 internal class ExpandedCandidateView(context: Context) : LinearLayout(context) {
     var onSelect: (RimeState, Int) -> Unit = { _, _ -> }
+    var onSelectPrediction: (String, String) -> Unit = { _, _ -> }
     var onSelectPinyin: (RimeState, RimePinyinChoice) -> Unit = { _, _ -> }
     var onToggleSingleCharacter: (Boolean) -> Unit = {}
     var onLoadMore: (RimeState, Int, Int) -> Unit = { _, _, _ -> }
@@ -40,6 +41,8 @@ internal class ExpandedCandidateView(context: Context) : LinearLayout(context) {
     var onShowCandidateActions: (View, String, () -> Unit) -> Unit = { _, _, _ -> }
     var onDismissCandidateActions: () -> Unit = {}
     private var displayedState: RimeState? = null
+    private var predictionContext = ""
+    private var predictionMode = false
     private data class IndexedCandidate(val globalIndex: Int, val candidate: RimeCandidate)
     private val candidates = mutableListOf<IndexedCandidate>()
     private var visibleCandidates = emptyList<IndexedCandidate>()
@@ -226,7 +229,9 @@ internal class ExpandedCandidateView(context: Context) : LinearLayout(context) {
         }
 
         override fun onBindViewHolder(holder: CandidateHolder, position: Int) {
-            val state = displayedState ?: return
+            val state = displayedState
+            val predicting = predictionMode
+            val boundContext = predictionContext
             val indexed = visibleCandidates[position]
             val candidate = indexed.candidate
             val color = if (indexed.globalIndex == 0) 0xFF24578C.toInt() else 0xFF20242A.toInt()
@@ -240,11 +245,23 @@ internal class ExpandedCandidateView(context: Context) : LinearLayout(context) {
                     setSpan(ForegroundColorSpan(0xFF748090.toInt()), start, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
                 }
             }
-            holder.label.contentDescription = "展开候选 ${indexed.globalIndex + 1} ${candidate.text}"
-            holder.label.setOnClickListener { onSelect(state, indexed.globalIndex) }
+            holder.label.contentDescription = if (predicting) {
+                "展开联想候选 ${indexed.globalIndex + 1} ${candidate.text}"
+            } else {
+                "展开候选 ${indexed.globalIndex + 1} ${candidate.text}"
+            }
+            holder.label.setOnClickListener {
+                if (predicting) onSelectPrediction(boundContext, candidate.text)
+                else if (state != null) onSelect(state, indexed.globalIndex)
+            }
             holder.label.setOnLongClickListener { anchor ->
                 onShowCandidateActions(anchor, candidate.text) {
-                    if (displayedState === state) {
+                    val stillDisplayed = if (predicting) {
+                        predictionMode && predictionContext == boundContext
+                    } else {
+                        !predictionMode && displayedState === state
+                    }
+                    if (stillDisplayed) {
                         (context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager)
                             .setPrimaryClip(ClipData.newPlainText("", candidate.text))
                     }
@@ -286,9 +303,13 @@ internal class ExpandedCandidateView(context: Context) : LinearLayout(context) {
     }
 
     fun render(state: RimeState?) {
-        if (displayedState === state) return
+        if (!predictionMode && displayedState === state) return
         onDismissCandidateActions()
+        predictionMode = false
+        predictionContext = ""
+        displayedPredictions = emptyList()
         displayedState = state
+        pinyinRail.visibility = VISIBLE
         candidates.clear()
         visibleCandidates = emptyList()
         pinyinChoices = emptyList()
@@ -309,6 +330,36 @@ internal class ExpandedCandidateView(context: Context) : LinearLayout(context) {
         if (state == null) backspace.stopRepeat()
         updateControls()
         post { requestMoreIfNeeded() }
+    }
+
+    fun renderPredictions(context: String, predictions: List<String>) {
+        if (predictionMode && predictionContext == context && displayedPredictions == predictions) return
+        onDismissCandidateActions()
+        predictionMode = true
+        predictionContext = context
+        displayedPredictions = predictions.toList()
+        displayedState = null
+        pinyinRail.visibility = GONE
+        candidates.clear()
+        predictions.forEachIndexed { index, text ->
+            candidates += IndexedCandidate(index, RimeCandidate(text))
+        }
+        visibleCandidates = candidates.toList()
+        pinyinChoices = emptyList()
+        pinyinAdapter.notifyDataSetChanged()
+        pinyinList.scrollToPosition(0)
+        singleCharacterOnly = false
+        singleCharacter.isSelected = false
+        singleCharacter.text = "单字"
+        singleCharacter.contentDescription = "仅显示单字"
+        singleCharacter.background = ripple()
+        loading = false
+        advanceAfterLoad = false
+        hasMore = false
+        candidateAdapter.notifyDataSetChanged()
+        list.stopScroll()
+        list.scrollToPosition(0)
+        updateControls()
     }
 
     fun setPinyinChoices(state: RimeState, choices: List<RimePinyinChoice>) {

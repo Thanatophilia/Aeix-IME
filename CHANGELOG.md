@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.8.29
+
+Expanded prediction candidate page.
+
+### Changes since v0.8.28
+
+- The post-commit prediction row now exposes the expand control. Expanding it shows all predictions in the scrollable candidate page without the pinyin or single-character rail; predictions can be selected, long-pressed to copy, and the page supports scrolling, Backspace, Enter, and collapse. Selecting a prediction closes the page and continues the prediction chain.
+
 ## 0.8.28
 
 Development baseline for the next Aeix IME release.

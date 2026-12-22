@@ -174,12 +174,32 @@ class PredictionDeviceTest {
             assertNotNull("Commit 我 must offer 们", prediction("们"))
             assertEquals(idleKeys, device.findObject(By.desc("Aeix keyboard")).visibleBounds)
             assertEquals(idleBar, device.findObject(By.desc("Aeix top bar")).visibleBounds)
+            assertTrue("Predictions must expose the expanded candidate page",
+                device.wait(Until.hasObject(By.desc("展开候选页")), 5000))
             assertFalse("Predictions must not display a pinyin rail", device.hasObject(By.desc("候选拼音选项")))
-            assertFalse("Top predictions do not open the pinyin candidate drawer", device.hasObject(By.desc("展开候选页")))
             screenshot("prediction-after-wo")
 
-            device.findObject(By.desc("联想候选 1 们")).click()
+            device.findObject(By.desc("展开候选页")).click()
+            assertTrue("Expanded prediction page must replace the letter keys",
+                device.wait(Until.hasObject(By.desc("Aeix candidate page")), 5000))
+            assertNotNull("Expanded prediction page must list predictions",
+                device.wait(Until.findObject(By.desc("展开联想候选 1 们")), 5000))
+            assertFalse("Expanded predictions must not display a pinyin rail",
+                device.hasObject(By.desc("候选拼音选项")))
+            assertFalse("Expanded predictions must not display the single-character filter",
+                device.hasObject(By.desc("仅显示单字")))
+            screenshot("prediction-expanded")
+            device.findObject(By.desc("收起候选页")).click()
+            assertTrue("Collapsing predictions must restore the keyboard",
+                device.wait(Until.gone(By.desc("Aeix candidate page")), 5000))
+            assertNotNull("Predictions must remain after collapsing", prediction("们"))
+            device.findObject(By.desc("展开候选页")).click()
+            assertNotNull("Expanded prediction page must list predictions again",
+                device.wait(Until.findObject(By.desc("展开联想候选 1 们")), 5000))
+            device.findObject(By.desc("展开联想候选 1 们")).click()
             awaitText("我们")
+            assertTrue("Selecting a prediction must close the expanded page",
+                device.wait(Until.gone(By.desc("Aeix candidate page")), 5000))
             assertNotNull("Selecting 们 must continue using 我们", prediction("的"))
             screenshot("prediction-continuous-chain")
             toggleSetting(false)

@@ -259,7 +259,7 @@ internal class KeyboardTopBar(context: Context) : FrameLayout(context) {
         val composing = state != null && (state.input.isNotEmpty() || state.candidates.isNotEmpty())
         showingComposition = composing
         val showingPredictions = !showingSymbolCategories && !composing && predictions.isNotEmpty()
-        expanded = composing && candidatePageExpanded
+        expanded = candidatePageExpanded && (composing || showingPredictions)
         clipboardTool.isEnabled = sensitiveToolsAllowed
         clipboardTool.alpha = if (sensitiveToolsAllowed) 1f else .4f
         textEditTool.isEnabled = sensitiveToolsAllowed
@@ -300,7 +300,8 @@ internal class KeyboardTopBar(context: Context) : FrameLayout(context) {
         next.visibility = if (composing && !expanded && state!!.candidates.isNotEmpty() && !state.lastPage) VISIBLE else GONE
         previous.setOnClickListener { if (composing && state != null) onPage(state, false) }
         next.setOnClickListener { if (composing && state != null) onPage(state, true) }
-        expand.visibility = if (composing && (expanded || (state!!.input.isNotEmpty() && state.candidates.isNotEmpty()))) VISIBLE else GONE
+        expand.visibility = if (showingPredictions ||
+            (composing && (expanded || (state!!.input.isNotEmpty() && state.candidates.isNotEmpty())))) VISIBLE else GONE
         expand.contentDescription = if (expanded) "收起候选页" else "展开候选页"
         if (!arrowInitialized) {
             arrowInitialized = true

@@ -213,6 +213,7 @@ class AeixInputMethodService : InputMethodService() {
         val candidates = ExpandedCandidateView(this).also {
             expandedCandidates = it
             it.onSelect = { displayed, index -> enqueue(Command.SelectExpanded(displayed, index)) }
+            it.onSelectPrediction = { context, candidate -> enqueue(Command.SelectPrediction(context, candidate)) }
             it.onSelectPinyin = { displayed, choice -> enqueue(Command.SelectPinyin(displayed, choice)) }
             it.onLoadMore = { displayed, offset, limit -> enqueue(Command.LoadCandidates(displayed, offset, limit)) }
             it.onKey = ::handleKey
@@ -766,22 +767,33 @@ class AeixInputMethodService : InputMethodService() {
             else -> ""
         }
         val displayedState = state.takeIf { chineseMode }
+        val composingState = displayedState?.takeIf { it.input.isNotEmpty() || it.candidates.isNotEmpty() }
+        val predictionAvailable = inputViewActive && !predictionClosed && !processing && pending.isEmpty() &&
+            chineseMode && supportsPredictions && PredictionPrefs.isEnabled(this) &&
+            displayedState?.input.isNullOrEmpty()
+        val availablePredictions = if (predictionAvailable && predictionResultFor == predictionContext) {
+            predictionCandidates
+        } else {
+            emptyList()
+        }
         if (!displayedState?.input.isNullOrEmpty()) inputArea?.hideTools(animate = false)
-        if (candidatePageExpanded && displayedState?.candidates.isNullOrEmpty()) candidatePageExpanded = false
+        val rimePageAvailable = composingState?.candidates?.isNotEmpty() == true
+        val predictionPageAvailable = composingState == null && availablePredictions.isNotEmpty()
+        if (candidatePageExpanded && !rimePageAvailable && !predictionPageAvailable) candidatePageExpanded = false
         preeditPopup?.render(
             displayedState?.preedit?.ifEmpty { displayedState.input }.orEmpty().replace("'", ""),
             status,
             engineError
         )
-        if (candidatePageExpanded && displayedState != null) {
-            expandedCandidates?.render(displayedState)
-            requestPinyinChoices(displayedState)
+        if (candidatePageExpanded && rimePageAvailable && composingState != null) {
+            expandedCandidates?.render(composingState)
+            requestPinyinChoices(composingState)
+        } else if (candidatePageExpanded && predictionPageAvailable) {
+            pinyinOptionsRequestedFor = null
+            expandedCandidates?.renderPredictions(predictionContext, availablePredictions)
         } else {
             pinyinOptionsRequestedFor = null
         }
-        val predictionAvailable = inputViewActive && !predictionClosed && !processing && pending.isEmpty() &&
-            chineseMode && supportsPredictions && PredictionPrefs.isEnabled(this) &&
-            displayedState?.input.isNullOrEmpty()
         if (predictionAvailable) requestPredictions()
         else invalidatePredictions()
         inputArea?.showCandidates(candidatePageExpanded, animateCandidatePage) {
@@ -790,7 +802,7 @@ class AeixInputMethodService : InputMethodService() {
         topBar?.render(
             displayedState,
             candidatePageExpanded,
-            if (predictionAvailable && predictionResultFor == predictionContext) predictionCandidates else emptyList(),
+            availablePredictions,
             predictionContext,
             sensitiveToolsAllowed = !passwordEditor
         )
@@ -1085,6 +1097,7 @@ class AeixInputMethodService : InputMethodService() {
                     complete()
                 } else {
                     if (connection.commitText(command.candidate, 1)) recordCommittedText(command.candidate)
+                    candidatePageExpanded = false
                     renderComposition()
                     complete()
                 }
