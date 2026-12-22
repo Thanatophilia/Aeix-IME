@@ -16,9 +16,9 @@ Build an Android input method with an independent, customizable keyboard fronten
 - Keep the idle toolbar and active candidate row in the same permanent top-bar slot. The preedit remains a separate floating popup above that area.
 - Validate behavior on real Android IME windows, in portrait and landscape, with gesture and three-button navigation.
 
-## Current baseline: v0.8.27
+## Current baseline: v0.8.28
 
-The main branch contains the v0.8.27 release (versionCode 69), which aligns the letter-key corner symbol hints with the fcitx5 QWERTY layout; v0.8.26 (versionCode 68) was the previous published release. The obsolete v0.2.3 GitHub release was removed; its source tag remains for history. The current implementation redesigns the expanded candidate page as a scrollable browser over Rime's full candidate sequence.
+The main branch contains the v0.8.28 development build (versionCode 70), which replaces the built-in prediction model with the LCCC + OpenSubtitles AIXPRED2 phrase model and raises prediction candidates to 49; v0.8.27 (versionCode 69) was the previous published release. The obsolete v0.2.3 GitHub release was removed; its source tag remains for history. The current implementation redesigns the expanded candidate page as a scrollable browser over Rime's full candidate sequence.
 
 - Android IME frontend with a Canvas QWERTY keyboard: letters, Shift, Backspace, symbols, comma, language switch, Space, period, and Enter.
 - Shift supports one-shot uppercase and double-tap caps lock. Backspace repeats while held and stops on release, slide-off, cancellation, or keyboard dismissal.
@@ -34,6 +34,10 @@ The main branch contains the v0.8.27 release (versionCode 69), which aligns the 
 - Emoji data is bundled and offline. Recent emoji are local preferences. Clipboard text persists in an app-private history with configurable limits, quick paste, and JSON backup/restore. Password editors and Android-marked sensitive clips are not saved.
 - Tool panels occupy the existing key area and retain editor focus and geometry. Inserting text and changing input mode are serialized with active Rime composition.
 
+## v0.8.28: LCCC built-in model and 49 prediction candidates
+
+The development build is v0.8.28 / versionCode 70. The built-in Wikimedia character model has been replaced by the LCCC-base + OpenSubtitles AIXPRED2 phrase model (775,239 contexts, 65,535 tokens), stored in compact AIXPRED2 version 2 records. After a commit, the top bar can now show up to 49 predictions, matching fcitx5 Pinyin's default PredictionSize; personal candidates are also capped at 49. Existing AIXPRED1 and fixed AIXPRED2 model packs continue to load through the version 1 reader.
+
 ## v0.8.27: fcitx5 corner symbol hints
 
 The development build is v0.8.27 / versionCode 69. Letter keys now use the fcitx5 QWERTY corner symbol hints: Q–P show 1–0, A–L show @ * + - = / # ( ), and Z–M show ' : " ? ! ~ \. Long-press menus and the layout editor use these defaults; saved custom key contents still take precedence.
@@ -44,7 +48,7 @@ The development build is v0.8.26 / versionCode 68. The launcher's “联想模�
 
 The optional `dialogue-phrase-v1` pack is built from pinned Tatoeba Chinese sentences (CC BY 2.0 FR), KdConv and CPED dialogues (Apache-2.0) with the Rime `pinyin_simp` dictionary (Apache-2.0) for build-time segmentation. It predicts complete words or phrases (1–4 Han characters) using up to four trailing Han characters of context with longest-context-first backoff. Corpus preparation, index building, evaluation and pack verification run in the `Publish model packs` workflow; see `docs/prediction-evaluation/DIALOGUE-PHRASE-REPORT.md` for metrics and limits. Cloud run 50579776763 published the merged manifest with both packs: `aeix-model-wikimedia-char-v1.aixmodel` (9,587,061 bytes, SHA-256 `b54d3e36610a7265d44dc732b8a74835f12a7f43d9c2f9635df52f31b228dfc1`) and `aeix-model-dialogue-phrase-v1.aixmodel` (835,666 bytes, SHA-256 `fac10c6bea561d34778ba6ebdee998f3d89ebe25c111580b7e86578963ca56fc`). The dialogue AIXPRED2 index is 1,965,893 bytes (SHA-256 `20972ad966f3e76fb05256cf3e13cd60487943ccf6ae4e8095f2961233f673a4`) with 109,204 contexts and 10,928 candidate tokens; held-out token-level top-5 is 35.86% on dev and 31.74% on test. The latest app release remains v0.8.25.
 
-Optional on-device personalization (“本机个性化联想”, enabled by default) counts committed Chinese words/phrases and up to four trailing Han characters of context in app-private storage (`prediction-personal/personal.json`). Personal candidates are ranked ahead of the active model's candidates without duplicates, capped at ten; the data is never uploaded, is skipped in password and non-prediction editors, and can be toggled off or cleared in “联想模型管理”. Committed deletion, cursor moves, punctuation, editor changes, and language switching still clear the session prediction context as before.
+Optional on-device personalization (“本机个性化联想”, enabled by default) counts committed Chinese words/phrases and up to four trailing Han characters of context in app-private storage (`prediction-personal/personal.json`). Personal candidates are ranked ahead of the active model's candidates without duplicates, capped at 49; the data is never uploaded, is skipped in password and non-prediction editors, and can be toggled off or cleared in “联想模型管理”. Committed deletion, cursor moves, punctuation, editor changes, and language switching still clear the session prediction context as before.
 
 ## v0.8.25: balanced space-bar label and icon
 
@@ -152,7 +156,7 @@ Candidate actions live in an overlay inside the IME key area. Copy, Back, and ou
 
 ## Completed in v0.5.0: offline next-character suggestions
 
-- Committing a Chinese candidate or predicted character offers up to ten likely continuations in the existing top-bar slot, without changing keyboard or app geometry. The pinyin rail and drawer stay hidden when there is no composition.
+- Committing a Chinese candidate or predicted character offers up to 49 likely continuations in the existing top-bar slot, without changing keyboard or app geometry. The pinyin rail and drawer stay hidden when there is no composition.
 - The session-local context stores at most two adjacent Han characters. New editor sessions, cursor moves, committed deletion, punctuation, language switching, and prediction commits update or clear it. Typing pinyin resumes ordinary candidate selection, and stale background lookups cannot replace newer UI state.
 - Full pinyin and Xiaohe share the same locally bundled model. A persistent launcher switch disables suggestions, and no personal typing history is stored.
 - The source model and its notice are checked into `data/prediction/`; CI verifies the compressed inputs and generated binary indexes by SHA-256 before packaging them. No temporary Actions artifact is needed to rebuild the APK.

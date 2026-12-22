@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.8.28
+
+Development baseline for the next Aeix IME release.
+
+### Changes since v0.8.27
+
+- Replaced the built-in Wikimedia character model with the LCCC + OpenSubtitles AIXPRED2 dialogue phrase model (LCCC-base MIT, OpenSubtitles/OPUS terms, jieba MIT, OpenCC Apache-2.0). The built-in index uses compact AIXPRED2 version 2 records.
+- Raised the prediction candidate limit to 49, matching fcitx5 Pinyin's default PredictionSize of 49; personal predictions are also capped at 49.
+
 ## 0.8.27
 
 Released with fcitx5-aligned letter-key corner symbol hints.

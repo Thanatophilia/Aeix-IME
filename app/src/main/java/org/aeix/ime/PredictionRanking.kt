@@ -1,6 +1,6 @@
 package org.aeix.ime
 
-internal const val MAX_PREDICTION_CANDIDATES = 10
+internal const val MAX_PREDICTION_CANDIDATES = 49
 
 /** Personal candidates rank first; base-model candidates fill remaining slots without duplicates. */
 internal fun mergePredictionCandidates(

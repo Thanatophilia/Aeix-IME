@@ -4,28 +4,30 @@
   "project": "Aeix-IME",
   "model_type": "phrase-ngram (AIXPRED2)",
   "index": {
-    "scalars": 5941,
+    "scalars": 5814,
     "tokens": 65535,
-    "contexts": 775250,
-    "bytes": 22076514,
-    "sha256": "1fed720534c446616763d57d069c299ef345ce2c946337e843802e3496c9e435",
+    "contexts": 775239,
+    "bytes": 33977358,
+    "sha256": "e9f03ee7acf7d164b77e391949f6881a2dcf16cb6a4f5ef0c81b6d4376d6c499",
     "contexts_by_length": {
       "1": 5570,
       "2": 119999,
       "3": 249999,
-      "4": 399682
+      "4": 399671
     }
   },
   "parameters": {
     "max_context": 4,
-    "max_candidates": 10,
+    "max_candidates": 49,
     "max_token_chars": 4,
     "min_count": 2,
     "max_tokens": 65535,
-    "count_rows": 5589726,
+    "count_rows": 12251516,
     "raw_contexts": 775260,
-    "contexts_dropped_by_token_limit": 10,
-    "unique_tokens_before_limit": 65535
+    "contexts_dropped_by_token_limit": 21,
+    "unique_tokens_before_limit": 119998,
+    "tokens_kept": 65535,
+    "index_format_version": 2
   },
   "sources": [
     {
@@ -296,5 +298,5 @@
     "The model stores aggregated counts only; it contains no user data and no original sentences.",
     "The model pack is not published to the model-packs release by this training run."
   ],
-  "notes_candidates": "max_candidates raised to 10 to match librime-predict sample configuration (max_candidates: 10)"
+  "notes_candidates": "max_candidates raised to 49 to match fcitx5-chinese-addons Pinyin PredictionSize default 49; compact AIXPRED2 v2 records avoid padding each context to 49 slots"
 }

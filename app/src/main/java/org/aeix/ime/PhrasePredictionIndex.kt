@@ -25,6 +25,8 @@ internal class PhrasePredictionIndex private constructor(private val bytes: Byte
     private val contextCounts: IntArray
     private val recordsOffsets: IntArray
     private val recordSizes: IntArray
+    private val offsetTables: IntArray
+    private val variableRecords: Boolean
 
     val contextCount: Int get() = totalContextCount
     val mappedBytes: Long get() = bytes.limit().toLong()
@@ -33,7 +35,9 @@ internal class PhrasePredictionIndex private constructor(private val bytes: Byte
         bytes.order(ByteOrder.BIG_ENDIAN)
         val magic = ByteArray(8) { bytes.get(it) }
         check(magic.contentEquals(MAGIC)) { "Invalid AIXPRED2 index magic" }
-        check((bytes.get(8).toInt() and 0xff) == VERSION) { "Unsupported AIXPRED2 version" }
+        val version = bytes.get(8).toInt() and 0xff
+        check(version == VERSION_FIXED || version == VERSION_COMPACT) { "Unsupported AIXPRED2 version" }
+        variableRecords = version == VERSION_COMPACT
         maxContextLength = bytes.get(9).toInt() and 0xff
         maxCandidates = bytes.get(10).toInt() and 0xff
         maxTokenChars = bytes.get(11).toInt() and 0xff
@@ -53,16 +57,32 @@ internal class PhrasePredictionIndex private constructor(private val bytes: Byte
         contextCounts = IntArray(maxContextLength + 1)
         recordsOffsets = IntArray(maxContextLength + 1)
         recordSizes = IntArray(maxContextLength + 1)
+        offsetTables = IntArray(maxContextLength + 1) { -1 }
         var sum = 0L
         for (length in 1..maxContextLength) {
             check(offset >= 0 && offset + 4 <= bytes.limit()) { "Truncated AIXPRED2 sections" }
             val count = bytes.getInt(offset)
             check(count >= 0) { "Invalid AIXPRED2 section count" }
             contextCounts[length] = count
-            recordsOffsets[length] = offset + 4
-            recordSizes[length] = length * ID_BYTES + 1 + maxCandidates * ID_BYTES
+            if (variableRecords) {
+                val tableOffset = offset + 4
+                val tableEnd = tableOffset.toLong() + (count.toLong() + 1) * 4
+                check(tableEnd <= bytes.limit().toLong()) { "Truncated AIXPRED2 offset table" }
+                val dataOffset = tableEnd.toInt()
+                val dataSize = bytes.getInt(tableEnd.toInt() - 4)
+                check(dataSize >= 0 && dataOffset.toLong() + dataSize <= bytes.limit().toLong()) {
+                    "Invalid AIXPRED2 compact section"
+                }
+                offsetTables[length] = tableOffset
+                recordsOffsets[length] = dataOffset
+                recordSizes[length] = 0
+                offset = dataOffset + dataSize
+            } else {
+                recordsOffsets[length] = offset + 4
+                recordSizes[length] = length * ID_BYTES + 1 + maxCandidates * ID_BYTES
+                offset += 4 + count * recordSizes[length]
+            }
             sum += count
-            offset += 4 + count * recordSizes[length]
             check(offset >= 0) { "Invalid AIXPRED2 section size" }
         }
         check(sum == totalContextCount.toLong()) { "Invalid AIXPRED2 total context count" }
@@ -122,7 +142,8 @@ internal class PhrasePredictionIndex private constructor(private val bytes: Byte
         var high = count
         while (low < high) {
             val middle = (low + high) ushr 1
-            val offset = base + middle * recordSize
+            val offset = if (variableRecords) base + bytes.getInt(offsetTables[length] + middle * 4)
+            else base + middle * recordSize
             val comparison = compareKey(offset, ids)
             when {
                 comparison < 0 -> low = middle + 1
@@ -198,12 +219,13 @@ internal class PhrasePredictionIndex private constructor(private val bytes: Byte
     companion object {
         internal const val ASSET_NAME = "dialogue-phrase-top5.aixp"
         private val MAGIC = "AIXPRED2".toByteArray(Charsets.US_ASCII)
-        private const val VERSION = 1
+        private const val VERSION_FIXED = 1
+        private const val VERSION_COMPACT = 2
         private const val HEADER_BYTES = 24
         private const val ID_BYTES = 2
         private const val SCALAR_BYTES = 3
         private const val MAX_CONTEXT_LENGTH = 4
-        private const val MAX_CANDIDATES = 10
+        private const val MAX_CANDIDATES = 49
         private const val MAX_TOKEN_CHARS = 4
         private const val MAX_SCALARS = 65535
         private const val MAX_TOKENS = 65535
