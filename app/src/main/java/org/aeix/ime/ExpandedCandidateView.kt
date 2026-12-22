@@ -43,6 +43,7 @@ internal class ExpandedCandidateView(context: Context) : LinearLayout(context) {
     private var displayedState: RimeState? = null
     private var predictionContext = ""
     private var predictionMode = false
+    private var displayedPredictions: List<String> = emptyList()
     private data class IndexedCandidate(val globalIndex: Int, val candidate: RimeCandidate)
     private val candidates = mutableListOf<IndexedCandidate>()
     private var visibleCandidates = emptyList<IndexedCandidate>()
