@@ -16,9 +16,9 @@ Build an Android input method with an independent, customizable keyboard fronten
 - Keep the idle toolbar and active candidate row in the same permanent top-bar slot. The preedit remains a separate floating popup above that area.
 - Validate behavior on real Android IME windows, in portrait and landscape, with gesture and three-button navigation.
 
-## Current baseline: v0.8.29
+## Current baseline: v0.8.30
 
-The main branch contains the v0.8.29 development build (versionCode 71), which lets the post-commit prediction row open the expanded candidate page with all predictions and hide the pinyin rail there; v0.8.28 (versionCode 70) is the latest published release, replacing the built-in prediction model with the LCCC + OpenSubtitles AIXPRED2 phrase model and raising prediction candidates to 49. The obsolete v0.2.3 GitHub release was removed; its source tag remains for history. The current implementation redesigns the expanded candidate page as a scrollable browser over Rime's full candidate sequence.
+The main branch contains the v0.8.30 development build (versionCode 72), fixing the top-bar expand callback for the post-commit prediction row; v0.8.28 (versionCode 70) is the latest published release. The current implementation redesigns the expanded candidate page as a scrollable browser over Rime's full candidate sequence.
 
 - Android IME frontend with a Canvas QWERTY keyboard: letters, Shift, Backspace, symbols, comma, language switch, Space, period, and Enter.
 - Shift supports one-shot uppercase and double-tap caps lock. Backspace repeats while held and stops on release, slide-off, cancellation, or keyboard dismissal.
@@ -33,6 +33,10 @@ The main branch contains the v0.8.29 development build (versionCode 71), which l
 - The idle toolbar has Aeix's own set of Emoji, clipboard, input mode, text editing, secondary menu, and hide-keyboard actions. The secondary menu contains settings and layout editing.
 - Emoji data is bundled and offline. Recent emoji are local preferences. Clipboard text persists in an app-private history with configurable limits, quick paste, and JSON backup/restore. Password editors and Android-marked sensitive clips are not saved.
 - Tool panels occupy the existing key area and retain editor focus and geometry. Inserting text and changing input mode are serialized with active Rime composition.
+
+## v0.8.30: prediction page opening fix
+
+The development build is v0.8.30 / versionCode 72. Fixed the top-bar callback so the post-commit prediction row can open the expanded candidate page after results arrive.
 
 ## v0.8.29: prediction candidates in the expanded page
 

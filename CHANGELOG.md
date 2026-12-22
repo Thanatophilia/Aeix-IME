@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.8.30
+
+Fix prediction candidate-page opening from the post-commit row.
+
+### Changes since v0.8.29
+
+- The expanded prediction page can now be opened by the top-bar expand button after prediction results arrive.
+
 ## 0.8.29
 
 Expanded prediction candidate page.

@@ -228,7 +228,10 @@ class AeixInputMethodService : InputMethodService() {
             it.onPrediction = { context, candidate -> enqueue(Command.SelectPrediction(context, candidate)) }
             it.onPage = { displayed, next -> enqueue(Command.Page(displayed, next)) }
             it.onExpandCandidates = {
-                if (state?.input?.isNotEmpty() == true && state?.candidates?.isNotEmpty() == true) {
+                val hasRimeCandidates = state?.input?.isNotEmpty() == true && state?.candidates?.isNotEmpty() == true
+                val hasPredictions = state?.input.isNullOrEmpty() && chineseMode &&
+                    predictionResultFor == predictionContext && predictionCandidates.isNotEmpty()
+                if (hasRimeCandidates || hasPredictions) {
                     candidatePageExpanded = true
                     renderComposition()
                 }
