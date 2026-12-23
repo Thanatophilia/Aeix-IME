@@ -8,6 +8,46 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class EditorInputPolicyTest {
+    @Test fun noPersonalizedLearningKeepsOrdinaryPredictionsWithoutPersonalData() {
+        val policy = EditorInputPolicy.classify(
+            InputType.TYPE_CLASS_TEXT,
+            EditorInfo.IME_ACTION_DONE or EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING
+        )
+        assertTrue(policy.supportsPredictions)
+        assertFalse(policy.supportsPersonalPredictions)
+        assertTrue(policy.initialChineseMode(preferredChinese = true, autoEnglishForAddressFields = true))
+    }
+
+    @Test fun normalTextEditorsAllowPersonalPredictions() {
+        val policy = EditorInputPolicy.classify(InputType.TYPE_CLASS_TEXT, EditorInfo.IME_ACTION_DONE)
+        assertTrue(policy.supportsPredictions)
+        assertTrue(policy.supportsPersonalPredictions)
+    }
+
+    @Test fun noSuggestionsDisablesPostCommitPredictionsAndLearning() {
+        val policy = EditorInputPolicy.classify(
+            InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS,
+            EditorInfo.IME_ACTION_DONE
+        )
+        assertFalse(policy.supportsPredictions)
+        assertFalse(policy.supportsPersonalPredictions)
+        assertTrue(policy.initialChineseMode(preferredChinese = true, autoEnglishForAddressFields = true))
+    }
+
+    @Test fun allPasswordVariantsDisablePersonalPredictions() {
+        val types = listOf(
+            InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD,
+            InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD,
+            InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD,
+            InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_VARIATION_PASSWORD
+        )
+        for (type in types) {
+            val policy = EditorInputPolicy.classify(type, EditorInfo.IME_ACTION_DONE)
+            assertTrue(policy.isPassword)
+            assertFalse(policy.supportsPersonalPredictions)
+        }
+    }
+
     @Test fun chromeOmniboxUsesCurrentLanguageAndDisablesPredictions() {
         val policy = EditorInputPolicy.classify(
             InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI,

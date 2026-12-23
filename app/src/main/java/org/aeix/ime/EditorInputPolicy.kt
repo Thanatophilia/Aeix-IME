@@ -7,6 +7,7 @@ import android.view.inputmethod.EditorInfo
 internal data class EditorInputPolicy(
     val kind: Kind,
     val supportsPredictions: Boolean,
+    val supportsPersonalPredictions: Boolean,
     val usesTerminalInput: Boolean,
     val isPassword: Boolean,
     val forceEnglishDefault: Boolean
@@ -83,9 +84,14 @@ internal data class EditorInputPolicy(
                 inputClass == InputType.TYPE_CLASS_TEXT -> Kind.TEXT
                 else -> Kind.OTHER
             }
+            val supportsPredictions = kind == Kind.TEXT && action != EditorInfo.IME_ACTION_SEARCH &&
+                (inputType and InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS) == 0
+            val supportsPersonalPredictions = supportsPredictions &&
+                (imeOptions and EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING) == 0
             return EditorInputPolicy(
                 kind = kind,
-                supportsPredictions = kind == Kind.TEXT && action != EditorInfo.IME_ACTION_SEARCH,
+                supportsPredictions = supportsPredictions,
+                supportsPersonalPredictions = supportsPersonalPredictions,
                 usesTerminalInput = terminal,
                 isPassword = password,
                 forceEnglishDefault = forceEnglishDefault

@@ -10,8 +10,6 @@ import android.view.ViewTreeObserver
 import android.view.WindowManager
 import android.content.SharedPreferences
 import android.content.Intent
-import android.content.ClipDescription
-import android.content.ClipboardManager
 import android.graphics.Point
 import android.widget.LinearLayout
 import android.view.inputmethod.EditorInfo
@@ -22,9 +20,6 @@ import android.os.Handler
 import android.os.Looper
 import android.util.Log
 import java.util.ArrayDeque
-import java.util.concurrent.Executors
-
-private const val QUICK_PASTE_TIMEOUT_MS = 15_000L
 
 class AeixInputMethodService : InputMethodService() {
     private var keyboard: AeixKeyboardView? = null
@@ -32,8 +27,6 @@ class AeixInputMethodService : InputMethodService() {
     private var spacingListener: SharedPreferences.OnSharedPreferenceChangeListener? = null
     private var inputModePreferences: SharedPreferences? = null
     private var inputModeListener: SharedPreferences.OnSharedPreferenceChangeListener? = null
-    private var predictionPreferences: SharedPreferences? = null
-    private var predictionListener: SharedPreferences.OnSharedPreferenceChangeListener? = null
     private var topBar: KeyboardTopBar? = null
     private var expandedCandidates: ExpandedCandidateView? = null
     private var inputArea: InputAreaView? = null
@@ -47,22 +40,11 @@ class AeixInputMethodService : InputMethodService() {
     private var selectingToolSchema = false
     private var chineseMode = false
     private var supportsPredictions = false
+    private var supportsPersonalPredictions = false
     private var terminalEditor = false
     private var languageManuallyOverridden = false
     private var activeEditorIdentity: Pair<String?, Int>? = null
     private var state: RimeState? = null
-    @Volatile private var predictionIndex: PredictionSource? = null
-    private var predictionContext = ""
-    private var predictionCandidates: List<String> = emptyList()
-    private var predictionResultFor = ""
-    private var predictionRequestedFor: String? = null
-    private var predictionGeneration = 0
-    private var predictionLoadGeneration = 0
-    private var predictionLoadStarted = false
-    private var predictionClosed = false
-    private var predictionKnownSelection: Int? = null
-    private var expectedPredictionSelection: Int? = null
-    private val predictionWorker = Executors.newSingleThreadExecutor { task -> Thread(task, "Aeix-Prediction") }
     private var pinyinOptionsRequestedFor: RimeState? = null
     private var inputGeneration = 0
     private var processing = false
@@ -79,41 +61,28 @@ class AeixInputMethodService : InputMethodService() {
         data class EditText(val action: String, val repeat: Boolean = false) : Command
     }
     private val pending = ArrayDeque<Command>()
-    private val clipboardHistory by lazy { ClipboardHistory.get(this) }
-    private val clipboardHistoryChanged: () -> Unit = { inputArea?.refreshClipboard(clipboardHistory.entries()) }
-    private var clipboardSettingsPreferences: SharedPreferences? = null
-    private var clipboardSettingsListener: SharedPreferences.OnSharedPreferenceChangeListener? = null
-    private var clipboardManager: ClipboardManager? = null
-    private var clipboardListener: ClipboardManager.OnPrimaryClipChangedListener? = null
-    private val clearQuickPaste = Runnable { topBar?.setClipboardQuickPaste(null) }
-    private var clipboardCaptureGeneration = 0
-    private var lastClipboardToken = ""
-    private var offeredClipboardToken = ""
-    private var latestClipboardText: String? = null
     private var passwordEditor = false
     private var editorHasSelection = false
     private var editorSelectionMode = false
     private var editorSelectionEnd = -1
 
+    private var predictionKnownSelection: Int? = null
+    private var expectedPredictionSelection: Int? = null
+    private val predictions by lazy {
+        PredictionController(this, ::predictionsAvailable,
+            { supportsPersonalPredictions && !passwordEditor && chineseMode },
+            { renderComposition() })
+    }
+    private val clipboard by lazy {
+        ClipboardController(this,
+            { topBar?.setClipboardQuickPaste(it) },
+            { inputArea?.refreshClipboard(it) })
+    }
+
     override fun onCreate() {
         super.onCreate()
         startEngine()
-        clipboardHistory.addListener(clipboardHistoryChanged)
-        clipboardSettingsPreferences = getSharedPreferences(ClipboardPrefs.FILE, MODE_PRIVATE)
-        clipboardSettingsListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
-            when (key) {
-                ClipboardPrefs.AUTO_SAVE_KEY -> {
-                    if (!passwordEditor) startClipboardTracking()
-                }
-                ClipboardPrefs.QUICK_PASTE_KEY -> {
-                    if (!ClipboardPrefs.quickPasteEnabled(this)) clearQuickPasteSuggestion()
-                    if (!passwordEditor) startClipboardTracking()
-                }
-                ClipboardPrefs.MAX_ENTRIES_KEY -> {
-                    inputArea?.refreshClipboard(clipboardHistory.entries())
-                }
-            }
-        }.also { clipboardSettingsPreferences?.registerOnSharedPreferenceChangeListener(it) }
+        clipboard.refresh()
         inputModePreferences = getSharedPreferences(InputModePrefs.FILE, MODE_PRIVATE)
         inputModeListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
             when (key) {
@@ -124,24 +93,7 @@ class AeixInputMethodService : InputMethodService() {
                 InputModePrefs.FLYPY_HINTS_KEY -> updateKeyboardKeyHints()
             }
         }.also { inputModePreferences?.registerOnSharedPreferenceChangeListener(it) }
-        predictionPreferences = getSharedPreferences(PredictionPrefs.FILE, MODE_PRIVATE)
-        predictionListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
-            when (key) {
-                PredictionPrefs.ENABLED_KEY -> {
-                    predictionGeneration++
-                    predictionCandidates = emptyList()
-                    predictionResultFor = ""
-                    predictionRequestedFor = null
-                    renderComposition()
-                }
-                PredictionPrefs.MODEL_KEY -> reloadPredictionIndex()
-                PredictionPrefs.PERSONAL_ENABLED_KEY -> {
-                    invalidatePredictions()
-                    renderComposition()
-                }
-            }
-        }.also { predictionPreferences?.registerOnSharedPreferenceChangeListener(it) }
-        loadPredictionIndex()
+        predictions.load()
     }
 
     private fun updateKeyboardKeyHints() {
@@ -168,11 +120,12 @@ class AeixInputMethodService : InputMethodService() {
         resetComposition()
         engineReady = false
         engineError = false
+        val generation = inputGeneration
         activeEngine.selectSchema(InputModePrefs.getSchema(this)) { result ->
             if (engine !== activeEngine) return@selectSchema
             result.fold(
                 onSuccess = { updated ->
-                    state = updated
+                    if (generation == inputGeneration) state = updated
                     engineReady = true
                     engineError = false
                 },
@@ -228,7 +181,7 @@ class AeixInputMethodService : InputMethodService() {
             it.onExpandCandidates = {
                 val hasRimeCandidates = state?.input?.isNotEmpty() == true && state?.candidates?.isNotEmpty() == true
                 val hasPredictions = state?.input.isNullOrEmpty() && chineseMode &&
-                    predictionResultFor == predictionContext && predictionCandidates.isNotEmpty()
+                    predictions.resultFor == predictions.context && predictions.candidates.isNotEmpty()
                 if (hasRimeCandidates || hasPredictions) {
                     candidatePageExpanded = true
                     renderComposition()
@@ -240,7 +193,7 @@ class AeixInputMethodService : InputMethodService() {
             }
             it.onTool = ::toggleToolPage
             it.onQuickPaste = { text ->
-                dismissQuickPasteSuggestion()
+                clipboard.dismissQuickPaste()
                 enqueue(Command.InsertText(text))
             }
             it.onDismissQuickPaste = ::dismissQuickPasteSuggestion
@@ -260,11 +213,8 @@ class AeixInputMethodService : InputMethodService() {
             inputArea.hideTools()
             enqueue(Command.SelectInputMode(chinese, schema))
         }
-        tools.onClipboardPin = { clipboardHistory.pin(it) }
-        tools.onClipboardDelete = { text ->
-            clipboardHistory.delete(text)
-            if (text == latestClipboardText) dismissQuickPasteSuggestion()
-        }
+        tools.onClipboardPin = { clipboard.pin(it) }
+        tools.onClipboardDelete = { clipboard.delete(it) }
         tools.onEditorAction = ::handleToolEditorAction
         tools.onRepeatEditorAction = { action -> enqueue(Command.EditText(action, repeat = true)) }
         tools.onEditorRepeatStopped = {
@@ -373,9 +323,7 @@ class AeixInputMethodService : InputMethodService() {
         keyboard?.cancelPendingInputEvents()
         expandedCandidates?.cancelPendingInputEvents()
         inputArea?.hideTools(animate = false)
-        clipboardCaptureGeneration++
-        clearQuickPasteSuggestion()
-        if (!ClipboardPrefs.autoSaveEnabled(this)) stopClipboardTracking()
+        clipboard.onViewHidden()
         resetComposition()
         super.onFinishInputView(finishingInput)
     }
@@ -410,12 +358,10 @@ class AeixInputMethodService : InputMethodService() {
 
     override fun onWindowHidden() {
         inputArea?.hideTools(animate = false)
-        clipboardCaptureGeneration++
-        clearQuickPasteSuggestion()
-        if (!ClipboardPrefs.autoSaveEnabled(this)) stopClipboardTracking()
+        clipboard.onViewHidden()
         candidatePageExpanded = false
-        predictionContext = ""
-        invalidatePredictions()
+        predictions.reset()
+        predictions.invalidate()
         renderComposition(animateCandidatePage = false)
         preeditPopup?.setActive(false)
         super.onWindowHidden()
@@ -428,6 +374,7 @@ class AeixInputMethodService : InputMethodService() {
         keyboard?.setEditorInputType(attribute.inputType, resetPage = !sameRestartedEditor)
         val policy = EditorInputPolicy.from(attribute)
         supportsPredictions = policy.supportsPredictions
+        supportsPersonalPredictions = policy.supportsPersonalPredictions
         terminalEditor = policy.usesTerminalInput
         passwordEditor = policy.isPassword
         resetComposition()
@@ -436,13 +383,8 @@ class AeixInputMethodService : InputMethodService() {
         editorSelectionEnd = -1
         if (!sameRestartedEditor) languageManuallyOverridden = false
         activeEditorIdentity = editorIdentity
-        if (passwordEditor) {
-            stopClipboardTracking()
-            clearQuickPasteSuggestion()
-            if (inputArea?.isToolPanelShown == true) showToolPage(KeyboardToolPage.MORE)
-        } else if (inputViewActive) {
-            startClipboardTracking()
-        }
+        clipboard.onEditorChanged(passwordEditor)
+        if (passwordEditor && inputArea?.isToolPanelShown == true) showToolPage(KeyboardToolPage.MORE)
         if (!sameRestartedEditor || !languageManuallyOverridden) {
             chineseMode = policy.initialChineseMode(
                 InputLanguagePrefs.isChinese(this),
@@ -451,8 +393,8 @@ class AeixInputMethodService : InputMethodService() {
         }
         predictionKnownSelection = attribute.initialSelStart.takeIf { it >= 0 }
         expectedPredictionSelection = null
-        predictionContext = ""
-        invalidatePredictions()
+        predictions.reset()
+        predictions.invalidate()
         renderComposition()
     }
 
@@ -470,14 +412,14 @@ class AeixInputMethodService : InputMethodService() {
         inputArea?.setTextSelectionState(editorSelectionMode, editorHasSelection)
         if (state?.input?.isNotEmpty() == true && candidatesStart >= 0 &&
             (newSelStart != candidatesEnd || newSelEnd != candidatesEnd)) resetComposition()
-        if (state?.input.isNullOrEmpty() && predictionContext.isNotEmpty()) {
+        if (state?.input.isNullOrEmpty() && predictions.context.isNotEmpty()) {
             val expected = expectedPredictionSelection ?: predictionKnownSelection
             if (expected != null && (newSelStart != expected || newSelEnd != expected)) {
                 // Batch-edit notifications can arrive after a newer commit. Compare the editor's
                 // current caret before treating an older callback as an actual cursor move.
                 if (currentCaret(currentInputConnection) != expected) {
-                    predictionContext = ""
-                    invalidatePredictions()
+                    predictions.reset()
+                    predictions.invalidate()
                     renderComposition()
                 }
             }
@@ -492,37 +434,23 @@ class AeixInputMethodService : InputMethodService() {
         processing = false
         candidatePageExpanded = false
         state = null
-        predictionContext = ""
+        predictions.reset()
         predictionKnownSelection = null
         expectedPredictionSelection = null
-        invalidatePredictions()
+        predictions.invalidate()
         if (!terminalEditor) currentInputConnection?.finishComposingText()
         engine?.clear { }
         renderComposition(animateCandidatePage = false)
     }
 
     override fun onDestroy() {
-        clipboardCaptureGeneration++
-        clearQuickPasteSuggestion()
-        stopClipboardTracking()
-        clipboardHistory.removeListener(clipboardHistoryChanged)
+        clipboard.close()
         inputArea?.showCandidates(false, animate = false) { expandedCandidates?.render(null) }
         spacingPreferences?.let { prefs -> spacingListener?.let(prefs::unregisterOnSharedPreferenceChangeListener) }
         spacingPreferences = null
         spacingListener = null
-        clipboardSettingsPreferences?.let { prefs -> clipboardSettingsListener?.let(prefs::unregisterOnSharedPreferenceChangeListener) }
-        clipboardSettingsPreferences = null
-        clipboardSettingsListener = null
         inputModePreferences?.let { prefs -> inputModeListener?.let(prefs::unregisterOnSharedPreferenceChangeListener) }
-        predictionPreferences?.let { prefs -> predictionListener?.let(prefs::unregisterOnSharedPreferenceChangeListener) }
-        predictionClosed = true
-        predictionLoadGeneration++
-        invalidatePredictions()
-        predictionWorker.execute {
-            runCatching { PersonalPredictionStore.flush(applicationContext) }
-                .onFailure { Log.e("Aeix-Prediction", "Cannot flush personal prediction data", it) }
-        }
-        predictionWorker.shutdown()
+        predictions.close()
         inputModePreferences = null
         inputModeListener = null
         inputGeneration++
@@ -542,12 +470,7 @@ class AeixInputMethodService : InputMethodService() {
     override fun onStartInputView(info: EditorInfo, restarting: Boolean) {
         super.onStartInputView(info, restarting)
         inputViewActive = true
-        if (passwordEditor) {
-            clearQuickPasteSuggestion()
-        } else {
-            startClipboardTracking()
-            schedulePrimaryClipboardCapture()
-        }
+        clipboard.onViewStarted()
         preeditPopup?.setActive(true)
         val label = if (info.imeOptions and EditorInfo.IME_FLAG_NO_ENTER_ACTION != 0) "↵" else when (info.imeOptions and EditorInfo.IME_MASK_ACTION) {
             EditorInfo.IME_ACTION_SEARCH -> "搜索"
@@ -581,11 +504,11 @@ class AeixInputMethodService : InputMethodService() {
 
     private fun showToolPage(page: KeyboardToolPage) {
         if (chineseMode && !state?.input.isNullOrEmpty()) return
-        if (page == KeyboardToolPage.CLIPBOARD && !passwordEditor) schedulePrimaryClipboardCapture()
+        if (page == KeyboardToolPage.CLIPBOARD && !passwordEditor) clipboard.captureWhenReady()
         val safePage = if (passwordEditor && page in setOf(KeyboardToolPage.CLIPBOARD, KeyboardToolPage.TEXT_EDIT)) {
             KeyboardToolPage.MORE
         } else page
-        inputArea?.showTools(safePage, clipboardHistory.entries(), chineseMode,
+        inputArea?.showTools(safePage, clipboard.entries(), chineseMode,
             InputModePrefs.getSchema(this), passwordEditor)
     }
 
@@ -594,112 +517,14 @@ class AeixInputMethodService : InputMethodService() {
             Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP))
     }
 
-    private fun startClipboardTracking() {
-        if (passwordEditor) return
-        val shouldTrack = ClipboardPrefs.autoSaveEnabled(this) ||
-            (inputViewActive && ClipboardPrefs.quickPasteEnabled(this))
-        if (!shouldTrack) { stopClipboardTracking(); return }
-        val manager = getSystemService(CLIPBOARD_SERVICE) as ClipboardManager
-        clipboardManager = manager
-        if (clipboardListener == null) {
-            clipboardListener = ClipboardManager.OnPrimaryClipChangedListener {
-                if (Looper.myLooper() == Looper.getMainLooper()) capturePrimaryClipboard(fromChange = true)
-                else main.post { capturePrimaryClipboard(fromChange = true) }
-            }.also(manager::addPrimaryClipChangedListener)
-        }
-        if (inputViewActive) schedulePrimaryClipboardCapture()
-    }
-
-    private fun stopClipboardTracking() {
-        clipboardListener?.let { listener -> clipboardManager?.removePrimaryClipChangedListener(listener) }
-        clipboardListener = null
-        clipboardManager = null
-    }
-
     override fun onWindowShown() {
         super.onWindowShown()
-        if (inputViewActive && !passwordEditor) schedulePrimaryClipboardCapture()
-    }
-
-    private fun schedulePrimaryClipboardCapture() {
-        val generation = ++clipboardCaptureGeneration
-        fun attempt(number: Int) {
-            main.postDelayed({
-                if (generation != clipboardCaptureGeneration || !inputViewActive || passwordEditor) return@postDelayed
-                // Retry only failed reads; successful reads must not resurrect deleted clips.
-                if (!capturePrimaryClipboard() && number < 4) attempt(number + 1)
-            }, if (number == 0) 0L else 250L)
-        }
-        attempt(0)
-    }
-
-    private fun clearQuickPasteSuggestion() {
-        main.removeCallbacks(clearQuickPaste)
-        topBar?.setClipboardQuickPaste(null)
-    }
-
-    private fun dismissQuickPasteSuggestion() {
-        getSharedPreferences(ClipboardPrefs.FILE, MODE_PRIVATE).edit()
-            .putString(ClipboardPrefs.DISMISSED_CLIP_KEY, lastClipboardToken).apply()
-        clearQuickPasteSuggestion()
-    }
-
-    private fun offerQuickPaste(text: String) {
-        if (passwordEditor || !inputViewActive || !ClipboardPrefs.quickPasteEnabled(this) || text.isBlank()) return
-        main.removeCallbacks(clearQuickPaste)
-        topBar?.setClipboardQuickPaste(text)
-        main.postDelayed(clearQuickPaste, QUICK_PASTE_TIMEOUT_MS)
-    }
-
-    private fun capturePrimaryClipboard(fromChange: Boolean = false): Boolean {
-        if (passwordEditor) return true
-        val manager = clipboardManager ?: (getSystemService(CLIPBOARD_SERVICE) as ClipboardManager)
-        val clip = runCatching { manager.primaryClip }.getOrNull() ?: run {
-            clearQuickPasteSuggestion()
-            return false
-        }
-        if (Build.VERSION.SDK_INT >= 24 &&
-            clip.description.extras?.getBoolean("android.content.extra.IS_SENSITIVE", false) == true) {
-            clearQuickPasteSuggestion()
-            return true
-        }
-        val plainText = clip.description.hasMimeType(ClipDescription.MIMETYPE_TEXT_PLAIN) ||
-            clip.description.hasMimeType(ClipDescription.MIMETYPE_TEXT_HTML)
-        val texts = (0 until clip.itemCount).mapNotNull { index ->
-            val item = clip.getItemAt(index)
-            runCatching { (item.text ?: if (plainText) item.coerceToText(this) else null)?.toString() }
-                .getOrNull()?.takeIf { it.isNotBlank() && it.length <= SessionClipboard.MAX_TEXT_LENGTH }
-        }.distinct()
-        if (texts.isEmpty()) { clearQuickPasteSuggestion(); return true }
-        val timestamp = if (Build.VERSION.SDK_INT >= 28) clip.description.timestamp else 0L
-        val token = ClipboardCaptureToken.create(texts, timestamp)
-        val isNew = token != lastClipboardToken || (fromChange && Build.VERSION.SDK_INT < 28)
-        lastClipboardToken = token
-        latestClipboardText = texts.first()
-        val prefs = getSharedPreferences(ClipboardPrefs.FILE, MODE_PRIVATE)
-        if (ClipboardPrefs.autoSaveEnabled(this) &&
-            (token != prefs.getString(ClipboardPrefs.LAST_SAVED_CLIP_KEY, "") || (fromChange && Build.VERSION.SDK_INT < 28))) {
-            texts.asReversed().forEach { text ->
-                clipboardHistory.add(text, timestamp.takeIf { it > 0 } ?: System.currentTimeMillis())
-            }
-            prefs.edit().putString(ClipboardPrefs.LAST_SAVED_CLIP_KEY, token).apply()
-        }
-        val age = System.currentTimeMillis() - timestamp
-        val recent = fromChange || (timestamp == 0L && isNew) || age in 0L..120_000L
-        val dismissed = prefs.getString(ClipboardPrefs.DISMISSED_CLIP_KEY, "") == token
-        if (recent && !dismissed && token != offeredClipboardToken && inputViewActive && ClipboardPrefs.quickPasteEnabled(this)) {
-            offeredClipboardToken = token
-            offerQuickPaste(texts.first())
-        }
-        return true
+        clipboard.onWindowShown(inputViewActive)
     }
 
     private fun handleToolEditorAction(action: String) {
         when (action) {
-            "clear_clipboard" -> {
-                dismissQuickPasteSuggestion()
-                clipboardHistory.clear()
-            }
+            "clear_clipboard" -> clipboard.clear()
             "clipboard_settings" -> openSettings(ClipboardSettingsActivity::class.java)
             else -> enqueue(Command.EditText(action))
         }
@@ -709,8 +534,8 @@ class AeixInputMethodService : InputMethodService() {
         languageManuallyOverridden = true
         chineseMode = chinese
         candidatePageExpanded = false
-        predictionContext = ""
-        invalidatePredictions()
+        predictions.reset()
+        predictions.invalidate()
         InputLanguagePrefs.setChinese(this, chineseMode)
         if (schema in setOf(InputModePrefs.FULL_PINYIN_SCHEMA, InputModePrefs.FLYPY_SCHEMA) &&
             InputModePrefs.getSchema(this) != schema) {
@@ -720,10 +545,15 @@ class AeixInputMethodService : InputMethodService() {
             val activeEngine = engine
             if (activeEngine != null) {
                 engineReady = false
+                val generation = inputGeneration
                 activeEngine.selectSchema(schema) { result ->
                     if (engine !== activeEngine) return@selectSchema
                     result.fold(
-                        onSuccess = { updated -> state = updated; engineReady = true; engineError = false },
+                        onSuccess = { updated ->
+                            if (generation == inputGeneration) state = updated
+                            engineReady = true
+                            engineError = false
+                        },
                         onFailure = { error ->
                             Log.e("Aeix-Rime", "Cannot switch pinyin schema from the input tools", error)
                             state = null
@@ -742,22 +572,26 @@ class AeixInputMethodService : InputMethodService() {
 
     private fun enqueue(command: Command) {
         if (command is Command.InsertText || command is Command.EditText || command is Command.SelectInputMode) {
-            predictionContext = ""
-            invalidatePredictions()
+            predictions.reset()
+            predictions.invalidate()
         }
         if (command is Command.Key && command.action != KeyAction.SHIFT) {
-            invalidatePredictions()
+            predictions.invalidate()
             val committedDelete = command.action == KeyAction.DELETE && state?.input.isNullOrEmpty()
             if (committedDelete || command.action in setOf(
                     KeyAction.ENTER, KeyAction.SYMBOLS, KeyAction.ALPHABET, KeyAction.LANGUAGE
                 )) {
-                predictionContext = ""
+                predictions.reset()
             }
         }
         pending.addLast(command)
         if (command is Command.Key && command.action != KeyAction.SHIFT) renderComposition()
         drain()
     }
+
+    private fun predictionsAvailable(): Boolean =
+        inputViewActive && !predictions.isClosed && !processing && pending.isEmpty() &&
+            chineseMode && supportsPredictions && PredictionPrefs.isEnabled(this) && state?.input.isNullOrEmpty()
 
     private fun renderComposition(animateCandidatePage: Boolean = true) {
         keyboard?.setChineseMode(chineseMode)
@@ -769,11 +603,9 @@ class AeixInputMethodService : InputMethodService() {
         }
         val displayedState = state.takeIf { chineseMode }
         val composingState = displayedState?.takeIf { it.input.isNotEmpty() || it.candidates.isNotEmpty() }
-        val predictionAvailable = inputViewActive && !predictionClosed && !processing && pending.isEmpty() &&
-            chineseMode && supportsPredictions && PredictionPrefs.isEnabled(this) &&
-            displayedState?.input.isNullOrEmpty()
-        val availablePredictions = if (predictionAvailable && predictionResultFor == predictionContext) {
-            predictionCandidates
+        val predictionAvailable = predictionsAvailable()
+        val availablePredictions = if (predictionAvailable && predictions.resultFor == predictions.context) {
+            predictions.candidates
         } else {
             emptyList()
         }
@@ -791,12 +623,12 @@ class AeixInputMethodService : InputMethodService() {
             requestPinyinChoices(composingState)
         } else if (candidatePageExpanded && predictionPageAvailable) {
             pinyinOptionsRequestedFor = null
-            expandedCandidates?.renderPredictions(predictionContext, availablePredictions)
+            expandedCandidates?.renderPredictions(predictions.context, availablePredictions)
         } else {
             pinyinOptionsRequestedFor = null
         }
-        if (predictionAvailable) requestPredictions()
-        else invalidatePredictions()
+        if (predictionAvailable) predictions.request()
+        else predictions.invalidate()
         inputArea?.showCandidates(candidatePageExpanded, animateCandidatePage) {
             expandedCandidates?.render(null)
         }
@@ -804,110 +636,17 @@ class AeixInputMethodService : InputMethodService() {
             displayedState,
             candidatePageExpanded,
             availablePredictions,
-            predictionContext,
+            predictions.context,
             sensitiveToolsAllowed = !passwordEditor
         )
     }
 
-    private fun loadPredictionIndex() {
-        if (predictionLoadStarted) return
-        predictionLoadStarted = true
-        if (!PredictionPrefs.isIndexAvailable(this)) return
-        val generation = ++predictionLoadGeneration
-        predictionWorker.execute {
-            val loaded = runCatching { PredictionModelStore.openIndex(applicationContext) }
-            main.post {
-                if (predictionClosed || generation != predictionLoadGeneration) return@post
-                loaded.fold(
-                    onSuccess = { predictionIndex = it; renderComposition() },
-                    onFailure = { Log.e("Aeix-Prediction", "Cannot open offline prediction index", it) }
-                )
-            }
-        }
-    }
-
-    private fun reloadPredictionIndex() {
-        predictionLoadStarted = false
-        predictionIndex = null
-        predictionLoadGeneration++
-        invalidatePredictions()
-        loadPredictionIndex()
-        renderComposition()
-    }
-
-    private fun requestPredictions() {
-        if (predictionContext.isEmpty()) {
-            predictionGeneration++
-            predictionRequestedFor = null
-            predictionCandidates = emptyList()
-            predictionResultFor = ""
-            return
-        }
-        if (predictionResultFor == predictionContext || predictionRequestedFor == predictionContext) return
-        val index = predictionIndex ?: run {
-            loadPredictionIndex()
-            return
-        }
-        val context = predictionContext
-        val generation = ++predictionGeneration
-        predictionRequestedFor = context
-        predictionWorker.execute {
-            val result = runCatching {
-                val base = index.nextCandidates(context)
-                val personal = if (PredictionPrefs.isPersonalEnabled(applicationContext)) {
-                    runCatching { PersonalPredictionStore.candidates(applicationContext, context) }
-                        .onFailure { Log.e("Aeix-Prediction", "Cannot read personal predictions", it) }
-                        .getOrDefault(emptyList())
-                } else emptyList()
-                mergePredictionCandidates(personal, base)
-            }
-            main.post {
-                if (predictionClosed || generation != predictionGeneration || context != predictionContext ||
-                    !inputViewActive || processing || pending.isNotEmpty() ||
-                    !PredictionPrefs.isEnabled(this) || !chineseMode || !supportsPredictions ||
-                    !state?.input.isNullOrEmpty()) return@post
-                predictionRequestedFor = null
-                result.fold(
-                    onSuccess = { candidates ->
-                        predictionCandidates = candidates
-                        predictionResultFor = context
-                        renderComposition()
-                    },
-                    onFailure = {
-                        predictionCandidates = emptyList()
-                        predictionResultFor = context
-                        Log.e("Aeix-Prediction", "Cannot query offline predictions", it)
-                        renderComposition()
-                    }
-                )
-            }
-        }
-    }
-
-    private fun invalidatePredictions() {
-        predictionGeneration++
-        predictionRequestedFor = null
-        predictionCandidates = emptyList()
-        predictionResultFor = ""
-    }
-
     private fun recordCommittedText(text: CharSequence) {
         if (text.isEmpty() || !supportsPredictions) return
-        val previousContext = predictionContext
-        if (!passwordEditor && chineseMode && PredictionPrefs.isEnabled(this) &&
-            PredictionPrefs.isPersonalEnabled(this)) {
-            val committed = text.toString()
-            val appContext = applicationContext
-            predictionWorker.execute {
-                runCatching { PersonalPredictionStore.record(appContext, previousContext, committed) }
-                    .onFailure { Log.e("Aeix-Prediction", "Cannot record personal prediction data", it) }
-            }
-        }
-        predictionContext = PredictionContext.append(predictionContext, text)
+        predictions.recordCommitted(text)
         val caret = currentCaret(currentInputConnection)
         predictionKnownSelection = caret
         expectedPredictionSelection = caret
-        invalidatePredictions()
     }
 
     private fun currentCaret(connection: InputConnection?): Int? {
@@ -961,8 +700,8 @@ class AeixInputMethodService : InputMethodService() {
                 engineReady = false
                 engineError = true
                 pending.clear()
-                predictionContext = ""
-                invalidatePredictions()
+                predictions.reset()
+                predictions.invalidate()
                 renderComposition()
             })
             complete()
@@ -998,8 +737,8 @@ class AeixInputMethodService : InputMethodService() {
             }
             is Command.EditText -> {
                 fun edit() {
-                    predictionContext = ""
-                    invalidatePredictions()
+                    predictions.reset()
+                    predictions.invalidate()
                     when (command.action) {
                         "select_all" -> {
                             editorSelectionMode = true
@@ -1008,7 +747,7 @@ class AeixInputMethodService : InputMethodService() {
                         "copy", "cut" -> {
                             editorSelectionMode = false
                             connection.performContextMenuAction(if (command.action == "copy") android.R.id.copy else android.R.id.cut)
-                            main.post { capturePrimaryClipboard(fromChange = true) }
+                            clipboard.captureChange()
                         }
                         "paste" -> {
                             editorSelectionMode = false
@@ -1088,8 +827,8 @@ class AeixInputMethodService : InputMethodService() {
             }
             is Command.SelectPrediction -> {
                 if (!inputViewActive || !chineseMode || !supportsPredictions ||
-                    !PredictionPrefs.isEnabled(this) || command.context != predictionContext ||
-                    predictionResultFor != command.context || command.candidate !in predictionCandidates ||
+                    !PredictionPrefs.isEnabled(this) || command.context != predictions.context ||
+                    predictions.resultFor != command.context || command.candidate !in predictions.candidates ||
                     state?.input?.isNotEmpty() == true) {
                     complete()
                 } else {
@@ -1145,8 +884,8 @@ class AeixInputMethodService : InputMethodService() {
                     if (chineseMode && state?.input?.isNotEmpty() == true) {
                         engine!!.key(RimeEngine.BACKSPACE) { accept(it) }
                     } else {
-                        predictionContext = ""
-                        invalidatePredictions()
+                        predictions.reset()
+                        predictions.invalidate()
                         deleteCommittedText(connection)
                         complete()
                     }
@@ -1158,8 +897,8 @@ class AeixInputMethodService : InputMethodService() {
                 KeyAction.SYMBOLS, KeyAction.ALPHABET -> {
                     if (chineseMode && state?.input?.isNotEmpty() == true) engine!!.finish(true) { result ->
                         accept(result) {
-                            predictionContext = ""
-                            invalidatePredictions()
+                            predictions.reset()
+                            predictions.invalidate()
                         }
                     }
                     else complete()
@@ -1173,8 +912,8 @@ class AeixInputMethodService : InputMethodService() {
         languageManuallyOverridden = true
         chineseMode = !chineseMode
         candidatePageExpanded = false
-        predictionContext = ""
-        invalidatePredictions()
+        predictions.reset()
+        predictions.invalidate()
         InputLanguagePrefs.setChinese(this, chineseMode)
         renderComposition()
     }
@@ -1205,8 +944,8 @@ class AeixInputMethodService : InputMethodService() {
         if (updated.commit.isNotEmpty()) {
             if (committed) recordCommittedText(updated.commit)
             else {
-                predictionContext = ""
-                invalidatePredictions()
+                predictions.reset()
+                predictions.invalidate()
             }
         }
         renderComposition()

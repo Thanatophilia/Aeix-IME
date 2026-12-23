@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.8.32
+
+Editor privacy and service state management.
+
+### Changes since 0.8.31
+
+- Respect Android's no-personalized-learning editor flag: skip both personal prediction queries and learning while keeping ordinary offline predictions available. Editors requesting no suggestions skip post-commit predictions and personal learning.
+- Move prediction model loading, preference listeners, query state and personal-data writes into a dedicated controller; move clipboard tracking, quick-paste expiry and capture retries into another controller.
+- Keep prediction requests distinct across editor changes and repeated contexts, reject results from old models or preferences, cancel obsolete clipboard callbacks, and prevent schema-switch callbacks from restoring an old editor's composition.
+- Add regression coverage for editor learning policy and stale prediction results.
+
 ## 0.8.31
 
 Candidate strip cleanup and arrow sizing.
