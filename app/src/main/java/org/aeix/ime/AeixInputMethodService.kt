@@ -196,7 +196,7 @@ class AeixInputMethodService : InputMethodService() {
                 clipboard.dismissQuickPaste()
                 enqueue(Command.InsertText(text))
             }
-            it.onDismissQuickPaste = ::dismissQuickPasteSuggestion
+            it.onDismissQuickPaste = clipboard::dismissQuickPaste
             it.onHideKeyboard = {
                 keyboard?.cancelPendingInputEvents()
                 expandedCandidates?.cancelPendingInputEvents()
@@ -361,7 +361,6 @@ class AeixInputMethodService : InputMethodService() {
         clipboard.onViewHidden()
         candidatePageExpanded = false
         predictions.reset()
-        predictions.invalidate()
         renderComposition(animateCandidatePage = false)
         preeditPopup?.setActive(false)
         super.onWindowHidden()
@@ -394,7 +393,6 @@ class AeixInputMethodService : InputMethodService() {
         predictionKnownSelection = attribute.initialSelStart.takeIf { it >= 0 }
         expectedPredictionSelection = null
         predictions.reset()
-        predictions.invalidate()
         renderComposition()
     }
 
@@ -419,7 +417,6 @@ class AeixInputMethodService : InputMethodService() {
                 // current caret before treating an older callback as an actual cursor move.
                 if (currentCaret(currentInputConnection) != expected) {
                     predictions.reset()
-                    predictions.invalidate()
                     renderComposition()
                 }
             }
@@ -535,7 +532,6 @@ class AeixInputMethodService : InputMethodService() {
         chineseMode = chinese
         candidatePageExpanded = false
         predictions.reset()
-        predictions.invalidate()
         InputLanguagePrefs.setChinese(this, chineseMode)
         if (schema in setOf(InputModePrefs.FULL_PINYIN_SCHEMA, InputModePrefs.FLYPY_SCHEMA) &&
             InputModePrefs.getSchema(this) != schema) {
@@ -573,7 +569,6 @@ class AeixInputMethodService : InputMethodService() {
     private fun enqueue(command: Command) {
         if (command is Command.InsertText || command is Command.EditText || command is Command.SelectInputMode) {
             predictions.reset()
-            predictions.invalidate()
         }
         if (command is Command.Key && command.action != KeyAction.SHIFT) {
             predictions.invalidate()
@@ -701,7 +696,6 @@ class AeixInputMethodService : InputMethodService() {
                 engineError = true
                 pending.clear()
                 predictions.reset()
-                predictions.invalidate()
                 renderComposition()
             })
             complete()
@@ -738,7 +732,6 @@ class AeixInputMethodService : InputMethodService() {
             is Command.EditText -> {
                 fun edit() {
                     predictions.reset()
-                    predictions.invalidate()
                     when (command.action) {
                         "select_all" -> {
                             editorSelectionMode = true
@@ -885,7 +878,6 @@ class AeixInputMethodService : InputMethodService() {
                         engine!!.key(RimeEngine.BACKSPACE) { accept(it) }
                     } else {
                         predictions.reset()
-                        predictions.invalidate()
                         deleteCommittedText(connection)
                         complete()
                     }
@@ -898,7 +890,6 @@ class AeixInputMethodService : InputMethodService() {
                     if (chineseMode && state?.input?.isNotEmpty() == true) engine!!.finish(true) { result ->
                         accept(result) {
                             predictions.reset()
-                            predictions.invalidate()
                         }
                     }
                     else complete()
@@ -913,7 +904,6 @@ class AeixInputMethodService : InputMethodService() {
         chineseMode = !chineseMode
         candidatePageExpanded = false
         predictions.reset()
-        predictions.invalidate()
         InputLanguagePrefs.setChinese(this, chineseMode)
         renderComposition()
     }
@@ -945,7 +935,6 @@ class AeixInputMethodService : InputMethodService() {
             if (committed) recordCommittedText(updated.commit)
             else {
                 predictions.reset()
-                predictions.invalidate()
             }
         }
         renderComposition()
