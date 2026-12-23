@@ -55,8 +55,14 @@ internal class ClipboardController(
     fun onEditorChanged(isPassword: Boolean) {
         clipboardCaptureGeneration++
         password = isPassword
-        clearQuickPaste()
-        if (password) stopTracking() else if (active) startTracking()
+        if (password) {
+            stopTracking()
+            clearQuickPaste()
+        } else if (active) {
+            // A normal editor restart can follow setText or a candidate insertion.
+            // Preserve the still-valid quick-paste offer and its existing expiry.
+            startTracking()
+        }
     }
 
     fun onViewStarted() {
