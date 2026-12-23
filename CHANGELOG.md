@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.8.31
+
+Candidate strip cleanup and arrow sizing.
+
+### Changes since v0.8.30
+
+- Removed the previous/next page buttons from the compact candidate strip; the strip remains horizontally scrollable by finger, and the expanded candidate page still provides the full Rime candidate sequence.
+- Unified the downward arrow button size between the idle toolbar and the candidate strip.
+
 ## 0.8.30
 
 Fix prediction candidate-page opening from the post-commit row.

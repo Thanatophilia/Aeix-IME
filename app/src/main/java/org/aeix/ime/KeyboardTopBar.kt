@@ -20,7 +20,6 @@ import android.widget.TextView
 internal class KeyboardTopBar(context: Context) : FrameLayout(context) {
     var onCandidate: (RimeState, Int) -> Unit = { _, _ -> }
     var onPrediction: (String, String) -> Unit = { _, _ -> }
-    var onPage: (RimeState, Boolean) -> Unit = { _, _ -> }
     var onExpandCandidates: () -> Unit = {}
     var onCollapseCandidates: () -> Unit = {}
     var onTool: (KeyboardToolPage) -> Unit = {}
@@ -34,8 +33,6 @@ internal class KeyboardTopBar(context: Context) : FrameLayout(context) {
         addView(words)
         isFocusable = false
     }
-    private val previous = pageButton("‹", "上一页候选")
-    private val next = pageButton("›", "下一页候选")
     private val moreTool = toolButton(R.drawable.ic_toolbar_more, "更多工具") { onTool(KeyboardToolPage.MORE) }
     private val emojiTool = toolButton(R.drawable.ic_toolbar_emoji, "表情") { onTool(KeyboardToolPage.EMOJI) }
     private val clipboardTool = toolButton(R.drawable.ic_toolbar_clipboard, "剪贴板") { onTool(KeyboardToolPage.CLIPBOARD) }
@@ -51,9 +48,7 @@ internal class KeyboardTopBar(context: Context) : FrameLayout(context) {
     private val candidateRow = LinearLayout(context).apply {
         orientation = LinearLayout.HORIZONTAL
         contentDescription = "Aeix candidates"
-        addView(previous, LinearLayout.LayoutParams(dp(36), LayoutParams.MATCH_PARENT))
         addView(scroller, LinearLayout.LayoutParams(0, LayoutParams.MATCH_PARENT, 1f))
-        addView(next, LinearLayout.LayoutParams(dp(36), LayoutParams.MATCH_PARENT))
         addView(expand, LinearLayout.LayoutParams(dp(40), LayoutParams.MATCH_PARENT))
     }
     private val toolbar = LinearLayout(context).apply {
@@ -68,7 +63,7 @@ internal class KeyboardTopBar(context: Context) : FrameLayout(context) {
             LinearLayout.LayoutParams(0, LayoutParams.MATCH_PARENT, 1f))
         addView(textEditTool, LinearLayout.LayoutParams(0, LayoutParams.MATCH_PARENT, 1f))
         addView(toolButton(R.drawable.ic_toolbar_hide, "收起键盘") { onHideKeyboard() },
-            LinearLayout.LayoutParams(dp(44), LayoutParams.MATCH_PARENT))
+            LinearLayout.LayoutParams(dp(40), LayoutParams.MATCH_PARENT))
     }
     private val quickPastePreview = TextView(context).apply {
         textSize = 14f
@@ -296,10 +291,6 @@ internal class KeyboardTopBar(context: Context) : FrameLayout(context) {
             }
             scroller.scrollTo(0, 0)
         }
-        previous.visibility = if (composing && !expanded && state!!.page > 0) VISIBLE else GONE
-        next.visibility = if (composing && !expanded && state!!.candidates.isNotEmpty() && !state.lastPage) VISIBLE else GONE
-        previous.setOnClickListener { if (composing && state != null) onPage(state, false) }
-        next.setOnClickListener { if (composing && state != null) onPage(state, true) }
         expand.visibility = if (showingPredictions ||
             (composing && (expanded || (state!!.input.isNotEmpty() && state.candidates.isNotEmpty())))) VISIBLE else GONE
         expand.contentDescription = if (expanded) "收起候选页" else "展开候选页"
@@ -323,8 +314,6 @@ internal class KeyboardTopBar(context: Context) : FrameLayout(context) {
         val textSize = minOf(18 * resources.displayMetrics.scaledDensity, height * .7f)
         for (i in 0 until words.childCount) (words.getChildAt(i) as TextView)
             .setTextSize(TypedValue.COMPLEX_UNIT_PX, textSize)
-        previous.setTextSize(TypedValue.COMPLEX_UNIT_PX, textSize)
-        next.setTextSize(TypedValue.COMPLEX_UNIT_PX, textSize)
         super.onMeasure(widthMeasureSpec, heightMeasureSpec)
     }
 
@@ -338,10 +327,6 @@ internal class KeyboardTopBar(context: Context) : FrameLayout(context) {
         isFocusable = false
         setTextColor(Color.BLACK)
         background = selectableBackground()
-    }
-    private fun pageButton(label: String, description: String) = word(label).apply {
-        contentDescription = description
-        setPadding(0, 0, 0, 0)
     }
     private fun toolButton(icon: Int, description: String, action: () -> Unit) = ImageButton(context).apply {
         contentDescription = description

@@ -544,8 +544,8 @@ class KeyboardDeviceTest {
         val originalFirst = device.wait(Until.findObject(By.descStartsWith("候选 1 ")), 5000)
         assertNotNull(originalFirst)
         val originalCandidate = originalFirst!!.text
-        val nextPage = device.wait(Until.findObject(By.desc("下一页候选")), 5000)
-        assertNotNull("Candidate page button is missing", nextPage)
+        assertFalse("Candidate strip must not show page buttons",
+            device.hasObject(By.desc("下一页候选")) || device.hasObject(By.desc("上一页候选")))
         device.findObject(By.desc("展开候选页")).click()
         val expandedList = device.wait(Until.findObject(By.desc("Aeix expanded candidates")), 5000)
         assertNotNull("Expanded candidates must use an accessible scrolling list", expandedList)

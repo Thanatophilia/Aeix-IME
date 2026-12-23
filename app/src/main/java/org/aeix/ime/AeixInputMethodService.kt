@@ -70,7 +70,6 @@ class AeixInputMethodService : InputMethodService() {
     private sealed interface Command {
         data class Key(val action: KeyAction, val text: String) : Command
         data class Select(val displayed: RimeState, val index: Int) : Command
-        data class Page(val displayed: RimeState, val next: Boolean) : Command
         data class SelectExpanded(val displayed: RimeState, val index: Int) : Command
         data class SelectPinyin(val displayed: RimeState, val choice: RimePinyinChoice) : Command
         data class LoadCandidates(val displayed: RimeState, val offset: Int, val limit: Int) : Command
@@ -226,7 +225,6 @@ class AeixInputMethodService : InputMethodService() {
             topBar = it
             it.onCandidate = { displayed, index -> enqueue(Command.Select(displayed, index)) }
             it.onPrediction = { context, candidate -> enqueue(Command.SelectPrediction(context, candidate)) }
-            it.onPage = { displayed, next -> enqueue(Command.Page(displayed, next)) }
             it.onExpandCandidates = {
                 val hasRimeCandidates = state?.input?.isNotEmpty() == true && state?.candidates?.isNotEmpty() == true
                 val hasPredictions = state?.input.isNullOrEmpty() && chineseMode &&
@@ -1079,10 +1077,6 @@ class AeixInputMethodService : InputMethodService() {
             is Command.Select -> {
                 if (command.displayed !== state) complete()
                 else engine!!.select(command.index) { accept(it) }
-            }
-            is Command.Page -> {
-                if (command.displayed !== state) complete()
-                else engine!!.key(if (command.next) RimeEngine.PAGE_DOWN else RimeEngine.PAGE_UP) { accept(it) }
             }
             is Command.SelectExpanded -> {
                 if (command.displayed !== state) complete()

@@ -16,14 +16,14 @@ Build an Android input method with an independent, customizable keyboard fronten
 - Keep the idle toolbar and active candidate row in the same permanent top-bar slot. The preedit remains a separate floating popup above that area.
 - Validate behavior on real Android IME windows, in portrait and landscape, with gesture and three-button navigation.
 
-## Current baseline: v0.8.30
+## Current baseline: v0.8.31
 
-The main branch contains the v0.8.30 development build (versionCode 72), fixing the top-bar expand callback for the post-commit prediction row; v0.8.28 (versionCode 70) is the latest published release. The current implementation redesigns the expanded candidate page as a scrollable browser over Rime's full candidate sequence.
+The main branch contains the v0.8.31 development build (versionCode 73), removing compact candidate page buttons in favor of finger scrolling and unifying the toolbar/candidate arrow button size; v0.8.30 (versionCode 72) is the latest published release. The current implementation redesigns the expanded candidate page as a scrollable browser over Rime's full candidate sequence.
 
 - Android IME frontend with a Canvas QWERTY keyboard: letters, Shift, Backspace, symbols, comma, language switch, Space, period, and Enter.
 - Shift supports one-shot uppercase and double-tap caps lock. Backspace repeats while held and stops on release, slide-off, cancellation, or keyboard dismissal.
 - Tap the language key to switch English/Chinese; long-press it to open Android's input-method picker.
-- Offline full pinyin and Xiaohe double pinyin through bundled librime and a simplified-Chinese dictionary, with a shared candidate/toolbar slot, candidate paging, and a floating pinyin preedit.
+- Offline full pinyin and Xiaohe double pinyin through bundled librime and a simplified-Chinese dictionary, with a shared candidate/toolbar slot, a horizontally scrollable candidate strip, an expanded full candidate browser, and a floating pinyin preedit.
 - The preedit popup grows with typed letters, shrinks when deleted, and is capped at the available keyboard width. It does not contribute to keyboard height or resize the app.
 - Keyboard height defaults to 34% in portrait and 59% in landscape, following the owner's real-device testing. The separate launcher sliders allow 20%–50% in portrait and 20%–70% in landscape. Portrait and landscape heights are stored separately. System navigation insets and adjustable bottom spacing are handled outside the keyboard-height budget.
 - Android 35 emulator checks cover offline operation, portrait/landscape, gesture/three-button navigation, keyboard geometry, and preedit resizing.
@@ -33,6 +33,10 @@ The main branch contains the v0.8.30 development build (versionCode 72), fixing 
 - The idle toolbar has Aeix's own set of Emoji, clipboard, input mode, text editing, secondary menu, and hide-keyboard actions. The secondary menu contains settings and layout editing.
 - Emoji data is bundled and offline. Recent emoji are local preferences. Clipboard text persists in an app-private history with configurable limits, quick paste, and JSON backup/restore. Password editors and Android-marked sensitive clips are not saved.
 - Tool panels occupy the existing key area and retain editor focus and geometry. Inserting text and changing input mode are serialized with active Rime composition.
+
+## v0.8.31: compact candidate strip and arrow sizing
+
+The development build is v0.8.31 / versionCode 73. Removed the left/right page buttons from the compact candidate strip, keeping horizontal finger scrolling and the expanded full candidate page. Unified the downward arrow button size between the idle toolbar and the candidate strip.
 
 ## v0.8.30: prediction page opening fix
 
@@ -201,7 +205,7 @@ The toolbar remains visible while tools are open, including during composition. 
 
 ## Completed in v0.7.2: tool drawers and separate toolbar/candidate controls
 
-Tools open by sliding down into the existing key area and close by sliding up, using the candidate drawer's 240 ms timing. Top-bar, keyboard-height and host-editor bounds stay fixed, and controls below moving panels cannot receive accidental key presses. Animation cancellation and IME dismissal clear the panel state. The idle toolbar and candidate row have separate controls: the candidate row contains only candidates, paging and expansion, with no More, Emoji, clipboard, input-mode, text-editing or hide-keyboard entry. This supersedes v0.7.1's tools-during-composition behavior. Composition hides tools; commit or empty input restores the toolbar.
+Tools open by sliding down into the existing key area and close by sliding up, using the candidate drawer's 240 ms timing. Top-bar, keyboard-height and host-editor bounds stay fixed, and controls below moving panels cannot receive accidental key presses. Animation cancellation and IME dismissal clear the panel state. The idle toolbar and candidate row have separate controls: the candidate row contains only candidates, horizontal finger scrolling and expansion, with no More, Emoji, clipboard, input-mode, text-editing, hide-keyboard entry, or left/right page buttons. This supersedes v0.7.1's tools-during-composition behavior. Composition hides tools; commit or empty input restores the toolbar.
 
 ## Completed in v0.7.3: wider landscape height range
 
