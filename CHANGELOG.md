@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.8.34
+
+Backspace clears the compact post-commit prediction row first.
+
+### Changes since 0.8.33
+
+- When post-commit predictions are visible, the first Backspace restores the toolbar without deleting committed editor text.
+- Holding Backspace to dismiss predictions does not repeat into committed text; expanded candidate-page Backspace keeps its existing behavior.
+- Add Android device regression coverage for prediction dismissal and committed-text preservation.
+
 ## 0.8.33
 
 Final service-state and long-press interaction fixes.

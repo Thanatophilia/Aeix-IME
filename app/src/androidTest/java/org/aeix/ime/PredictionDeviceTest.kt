@@ -213,18 +213,32 @@ class PredictionDeviceTest {
             awaitText("我们你好")
             assertNotNull(prediction("吗"))
             screenshot("prediction-after-nihao")
+            val predictionBackspace = device.findObject(By.desc("Aeix keyboard")).visibleBounds
+            val predictionBackspaceX = (predictionBackspace.left + predictionBackspace.width() * .925f).toInt()
+            val predictionBackspaceY = (predictionBackspace.top + predictionBackspace.height() * .625f).toInt()
+            device.swipe(predictionBackspaceX, predictionBackspaceY, predictionBackspaceX, predictionBackspaceY, 900)
+            awaitText("我们你好")
+            noPredictions()
+            assertTrue("Backspace must restore the toolbar after clearing predictions",
+                device.hasObject(By.desc("Aeix toolbar")))
+
+            setText("")
+            type("nihao")
+            chooseFirst("你好")
+            awaitText("你好")
+            assertNotNull(prediction("吗"))
             // Backspace removes pinyin first; the committed context survives that edit.
             type("n")
             noPredictions()
             val deleteKeys = device.findObject(By.desc("Aeix keyboard")).visibleBounds
             device.click((deleteKeys.left + deleteKeys.width() * .925f).toInt(),
                 (deleteKeys.top + deleteKeys.height() * .625f).toInt())
-            awaitText("我们你好")
+            awaitText("你好")
             assertNotNull(prediction("吗"))
             // With no pinyin left, deleting a committed character clears the chain.
             device.click((deleteKeys.left + deleteKeys.width() * .925f).toInt(),
                 (deleteKeys.top + deleteKeys.height() * .625f).toInt())
-            awaitText("我们你")
+            awaitText("你")
             noPredictions()
             setText("")
             type("nihao")

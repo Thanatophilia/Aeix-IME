@@ -4,7 +4,7 @@ An offline Android input method with a Canvas QWERTY keyboard, official librime 
 
 ## Release status
 
-- Development baseline: **0.8.33** (versionCode 75).
+- Development baseline: **0.8.34** (versionCode 76).
 - Latest published release: **v0.8.30**.
 - A tag-based workflow runs the Android 35 IME checks, then publishes signed APK and AAB artifacts.
 
