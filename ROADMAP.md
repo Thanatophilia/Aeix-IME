@@ -16,9 +16,9 @@ Build an Android input method with an independent, customizable keyboard fronten
 - Keep the idle toolbar and active candidate row in the same permanent top-bar slot. The preedit remains a separate floating popup above that area.
 - Validate behavior on real Android IME windows, in portrait and landscape, with gesture and three-button navigation.
 
-## Current baseline: v0.8.32
+## Current baseline: v0.8.33
 
-The v0.8.32 development build (versionCode 74) moves prediction and clipboard management into dedicated controllers, respects editor restrictions on personalized learning, and guards callbacks across editor and model changes. v0.8.30 (versionCode 72) is the latest published release. The current implementation redesigns the expanded candidate page as a scrollable browser over Rime's full candidate sequence.
+The v0.8.33 development build (versionCode 75) completes the service-state extraction and editor learning-policy work, preserves quick-paste state across normal editor restarts, and anchors long-press selection when menus are clamped to screen edges. v0.8.30 (versionCode 72) is the latest published release. The current implementation redesigns the expanded candidate page as a scrollable browser over Rime's full candidate sequence.
 
 - Android IME frontend with a Canvas QWERTY keyboard: letters, Shift, Backspace, symbols, comma, language switch, Space, period, and Enter.
 - Shift supports one-shot uppercase and double-tap caps lock. Backspace repeats while held and stops on release, slide-off, cancellation, or keyboard dismissal.

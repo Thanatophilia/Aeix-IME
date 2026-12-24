@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.8.33
+
+Final service-state and long-press interaction fixes.
+
+### Changes since 0.8.32
+
+- Preserve quick-paste offers and their expiry across normal editor restarts while clearing them for password editors.
+- Anchor long-press selection to the original touch position when menus are shifted to fit near screen edges.
+- Add regression coverage for quick-paste persistence and clamped long-press menus.
+
 ## 0.8.32
 
 Editor privacy and service state management.
