@@ -1268,14 +1268,14 @@ class KeyboardDeviceTest {
                 val anchorCenter = choices[anchorPosition].exactCenterX()
                 val step = kotlin.math.abs(choices[nextPosition].exactCenterX() - anchorCenter)
                 val direction = if (nextPosition > anchorPosition) 1f else -1f
-                selectQSlowX = anchorCenter + direction * step * stayBeforeFraction - keyboardBounds.left
-                selectQEarlyX = anchorCenter + direction * step * switchAfterFraction - keyboardBounds.left
-                selectQSecondSlowX = anchorCenter + direction * step * stayBeforeSecondFraction - keyboardBounds.left
-                selectQSecondEarlyX = anchorCenter + direction * step * switchAfterSecondFraction - keyboardBounds.left
+                selectQSlowX = geometry.tipX + direction * step * stayBeforeFraction - keyboardBounds.left
+                selectQEarlyX = geometry.tipX + direction * step * switchAfterFraction - keyboardBounds.left
+                selectQSecondSlowX = geometry.tipX + direction * step * stayBeforeSecondFraction - keyboardBounds.left
+                selectQSecondEarlyX = geometry.tipX + direction * step * switchAfterSecondFraction - keyboardBounds.left
                 qNextChoice = key!!.keyPreviewAnchor()!!.choices[geometry.choiceIndices[nextPosition]]
                 qLastChoice = key!!.keyPreviewAnchor()!!.choices[geometry.choiceIndices.last()]
                 val sensitivity = LongPressSelectionPrefs.sensitivityMultiplier(target)
-                selectQUpperX = anchorCenter + (choices[2].exactCenterX() - anchorCenter) / sensitivity - keyboardBounds.left
+                selectQUpperX = geometry.tipX + (choices[2].exactCenterX() - anchorCenter) / sensitivity - keyboardBounds.left
             }
             assertPreviewPopupAboveKeyboard(keyboardBounds, keyboardBounds.left + localX.toInt())
             screenshot(name)
@@ -1327,11 +1327,11 @@ class KeyboardDeviceTest {
                 val nextPosition = anchorPosition - 1
                 val anchorCenter = geometry.choiceBounds[anchorPosition].exactCenterX()
                 val step = kotlin.math.abs(geometry.choiceBounds[nextPosition].exactCenterX() - anchorCenter)
-                selectPSlowX = anchorCenter - step * stayBeforeFraction - keyboardBounds.left
-                selectPEarlyX = anchorCenter - step * switchAfterFraction - keyboardBounds.left
-                selectPSecondSlowX = anchorCenter - step * stayBeforeSecondFraction - keyboardBounds.left
-                selectPSecondEarlyX = anchorCenter - step * switchAfterSecondFraction - keyboardBounds.left
-                selectPUpperX = anchorCenter - step / LongPressSelectionPrefs.sensitivityMultiplier(target) - keyboardBounds.left
+                selectPSlowX = geometry.tipX - step * stayBeforeFraction - keyboardBounds.left
+                selectPEarlyX = geometry.tipX - step * switchAfterFraction - keyboardBounds.left
+                selectPSecondSlowX = geometry.tipX - step * stayBeforeSecondFraction - keyboardBounds.left
+                selectPSecondEarlyX = geometry.tipX - step * switchAfterSecondFraction - keyboardBounds.left
+                selectPUpperX = geometry.tipX - step / LongPressSelectionPrefs.sensitivityMultiplier(target) - keyboardBounds.left
             }
             assertPreviewPopupAboveKeyboard(keyboardBounds, keyboardBounds.left + pX.toInt())
             instrumentation.runOnMainSync {
@@ -1628,7 +1628,17 @@ class KeyboardDeviceTest {
                 val anchorPosition = geometry.choiceIndices.indexOf(key!!.keyPreviewAnchor()!!.anchorIndex)
                 val anchorCenter = geometry.choiceBounds[anchorPosition].exactCenterX()
                 val distance = geometry.choiceBounds[position].exactCenterX() - anchorCenter
-                selectedX = anchorCenter + distance / LongPressSelectionPrefs.sensitivityMultiplier(instrumentation.targetContext) - bounds.left
+                selectedX = geometry.tipX + distance / LongPressSelectionPrefs.sensitivityMultiplier(instrumentation.targetContext) - bounds.left
+            }
+            val originalGeometry = area!!.keyPreviewGeometry!!
+            for (jitter in listOf(0f, 1f, -1f, 2f, -2f, 0f)) {
+                dispatch(MotionEvent.ACTION_MOVE, localX + jitter)
+                instrumentation.runOnMainSync {
+                    assertEquals("Holding $letter with small touch jitter must keep its corner symbol",
+                        expected.first(), key!!.keyPreviewLabel)
+                    assertEquals("Menu selection must not move the popup window", originalGeometry.bounds,
+                        area!!.keyPreviewGeometry!!.bounds)
+                }
             }
             assertEditor(before)
             dispatch(MotionEvent.ACTION_MOVE, selectedX)
@@ -1764,6 +1774,7 @@ class KeyboardDeviceTest {
         val originalSchema = InputModePrefs.getSchema(target)
         val originalHints = InputModePrefs.getFlypyHintsEnabled(target)
         val originalContents = KeyboardLayoutPrefs.loadContents(target)
+        val originalSensitivity = LongPressSelectionPrefs.getSensitivityTenths(target)
         try {
             instrumentation.runOnMainSync {
                 language.edit().putBoolean("chinese", false).commit()
@@ -1827,6 +1838,20 @@ class KeyboardDeviceTest {
                     assertTrue("Literal alternates finish composition", device.wait(Until.gone(By.desc("Aeix candidates")), 5000))
                 }
 
+                for (sensitivity in listOf(10, 17, 25)) {
+                    instrumentation.runOnMainSync { LongPressSelectionPrefs.setSensitivityTenths(target, sensitivity) }
+                    for (case in listOf(
+                        LiteralCase('u', listOf("7", "u", "U", "ū", "ú", "ǔ", "ù", "ü"), "7", "7"),
+                        LiteralCase('v', listOf("?", "v", "V", "ü", "ǖ", "ǘ", "ǚ", "ǜ"), "?", "?")
+                    )) {
+                        setEditorText("")
+                        selectLongPressCharacter(case.letter, case.choices, case.chosen,
+                            "$orientation-long-press-stationary-${case.letter}-$sensitivity")
+                        assertEditor(case.output)
+                    }
+                }
+                instrumentation.runOnMainSync { LongPressSelectionPrefs.setSensitivityTenths(target, originalSensitivity) }
+
                 setEditorText("")
                 instrumentation.runOnMainSync { InputModePrefs.setSchema(target, InputModePrefs.FLYPY_SCHEMA) }
                 awaitKeyboardSecondaryHint("q", "iu")
@@ -1849,6 +1874,7 @@ class KeyboardDeviceTest {
                 language.edit().putBoolean("chinese", originalChinese).commit()
                 InputModePrefs.setSchema(target, originalSchema)
                 InputModePrefs.setFlypyHintsEnabled(target, originalHints)
+                LongPressSelectionPrefs.setSensitivityTenths(target, originalSensitivity)
             }
             device.setOrientationNatural()
             device.unfreezeRotation()

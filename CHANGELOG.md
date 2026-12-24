@@ -6,6 +6,7 @@ Editor privacy and service state management.
 
 ### Changes since 0.8.31
 
+- Keep U/V and other long-press menus on their default symbol while the finger stays still or jitters slightly. Selection now follows displacement from the key's touch origin even when a wide menu is shifted to fit the screen.
 - Respect Android's no-personalized-learning editor flag: skip both personal prediction queries and learning while keeping ordinary offline predictions available. Editors requesting no suggestions skip post-commit predictions and personal learning.
 - Move prediction model loading, preference listeners, query state and personal-data writes into a dedicated controller; move clipboard tracking, quick-paste expiry and capture retries into another controller.
 - Keep prediction requests distinct across editor changes and repeated contexts, reject results from old models or preferences, cancel obsolete clipboard callbacks, and prevent schema-switch callbacks from restoring an old editor's composition.

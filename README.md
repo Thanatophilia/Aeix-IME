@@ -32,6 +32,8 @@ The engine and its full dictionary ship in the APK. The first launch deploys the
 
 ## Space bar (0.8.25)
 
+In 0.8.32, long-press selection stays anchored to the finger's position when the menu opens. Moving a wide menu to fit the screen does not change the selection; holding U keeps 7 selected, and holding V keeps its corner symbol selected until you slide.
+
 The space bar centers its language label and icon together with a small gap and balanced padding. The wider, lighter icon is drawn as a vector, and both elements shrink together when a saved key size leaves less room. The language label switches between 中文 and English.
 
 ## Tools, keyboard and pinyin (0.8.23)

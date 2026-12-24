@@ -156,7 +156,9 @@ internal class KeyPreviewPopup(private val anchor: View) {
             else -> 0f
         }
         if (spacing <= 0f) return indices.getOrNull(anchorPosition)
-        val offset = screenX - anchorCenter
+        // Keyboard touch coordinates are rebased to the key tip when the menu opens.
+        // Screen-edge clamping moves the painted cells, never the gesture origin.
+        val offset = screenX - (geometry?.tipX ?: return null)
         val sensitivity = LongPressSelectionPrefs.sensitivityMultiplier(anchor.context)
         val steps = (abs(offset) / spacing * sensitivity + .5f).toInt()
         val position = (anchorPosition + if (offset < 0f) -steps else steps).coerceIn(0, choices.lastIndex)
