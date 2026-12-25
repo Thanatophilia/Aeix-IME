@@ -889,18 +889,22 @@ class AeixInputMethodService : InputMethodService() {
                 KeyAction.COMMA -> literal(if (chineseMode) "，" else ",")
                 KeyAction.PERIOD -> literal(if (chineseMode) "。" else ".")
                 KeyAction.DELETE -> {
-                    if (command.dismissPredictions) {
-                        predictions.reset()
-                        complete()
-                    } else if (chineseMode && state?.input?.isNotEmpty() == true) {
-                        engine!!.key(RimeEngine.BACKSPACE) { accept(it) }
-                    } else if (!candidatePageExpanded && predictions.candidates.isNotEmpty()) {
+                    if (command.dismissPredictions && state?.input.isNullOrEmpty() &&
+                        !candidatePageExpanded) {
                         predictions.reset()
                         complete()
                     } else {
-                        predictions.reset()
-                        deleteCommittedText(connection)
-                        complete()
+                        if (command.dismissPredictions) dismissingPredictionsOnDeletePress = false
+                        if (chineseMode && state?.input?.isNotEmpty() == true) {
+                            engine!!.key(RimeEngine.BACKSPACE) { accept(it) }
+                        } else if (!candidatePageExpanded && predictions.candidates.isNotEmpty()) {
+                            predictions.reset()
+                            complete()
+                        } else {
+                            predictions.reset()
+                            deleteCommittedText(connection)
+                            complete()
+                        }
                     }
                 }
                 KeyAction.ENTER -> {
