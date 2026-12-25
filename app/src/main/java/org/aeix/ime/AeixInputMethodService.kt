@@ -51,7 +51,11 @@ class AeixInputMethodService : InputMethodService() {
     private var processing = false
     private val main = Handler(Looper.getMainLooper())
     private sealed interface Command {
-        data class Key(val action: KeyAction, val text: String) : Command
+        data class Key(
+            val action: KeyAction,
+            val text: String,
+            val dismissPredictions: Boolean = false
+        ) : Command
         data class Select(val displayed: RimeState, val index: Int) : Command
         data class SelectExpanded(val displayed: RimeState, val index: Int) : Command
         data class SelectPinyin(val displayed: RimeState, val choice: RimePinyinChoice) : Command
@@ -486,9 +490,11 @@ class AeixInputMethodService : InputMethodService() {
 
     private fun handleKey(action: KeyAction, text: String) {
         if (action == KeyAction.DELETE && text == "repeat" && dismissingPredictionsOnDeletePress) return
+        val dismissPredictions = action == KeyAction.DELETE && text != "repeat" &&
+            !candidatePageExpanded && state?.input.isNullOrEmpty() &&
+            predictions.candidates.isNotEmpty()
         if (action == KeyAction.DELETE && text != "repeat") {
-            dismissingPredictionsOnDeletePress = !candidatePageExpanded &&
-                state?.input.isNullOrEmpty() && predictions.candidates.isNotEmpty()
+            dismissingPredictionsOnDeletePress = dismissPredictions
         }
         if (action == KeyAction.LANGUAGE && text == "picker") {
             (getSystemService(INPUT_METHOD_SERVICE) as InputMethodManager).showInputMethodPicker()
@@ -496,7 +502,7 @@ class AeixInputMethodService : InputMethodService() {
         }
         if (action == KeyAction.DELETE && text == "repeat" &&
             pending.any { it is Command.Key && it.action == KeyAction.DELETE && it.text == "repeat" }) return
-        enqueue(Command.Key(action, text))
+        enqueue(Command.Key(action, text, dismissPredictions))
     }
 
     private fun toggleToolPage(page: KeyboardToolPage) {
@@ -579,8 +585,7 @@ class AeixInputMethodService : InputMethodService() {
             predictions.reset()
         }
         if (command is Command.Key && command.action != KeyAction.SHIFT) {
-            val dismissPredictions = command.action == KeyAction.DELETE && !candidatePageExpanded &&
-                state?.input.isNullOrEmpty() && predictions.candidates.isNotEmpty()
+            val dismissPredictions = command.action == KeyAction.DELETE && command.dismissPredictions
             if (!dismissPredictions) predictions.invalidate()
             val committedDelete = command.action == KeyAction.DELETE && state?.input.isNullOrEmpty()
             if ((committedDelete && !dismissPredictions) || command.action in setOf(
@@ -884,7 +889,10 @@ class AeixInputMethodService : InputMethodService() {
                 KeyAction.COMMA -> literal(if (chineseMode) "，" else ",")
                 KeyAction.PERIOD -> literal(if (chineseMode) "。" else ".")
                 KeyAction.DELETE -> {
-                    if (chineseMode && state?.input?.isNotEmpty() == true) {
+                    if (command.dismissPredictions) {
+                        predictions.reset()
+                        complete()
+                    } else if (chineseMode && state?.input?.isNotEmpty() == true) {
                         engine!!.key(RimeEngine.BACKSPACE) { accept(it) }
                     } else if (!candidatePageExpanded && predictions.candidates.isNotEmpty()) {
                         predictions.reset()

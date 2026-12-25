@@ -235,7 +235,12 @@ class PredictionDeviceTest {
                 (deleteKeys.top + deleteKeys.height() * .625f).toInt())
             awaitText("你好")
             assertNotNull(prediction("吗"))
-            // With no pinyin left, deleting a committed character clears the chain.
+            // Predictions returned after removing the pinyin; Backspace dismisses them first.
+            device.click((deleteKeys.left + deleteKeys.width() * .925f).toInt(),
+                (deleteKeys.top + deleteKeys.height() * .625f).toInt())
+            noPredictions()
+            awaitText("你好")
+            // With no pinyin or prediction row left, deleting a committed character clears the chain.
             device.click((deleteKeys.left + deleteKeys.width() * .925f).toInt(),
                 (deleteKeys.top + deleteKeys.height() * .625f).toInt())
             awaitText("你")
