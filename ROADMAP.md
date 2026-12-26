@@ -16,9 +16,9 @@ Build an Android input method with an independent, customizable keyboard fronten
 - Keep the idle toolbar and active candidate row in the same permanent top-bar slot. The preedit remains a separate floating popup above that area.
 - Validate behavior on real Android IME windows, in portrait and landscape, with gesture and three-button navigation.
 
-## Current baseline: v0.8.36.1
+## Current baseline: v0.8.36.2
 
-The v0.8.36.1 development build (versionCode 79) adds system key sounds and ringer-aware haptics. See [GitHub Releases](https://github.com/Thanatophilia/Aeix-IME/releases/latest) for the latest published build.
+The v0.8.36.2 development build (versionCode 80) corrects system-setting gates and native feedback calls after both vibration and audio were absent on the owner's phone. See [GitHub Releases](https://github.com/Thanatophilia/Aeix-IME/releases/latest) for the latest published build.
 
 - Android IME frontend with a Canvas QWERTY keyboard: letters, Shift, Backspace, symbols, comma, language switch, Space, period, and Enter.
 - Shift supports one-shot uppercase and double-tap caps lock. Backspace repeats while held and stops on release, slide-off, cancellation, or keyboard dismissal.
@@ -38,6 +38,11 @@ The v0.8.36.1 development build (versionCode 79) adds system key sounds and ring
 
 - Keep the three switches independent and apply changes on the next key press. Test the four Android key sound effects, including the numeric keypad’s Space key, and suppress repeated feedback during a drag or automatic deletion.
 - On a phone, check actual haptics and audio in normal, vibrate and silent modes. Confirm that Android’s own feedback settings still take precedence and that an explicit vibration preference survives the upgrade.
+
+### v0.8.36.2 follow-up
+
+- Following the system means checking the touch-feedback and sound-effect switches independently. Use the keyboard haptic flags and app-controlled sound-effect overload, with the default system volume, as in Fcitx5.
+- Verify actual Android call parameters as well as the feedback policy. On the owner's phone, enable both app switches and test with system-following on and off; physical vibration and sound remain pending that retest.
 
 ## v0.8.36: space-bar cursor movement and optional haptics
 

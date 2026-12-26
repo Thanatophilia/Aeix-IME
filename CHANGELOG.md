@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.8.36.2
+
+- Follow Android's touch-feedback and sound-effect switches independently instead of using the ringer mode to suppress both.
+- Use keyboard haptic flags and the app-controlled sound-effect API with the system default volume, matching Fcitx5's system-feedback path. Turning off 跟随系统设置 lets the app switches request feedback directly; Android may still restrict vibration or mute audio.
+- Cover the actual View haptic parameters and sound volume, plus live system-setting changes and independent app switches.
+
 ## 0.8.36.1
 
 - Group key vibration, key sounds and ringer-mode following under 声音与触感. Vibration now defaults to on unless you explicitly disabled it. Sounds default to off.

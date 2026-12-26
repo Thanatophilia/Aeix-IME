@@ -3,8 +3,11 @@ package org.aeix.ime
 import android.content.Context
 import android.media.AudioManager
 import android.os.SystemClock
+import android.provider.Settings
+import android.view.HapticFeedbackConstants
 import android.view.InputDevice
 import android.view.MotionEvent
+import android.view.View
 import android.widget.Switch
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -14,6 +17,36 @@ import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 class KeyboardTouchOrderDeviceTest {
+    @Suppress("DEPRECATION")
+    @Test fun systemFeedbackUsesKeyboardFlagsAndDefaultVolumeEvenWhenTheViewDisablesHaptics() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        instrumentation.runOnMainSync {
+            val context = instrumentation.targetContext
+            val calls = mutableListOf<Pair<Int, Int>>()
+            val effects = mutableListOf<Pair<Int, Float>>()
+            val view = object : View(context) {
+                override fun performHapticFeedback(feedbackConstant: Int, flags: Int): Boolean {
+                    calls.add(feedbackConstant to flags)
+                    return false
+                }
+            }.apply { isHapticFeedbackEnabled = false }
+            val feedback = KeyFeedback.forView(view) { effect, volume -> effects.add(effect to volume) }
+            val space = KeySpec("␣", KeyAction.SPACE)
+            feedback.press(space, true, true, false)
+            assertEquals(listOf(HapticFeedbackConstants.KEYBOARD_TAP to
+                (HapticFeedbackConstants.FLAG_IGNORE_VIEW_SETTING or HapticFeedbackConstants.FLAG_IGNORE_GLOBAL_SETTING)), calls)
+            assertEquals(listOf(AudioManager.FX_KEYPRESS_SPACEBAR to -1f), effects)
+            calls.clear()
+            effects.clear()
+            feedback.press(space, true, true, true)
+            val hapticsEnabled = Settings.System.getInt(context.contentResolver, Settings.System.HAPTIC_FEEDBACK_ENABLED, 0) == 1
+            val soundsEnabled = Settings.System.getInt(context.contentResolver, Settings.System.SOUND_EFFECTS_ENABLED, 0) == 1
+            assertEquals(if (hapticsEnabled) listOf(HapticFeedbackConstants.KEYBOARD_TAP to
+                HapticFeedbackConstants.FLAG_IGNORE_VIEW_SETTING) else emptyList(), calls)
+            assertEquals(if (soundsEnabled) listOf(AudioManager.FX_KEYPRESS_SPACEBAR to -1f) else emptyList(), effects)
+        }
+    }
+
     @Test fun feedbackSwitchesPersistAndAffectAnExistingKeyboardImmediately() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         instrumentation.runOnMainSync {
@@ -27,10 +60,12 @@ class KeyboardTouchOrderDeviceTest {
             try {
                 val keyboard = AeixKeyboardView(context)
                 keyboard.layout(0, 0, 1000, 400)
-                var mode = AudioManager.RINGER_MODE_NORMAL
+                var systemSounds = true
                 var pulses = 0
                 val sounds = mutableListOf<Int>()
-                keyboard.keyFeedback = KeyFeedback({ mode }, { pulses++ }, { sounds.add(it) })
+                val volumes = mutableListOf<Float>()
+                keyboard.keyFeedback = KeyFeedback({ true }, { systemSounds }, { pulses++ },
+                    { effect, volume -> sounds.add(effect); volumes.add(volume) })
                 fun tap(action: KeyAction) {
                     val cell = keyboard.visibleKeyCells().first { it.key.action == action }
                     val start = SystemClock.uptimeMillis()
@@ -54,7 +89,7 @@ class KeyboardTouchOrderDeviceTest {
                 controls.getValue("按键振动").toggle()
                 controls.getValue("按键音效").toggle()
                 tap(KeyAction.DELETE)
-                mode = AudioManager.RINGER_MODE_SILENT
+                systemSounds = false
                 tap(KeyAction.ENTER)
                 assertEquals(listOf(AudioManager.FX_KEYPRESS_DELETE), sounds)
                 controls.getValue("跟随系统设置").toggle()
@@ -63,6 +98,7 @@ class KeyboardTouchOrderDeviceTest {
                 tap(KeyAction.TEXT)
                 assertEquals(1, pulses)
                 assertEquals(listOf(AudioManager.FX_KEYPRESS_DELETE, AudioManager.FX_KEYPRESS_RETURN), sounds)
+                assertEquals(listOf(-1f, -1f), volumes)
                 assertEquals(controls.mapValues { it.value.isChecked }, switches().mapValues { it.value.isChecked })
             } finally {
                 val restore = preferences.edit()
@@ -94,7 +130,7 @@ class KeyboardTouchOrderDeviceTest {
             keyboard.onKey = { action, _ -> keys.add(action) }
             keyboard.onSpaceDrag = { moves.add(it) }
             val sounds = mutableListOf<Int>()
-            keyboard.keyFeedback = KeyFeedback({ AudioManager.RINGER_MODE_NORMAL }, { pulses++ }, { sounds.add(it) })
+            keyboard.keyFeedback = KeyFeedback({ true }, { true }, { pulses++ }, { effect, _ -> sounds.add(effect) })
             val start = SystemClock.uptimeMillis()
             fun send(action: Int, offset: Float = 0f) {
                 val event = MotionEvent.obtain(start, SystemClock.uptimeMillis(), action, center + offset, row, 0)

@@ -11,7 +11,6 @@ import android.view.VelocityTracker
 import android.graphics.drawable.Drawable
 import android.media.AudioManager
 import android.text.InputType
-import android.view.HapticFeedbackConstants
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewConfiguration
@@ -22,11 +21,7 @@ class AeixKeyboardView(context: Context) : View(context) {
     internal var onSpaceDrag: (Int) -> Unit = {}
     private val feedbackPrefs = KeyFeedbackPrefs(context)
     private val audio = context.applicationContext.getSystemService(AudioManager::class.java)
-    internal var keyFeedback = KeyFeedback(
-        ringerMode = { audio?.ringerMode ?: AudioManager.RINGER_MODE_NORMAL },
-        vibrate = { performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP) },
-        playSound = { audio?.playSoundEffect(it) }
-    )
+    internal var keyFeedback = KeyFeedback.forView(this) { effect, volume -> audio?.playSoundEffect(effect, volume) }
     private val cursorStep = maxOf(dp(14f), ViewConfiguration.get(context).scaledTouchSlop * 1.25f)
     internal var onAlternateText: (String) -> Unit = {}
     internal var onAlternateSelectionAt: ((Float) -> Int?)? = null

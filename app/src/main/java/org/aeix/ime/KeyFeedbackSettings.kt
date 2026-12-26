@@ -16,7 +16,7 @@ internal class KeyFeedbackSettings(context: Context) : LinearLayout(context) {
         addSwitch("按键音效", prefs.sounds) { prefs.sounds = it }
         addSwitch("跟随系统设置", prefs.followSystem) { prefs.followSystem = it }
         addView(TextView(context).apply {
-            text = "开启跟随后，静音模式下不振动也不发声，振动模式下不发声。关闭后仍遵守系统触感和音效开关。"
+            text = "开启跟随后，分别遵守系统触感和触摸音效开关。关闭后由上方开关控制，仍使用系统反馈；手机音量、勿扰及系统振动限制仍可能影响效果。"
             textSize = 14f
             setTextColor(AeixUi.SECONDARY)
         })
