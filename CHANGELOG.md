@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.8.36
+
+- Slide left or right on the wide space bar to move the cursor. A swipe never inserts a space or accepts unfinished pinyin. Tap as before to select a candidate or type a space.
+- Add optional key haptics under 键盘 → 按键振动. The switch is off by default and takes effect immediately.
+
 ## 0.8.35
 
 - Keep Rime user dictionary lookups and learning out of password, no-suggestions and no-personalized-learning fields in both pinyin modes.

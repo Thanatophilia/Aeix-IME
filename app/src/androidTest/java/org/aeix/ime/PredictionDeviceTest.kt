@@ -106,6 +106,25 @@ class PredictionDeviceTest {
             (keys.top + keys.height() * .875f).toInt())
     }
 
+    private fun slideSpace(distanceDp: Int) {
+        val keys = device.wait(Until.findObject(By.desc("Aeix keyboard")), 10000)!!.visibleBounds
+        val start = keys.centerX()
+        val row = (keys.top + keys.height() * .875f).toInt()
+        val end = start + (target.resources.displayMetrics.density * distanceDp).toInt()
+        assertTrue(device.swipe(start, row, end, row, 12))
+        device.waitForIdle()
+    }
+
+    private fun awaitCaret(position: Int) {
+        await("Space swipe must move the caret to $position") {
+            var matched = false
+            instrumentation.runOnMainSync {
+                matched = editor().selectionStart == position && editor().selectionEnd == position
+            }
+            matched
+        }
+    }
+
     private fun chooseFirst(text: String) {
         await("Missing pinyin candidate " + text, 90000) {
             try {
@@ -294,6 +313,24 @@ class PredictionDeviceTest {
             tapBottom(.5f)
             awaitText("我 ")
             noPredictions()
+
+            setText("")
+            type("nihao")
+            awaitText("nihao")
+            assertTrue(device.wait(Until.hasObject(By.desc("候选 1 你好")), 5000))
+            slideSpace(-20)
+            awaitText("nihao")
+            awaitCaret(5)
+            assertTrue("Swiping must not accept the composition", device.hasObject(By.desc("候选 1 你好")))
+            tapBottom(.5f)
+            awaitText("你好")
+            assertNotNull(prediction("吗"))
+            slideSpace(-20)
+            awaitCaret(1)
+            noPredictions()
+            slideSpace(20)
+            awaitCaret(2)
+            awaitText("你好")
 
             setText("")
             InputModePrefs.setSchema(target, InputModePrefs.FLYPY_SCHEMA)

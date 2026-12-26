@@ -11,6 +11,60 @@ import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 class KeyboardTouchOrderDeviceTest {
+    @Test fun spaceDragConsumesReleaseAndHapticsFollowLiveSettings() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        instrumentation.runOnMainSync {
+            val context = instrumentation.targetContext
+            val feedback = KeyFeedbackPrefs(context)
+            val previous = feedback.enabled
+            val keyboard = AeixKeyboardView(context)
+            keyboard.layout(0, 0, 1000, 400)
+            val space = keyboard.visibleKeyCells().single { it.key.action == KeyAction.SPACE }
+            val center = (space.left + space.right) / 2f
+            val row = (space.top + space.bottom) / 2f
+            val distance = context.resources.displayMetrics.density * 34f
+            val keys = mutableListOf<KeyAction>()
+            val moves = mutableListOf<Int>()
+            var pulses = 0
+            keyboard.onKey = { action, _ -> keys.add(action) }
+            keyboard.onSpaceDrag = { moves.add(it) }
+            keyboard.onKeyHaptic = { pulses++ }
+            val start = SystemClock.uptimeMillis()
+            fun send(action: Int, offset: Float = 0f) {
+                val event = MotionEvent.obtain(start, SystemClock.uptimeMillis(), action, center + offset, row, 0)
+                try { keyboard.onTouchEvent(event) } finally { event.recycle() }
+            }
+            try {
+                feedback.enabled = false
+                send(MotionEvent.ACTION_DOWN)
+                send(MotionEvent.ACTION_UP, 2f)
+                assertEquals(listOf(KeyAction.SPACE), keys)
+                assertEquals(0, pulses)
+                feedback.enabled = true
+                send(MotionEvent.ACTION_DOWN)
+                send(MotionEvent.ACTION_MOVE, -distance)
+                send(MotionEvent.ACTION_MOVE, -distance)
+                send(MotionEvent.ACTION_UP)
+                assertEquals(listOf(-2, 2), moves)
+                assertEquals(1, pulses)
+                feedback.enabled = false
+                send(MotionEvent.ACTION_DOWN)
+                send(MotionEvent.ACTION_UP, distance)
+                send(MotionEvent.ACTION_DOWN)
+                send(MotionEvent.ACTION_CANCEL)
+                send(MotionEvent.ACTION_UP, distance)
+                send(MotionEvent.ACTION_DOWN)
+                keyboard.resetForEditor("完成")
+                send(MotionEvent.ACTION_UP, distance)
+                assertEquals(listOf(-2, 2, 2), moves)
+                assertEquals(listOf(KeyAction.SPACE), keys)
+                assertEquals(1, pulses)
+            } finally {
+                feedback.enabled = previous
+            }
+        }
+    }
+
     @Test fun overlappingLettersFollowPressOrderAndRespectCancellation() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         instrumentation.runOnMainSync {

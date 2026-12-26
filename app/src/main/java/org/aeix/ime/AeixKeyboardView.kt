@@ -10,6 +10,7 @@ import android.widget.OverScroller
 import android.view.VelocityTracker
 import android.graphics.drawable.Drawable
 import android.text.InputType
+import android.view.HapticFeedbackConstants
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewConfiguration
@@ -17,6 +18,10 @@ import android.view.ViewConfiguration
 /** One Canvas, with the same geometry used by painting and touch hit testing. */
 class AeixKeyboardView(context: Context) : View(context) {
     internal var onKey: (KeyAction, String) -> Unit = { _, _ -> }
+    internal var onSpaceDrag: (Int) -> Unit = {}
+    internal var onKeyHaptic: () -> Unit = { performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP) }
+    private val keyFeedback = KeyFeedbackPrefs(context)
+    private val cursorStep = maxOf(dp(14f), ViewConfiguration.get(context).scaledTouchSlop * 1.25f)
     internal var onAlternateText: (String) -> Unit = {}
     internal var onAlternateSelectionAt: ((Float) -> Int?)? = null
     internal var onDeleteRepeatingStopped: () -> Unit = {}
@@ -40,6 +45,7 @@ class AeixKeyboardView(context: Context) : View(context) {
     private var conflicts = KeyConflicts()
     private data class Touch(val cell: KeyCell, var consumed: Boolean = false,
         var releasedAt: Long? = null,
+        var spaceDrag: SpaceDrag? = null,
         var pageGestureConsumed: Boolean = false,
         var pageGestureKind: PageGesture = PageGesture.NONE,
         var gestureStartScroll: Float = 0f,
@@ -517,6 +523,8 @@ class AeixKeyboardView(context: Context) : View(context) {
                         else -> 0f
                     }
                     touches[id] = touch
+                    if (it.key.action == KeyAction.SPACE) touch.spaceDrag = SpaceDrag(cursorStep)
+                    if (it.key.label.isNotEmpty() && keyFeedback.enabled) onKeyHaptic()
                     if (page == KeyboardPage.LETTERS && it.key.action == KeyAction.TEXT) letterPresses.addLast(touch)
                     if (it.key.action == KeyAction.TEXT &&
                         (page == KeyboardPage.LETTERS || it.key.longPressOptions != null)) {
@@ -546,6 +554,10 @@ class AeixKeyboardView(context: Context) : View(context) {
                     touches[event.getPointerId(i)]?.let { touch ->
                         touch.lastX = event.getX(i)
                         touch.lastY = event.getY(i)
+                        if (touch.spaceDrag != null) {
+                            updateSpaceDrag(touch, touch.lastX, touch.lastY)
+                            return@let
+                        }
                         if (handlePageSwipe(touch, event.getX(i), event.getY(i))) return@let
                         if (touch.alternateShown && touch.alternateOptions.size > 1) {
                             val selected = onAlternateSelectionAt?.invoke(touch.lastX - touch.alternateTouchOffsetX)
@@ -580,6 +592,7 @@ class AeixKeyboardView(context: Context) : View(context) {
                     if (touch.cell.key.action == KeyAction.DELETE && repeatingDeletePointerId == id) {
                         stopRepeatingDelete()
                     }
+                    updateSpaceDrag(touch, event.getX(index), event.getY(index))
                     val insideKey = touch.cell.contains(event.getX(index), event.getY(index))
                     if (touch.pageGestureKind == PageGesture.NUMBER_SCROLL) {
                         startScrollFling(touch, event.getPointerId(index))
@@ -619,6 +632,12 @@ class AeixKeyboardView(context: Context) : View(context) {
             }
         }
         return true
+    }
+    private fun updateSpaceDrag(touch: Touch, positionX: Float, positionY: Float) {
+        val drag = touch.spaceDrag ?: return
+        val steps = drag.move(positionX - touch.gestureX, positionY - touch.gestureY)
+        touch.consumed = drag.consumed
+        if (steps != 0) onSpaceDrag(steps)
     }
     private fun drainLetterPresses() {
         while (letterPresses.isNotEmpty()) {

@@ -158,6 +158,7 @@ class AeixInputMethodService : InputMethodService() {
             keyboard = it
             it.setKeyHintMode(InputModePrefs.getSchema(this), InputModePrefs.getFlypyHintsEnabled(this))
             it.onKey = ::handleKey
+            it.onSpaceDrag = ::moveCursorFromSpace
             it.onAlternateText = { text ->
                 // A selected lowercase letter behaves like its tap and extends Rime input.
                 // Symbols (including a literal apostrophe), accents and capitals stay literal.
@@ -489,6 +490,17 @@ class AeixInputMethodService : InputMethodService() {
         }
         keyboard?.resetForEditor(label, info.inputType)
         renderComposition()
+    }
+
+    private fun moveCursorFromSpace(steps: Int) {
+        if (!inputViewActive || processing || pending.isNotEmpty() || !state?.input.isNullOrEmpty()) return
+        val connection = currentInputConnection ?: return
+        if (predictions.context.isNotEmpty()) {
+            predictions.reset()
+            renderComposition()
+        }
+        val keyCode = if (steps < 0) KeyEvent.KEYCODE_DPAD_LEFT else KeyEvent.KEYCODE_DPAD_RIGHT
+        repeat(kotlin.math.abs(steps)) { sendEditorKey(connection, keyCode, extendSelection = false) }
     }
 
     private fun handleKey(action: KeyAction, text: String) {

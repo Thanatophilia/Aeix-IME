@@ -192,6 +192,13 @@ class KeyboardPreviewActivity : Activity() {
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
             bottomMargin = (14 * density).toInt()
         })
+        val keyFeedback = KeyFeedbackPrefs(this)
+        keyboardSettings.addView(Switch(this).apply {
+            text = "按键振动"
+            contentDescription = "按键振动"
+            isChecked = keyFeedback.enabled
+            setOnCheckedChangeListener { _, checked -> keyFeedback.enabled = checked }
+        })
         val sensitivityControl = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding((6 * density).toInt(), (10 * density).toInt(), (6 * density).toInt(), (6 * density).toInt())

@@ -16,9 +16,9 @@ Build an Android input method with an independent, customizable keyboard fronten
 - Keep the idle toolbar and active candidate row in the same permanent top-bar slot. The preedit remains a separate floating popup above that area.
 - Validate behavior on real Android IME windows, in portrait and landscape, with gesture and three-button navigation.
 
-## Current baseline: v0.8.35
+## Current baseline: v0.8.36
 
-The v0.8.35 development build (versionCode 77) scopes Rime learning to the editor and preserves press order for overlapping letter taps. See [GitHub Releases](https://github.com/Thanatophilia/Aeix-IME/releases/latest) for the latest published build.
+The v0.8.36 development build (versionCode 78) adds space-bar cursor movement and optional keyboard haptics. See [GitHub Releases](https://github.com/Thanatophilia/Aeix-IME/releases/latest) for the latest published build.
 
 - Android IME frontend with a Canvas QWERTY keyboard: letters, Shift, Backspace, symbols, comma, language switch, Space, period, and Enter.
 - Shift supports one-shot uppercase and double-tap caps lock. Backspace repeats while held and stops on release, slide-off, cancellation, or keyboard dismissal.
@@ -33,6 +33,12 @@ The v0.8.35 development build (versionCode 77) scopes Rime learning to the edito
 - The idle toolbar has Aeix's own set of Emoji, clipboard, input mode, text editing, secondary menu, and hide-keyboard actions. The secondary menu contains settings and layout editing.
 - Emoji data is bundled and offline. Recent emoji are local preferences. Clipboard text persists in an app-private history with configurable limits, quick paste, and JSON backup/restore. Password editors and Android-marked sensitive clips are not saved.
 - Tool panels occupy the existing key area and retain editor focus and geometry. Inserting text and changing input mode are serialized with active Rime composition.
+
+## v0.8.36: space-bar cursor movement and optional haptics
+
+- Move the caret with the editor’s native left/right actions after a deliberate horizontal drag. Keep the tap path unchanged. Never commit a space or a pinyin candidate on release after a drag.
+- Exercise tap jitter, direction changes, vertical cancellation, editor switches, unfinished pinyin and post-commit predictions. Check haptic requests with the setting both on and off.
+- On a physical device, check cursor speed, selection behavior, emoji and terminal movement, and actual feedback with system haptics both enabled and disabled.
 
 ## v0.8.35: editor privacy and overlapping keys
 
