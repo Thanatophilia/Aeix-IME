@@ -6,6 +6,7 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.view.View
 import android.view.ViewGroup
+import android.view.ViewTreeObserver
 import android.view.WindowInsets
 import android.view.WindowManager
 import android.view.MotionEvent
@@ -28,6 +29,8 @@ import org.junit.Assert.*
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.io.File
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 
 private class TerminalTestEditText(context: Context) : EditText(context) {
     var inputTypeOverride: Int? = null
@@ -1067,51 +1070,47 @@ class KeyboardDeviceTest {
 
     /** Observe intermediate reveal frames and make sure long press never moves/resizes its popup. */
     private fun assertChoiceRevealKeepsWindowStill(expectedBounds: Rect, evidenceName: String) {
-        val deadline = android.os.SystemClock.uptimeMillis() +
-            android.view.ViewConfiguration.getLongPressTimeout() + 500L
-        var sawIntermediateFrame = false
-        var savedIntermediateFrame = false
-        var maxSampledFraction = 0f
-        var lastBounds: Rect? = null
-        saveChoiceRevealFrame("$evidenceName-before")
-        while (!sawIntermediateFrame && android.os.SystemClock.uptimeMillis() < deadline) {
-            var fraction = 0f
-            instrumentation.runOnMainSync {
-                val area = WindowInspector.getGlobalWindowViews().firstNotNullOfOrNull { root ->
-                    findView(root) { it is InputAreaView && it.isShown }
-                } as? InputAreaView ?: error("The IME input area is missing during the reveal")
-                lastBounds = area.keyPreviewGeometry?.bounds?.let { Rect(it) }
-                val bubble = findVisiblePreviewBubble()
-                fraction = bubble?.revealFraction ?: 0f
-                maxSampledFraction = maxOf(maxSampledFraction, fraction)
-                if (fraction > .05f && fraction < .98f && bubble != null) {
-                    saveChoiceRevealFrameOnMain("$evidenceName-reveal")
-                    savedIntermediateFrame = true
-                }
-            }
-            assertEquals("The popup window must stay fixed while its contents reveal",
-                expectedBounds, lastBounds)
-            sawIntermediateFrame = fraction > .05f && fraction < .98f
-            if (!sawIntermediateFrame) android.os.SystemClock.sleep(12)
-        }
-        assertTrue("The bubble should render an intermediate reveal frame",
-            sawIntermediateFrame && savedIntermediateFrame && maxSampledFraction > .05f)
-
-        val settleDeadline = android.os.SystemClock.uptimeMillis() + 500L
-        var fraction = 0f
-        while (fraction < .999f && android.os.SystemClock.uptimeMillis() < settleDeadline) {
-            instrumentation.runOnMainSync { fraction = findPreviewBubble()?.revealFraction ?: 0f }
-            if (fraction < .999f) android.os.SystemClock.sleep(12)
-        }
-        assertTrue("The reveal should settle at its final frame", fraction >= .999f)
+        val settled = CountDownLatch(1)
+        val frames = linkedMapOf<String, RevealFrame>()
+        val fractions = mutableListOf<Float>()
+        var boundsStayedFixed = true
+        lateinit var observer: ViewTreeObserver
+        lateinit var listener: ViewTreeObserver.OnPreDrawListener
         instrumentation.runOnMainSync {
             val area = WindowInspector.getGlobalWindowViews().firstNotNullOfOrNull { root ->
                 findView(root) { it is InputAreaView && it.isShown }
-            } as? InputAreaView ?: error("The IME input area is missing after the reveal")
-            assertEquals("The final menu should occupy the same popup bounds", expectedBounds,
-                area.keyPreviewGeometry?.bounds)
+            } as? InputAreaView ?: error("The IME input area is missing during the reveal")
+            val bubble = findPreviewBubble()
+            observer = bubble.viewTreeObserver
+            listener = ViewTreeObserver.OnPreDrawListener {
+                if (area.keyPreviewGeometry?.bounds != expectedBounds) boundsStayedFixed = false
+                val fraction = bubble.revealFraction
+                fractions.add(fraction)
+                val stage = when {
+                    fraction == 0f -> "before"
+                    fraction > .05f && fraction < .98f -> "reveal"
+                    fraction >= .999f -> "open"
+                    else -> null
+                }
+                if (stage != null) frames.getOrPut(stage) { captureRevealFrame(bubble) }
+                if (stage == "open") settled.countDown()
+                true
+            }
+            observer.addOnPreDrawListener(listener)
+            bubble.invalidate()
         }
-        saveChoiceRevealFrame("$evidenceName-open")
+        try {
+            settled.await(android.view.ViewConfiguration.getLongPressTimeout() + 1000L, TimeUnit.MILLISECONDS)
+        } finally {
+            instrumentation.runOnMainSync {
+                if (observer.isAlive) observer.removeOnPreDrawListener(listener)
+            }
+        }
+        for ((stage, frame) in frames) saveChoiceRevealFrame("$evidenceName-$stage", frame)
+        assertTrue("The popup window must stay fixed throughout $evidenceName", boundsStayedFixed)
+        assertTrue("Missing initial preview for $evidenceName: $fractions", "before" in frames)
+        assertTrue("Missing intermediate reveal frame for $evidenceName: $fractions", "reveal" in frames)
+        assertTrue("The reveal must settle for $evidenceName: $fractions", "open" in frames)
     }
 
     private fun awaitChoiceMenuOpen() {
@@ -1126,12 +1125,9 @@ class KeyboardDeviceTest {
     }
 
     /** Save the actual Canvas output, cropped to the visible bubble and its pointer. */
-    private fun saveChoiceRevealFrame(stage: String) {
-        instrumentation.runOnMainSync { saveChoiceRevealFrameOnMain(stage) }
-    }
+    private data class RevealFrame(val bitmap: Bitmap, val geometry: String)
 
-    private fun saveChoiceRevealFrameOnMain(stage: String) {
-        val bubble = findPreviewBubble()
+    private fun captureRevealFrame(bubble: KeyPreviewBubbleView): RevealFrame {
         val body = bubble.paintedBodyBounds
         val padding = (4 * bubble.resources.displayMetrics.density + .5f).toInt()
         val bitmap = Bitmap.createBitmap(
@@ -1141,16 +1137,18 @@ class KeyboardDeviceTest {
         val canvas = Canvas(bitmap)
         canvas.translate(padding - body.left, 0f)
         bubble.draw(canvas)
+        val tip = bubble.tailTipOnScreen()
+        return RevealFrame(bitmap, "fraction=${bubble.revealFraction} body=$body tip=$tip")
+    }
+
+    private fun saveChoiceRevealFrame(stage: String, frame: RevealFrame) {
         val directory = File(instrumentation.targetContext.getExternalFilesDir(null), "aeix-tests")
             .apply { mkdirs() }
         File(directory, "$stage.png").outputStream().use {
-            bitmap.compress(Bitmap.CompressFormat.PNG, 100, it)
+            frame.bitmap.compress(Bitmap.CompressFormat.PNG, 100, it)
         }
-        val tip = bubble.tailTipOnScreen()
-        File(directory, "key-preview-reveal-frames.txt").appendText(
-            "$stage fraction=${bubble.revealFraction} body=$body tip=$tip\n"
-        )
-        bitmap.recycle()
+        File(directory, "key-preview-reveal-frames.txt").appendText("$stage ${frame.geometry}\n")
+        frame.bitmap.recycle()
     }
 
     private fun assertPreviewPopupAboveKeyboardOnMain(keyboardBounds: Rect, expectedTipX: Int) {
