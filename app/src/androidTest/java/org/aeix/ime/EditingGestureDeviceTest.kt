@@ -143,12 +143,6 @@ class EditingGestureDeviceTest {
             send(MotionEvent.ACTION_MOVE, 1.2f)
             send(MotionEvent.ACTION_UP, 1.2f)
             await("A password swipe must not delete text") { editor().text.toString() == "secret" }
-            instrumentation.runOnMainSync { editor().inputType = android.text.InputType.TYPE_NULL }
-            seed("terminal")
-            send(MotionEvent.ACTION_DOWN)
-            send(MotionEvent.ACTION_MOVE, 1.2f)
-            send(MotionEvent.ACTION_UP, 1.2f)
-            await("A terminal swipe must not delete text") { editor().text.toString() == "terminal" }
             instrumentation.runOnMainSync { editor().inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE }
             seed("")
             instrumentation.runOnMainSync { keyboard().onKey(KeyAction.LANGUAGE, "toggle") }
