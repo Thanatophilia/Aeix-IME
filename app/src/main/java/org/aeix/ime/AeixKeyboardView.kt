@@ -510,6 +510,7 @@ class AeixKeyboardView(context: Context) : View(context) {
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN, MotionEvent.ACTION_POINTER_DOWN -> {
                 if (event.actionMasked == MotionEvent.ACTION_POINTER_DOWN && touches.values.any { it.deleteDrag?.consumed == true }) cancelTouches()
+                if (event.actionMasked == MotionEvent.ACTION_POINTER_DOWN) touches.values.forEach { it.deleteDrag = null }
                 if (event.actionMasked == MotionEvent.ACTION_DOWN) {
                     cancelTouches()
                     stopScrollAnimations()
@@ -533,7 +534,7 @@ class AeixKeyboardView(context: Context) : View(context) {
                     }
                     touches[id] = touch
                     if (it.key.action == KeyAction.SPACE) touch.spaceDrag = SpaceDrag(cursorStep)
-                    if (it.key.action == KeyAction.DELETE) touch.deleteDrag = DeleteDrag(cursorStep)
+                    if (it.key.action == KeyAction.DELETE && touches.size == 1) touch.deleteDrag = DeleteDrag(cursorStep)
                     keyFeedback.press(it.key, feedbackPrefs.haptics, feedbackPrefs.sounds, feedbackPrefs.followSystem)
                     if (page == KeyboardPage.LETTERS && it.key.action == KeyAction.TEXT) letterPresses.addLast(touch)
                     if (it.key.action == KeyAction.TEXT &&

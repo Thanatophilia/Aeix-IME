@@ -19,6 +19,45 @@ import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 class KeyboardTouchOrderDeviceTest {
+    @Test fun anotherPointerStopsDeleteSelectionBeforeAndAfterTheDragStarts() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        instrumentation.runOnMainSync {
+            val keyboard = AeixKeyboardView(instrumentation.targetContext)
+            keyboard.layout(0, 0, 1000, 400)
+            val delete = keyboard.visibleKeyCells().first { it.key.action == KeyAction.DELETE }
+            val letter = keyboard.visibleKeyCells().first { it.key.label == "n" }
+            val counts = mutableListOf<Int>()
+            keyboard.onDeleteDrag = { counts.add(it) }
+            var downTime = 0L
+            fun send(action: Int, offset: Float, second: Boolean = false) {
+                if (action == MotionEvent.ACTION_DOWN) downTime = SystemClock.uptimeMillis()
+                val pointers = if (second) 2 else 1
+                val properties = Array(pointers) { index -> MotionEvent.PointerProperties().apply { id = index; toolType = MotionEvent.TOOL_TYPE_FINGER } }
+                val positions = Array(pointers) { index -> MotionEvent.PointerCoords().apply {
+                    val key = if (index == 0) delete else letter
+                    x = (key.left + key.right) / 2f + if (index == 0) offset else 0f
+                    y = (key.top + key.bottom) / 2f
+                } }
+                val event = MotionEvent.obtain(downTime, SystemClock.uptimeMillis(), action, pointers, properties,
+                    positions, 0, 0, 1f, 1f, 0, 0, InputDevice.SOURCE_TOUCHSCREEN, 0)
+                try { keyboard.onTouchEvent(event) } finally { event.recycle() }
+            }
+            val pointerDown = MotionEvent.ACTION_POINTER_DOWN or (1 shl MotionEvent.ACTION_POINTER_INDEX_SHIFT)
+            send(MotionEvent.ACTION_DOWN, 0f)
+            send(pointerDown, 0f, true)
+            send(MotionEvent.ACTION_MOVE, -200f, true)
+            send(MotionEvent.ACTION_CANCEL, -200f, true)
+            assertEquals(emptyList<Int>(), counts)
+            send(MotionEvent.ACTION_DOWN, 0f)
+            send(MotionEvent.ACTION_MOVE, -200f)
+            assertEquals(1, counts.size)
+            send(pointerDown, -200f, true)
+            send(MotionEvent.ACTION_MOVE, -250f, true)
+            assertEquals(1, counts.size)
+            send(MotionEvent.ACTION_CANCEL, -250f, true)
+        }
+    }
+
     @Suppress("DEPRECATION")
     @Test fun systemFeedbackUsesNativeVibrationAndDefaultVolumeEvenWhenTheViewDisablesHaptics() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
