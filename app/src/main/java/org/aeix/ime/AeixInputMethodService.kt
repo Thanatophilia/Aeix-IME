@@ -62,7 +62,7 @@ class AeixInputMethodService : InputMethodService() {
         data class SelectPinyin(val displayed: RimeState, val choice: RimePinyinChoice) : Command
         data class LoadCandidates(val displayed: RimeState, val offset: Int, val limit: Int) : Command
         data class SelectPrediction(val context: String, val candidate: String) : Command
-        data class InsertText(val text: String) : Command
+        data class InsertText(val text: String, val pairPunctuation: Boolean = false) : Command
         data class SelectInputMode(val chinese: Boolean, val schema: String) : Command
         data class EditText(val action: String, val repeat: Boolean = false) : Command
     }
@@ -71,6 +71,7 @@ class AeixInputMethodService : InputMethodService() {
     private var editorHasSelection = false
     private var editorSelectionMode = false
     private var editorSelectionEnd = -1
+    private var deleteSelection: DeleteSelection? = null
 
     private var predictionKnownSelection: Int? = null
     private var expectedPredictionSelection: Int? = null
@@ -159,11 +160,13 @@ class AeixInputMethodService : InputMethodService() {
             it.setKeyHintMode(InputModePrefs.getSchema(this), InputModePrefs.getFlypyHintsEnabled(this))
             it.onKey = ::handleKey
             it.onSpaceDrag = ::moveCursorFromSpace
+            it.onDeleteDrag = ::selectFromDeleteDrag
+            it.onDeleteDragFinished = ::finishDeleteDrag
             it.onAlternateText = { text ->
                 // A selected lowercase letter behaves like its tap and extends Rime input.
                 // Symbols (including a literal apostrophe), accents and capitals stay literal.
                 if (text.length == 1 && text[0] in 'a'..'z') handleKey(KeyAction.TEXT, text)
-                else enqueue(Command.InsertText(text))
+                else enqueue(Command.InsertText(text, pairPunctuation = true))
             }
             it.onDeleteRepeatingStopped = {
                 dismissingPredictionsOnDeletePress = false
@@ -437,6 +440,7 @@ class AeixInputMethodService : InputMethodService() {
     }
 
     private fun resetComposition() {
+        finishDeleteDrag(false)
         inputGeneration++
         pending.clear()
         processing = false
@@ -493,6 +497,7 @@ class AeixInputMethodService : InputMethodService() {
     }
 
     private fun moveCursorFromSpace(steps: Int) {
+        finishDeleteDrag(false)
         if (!inputViewActive || processing || pending.isNotEmpty() || !state?.input.isNullOrEmpty()) return
         val connection = currentInputConnection ?: return
         if (predictions.context.isNotEmpty()) {
@@ -503,7 +508,41 @@ class AeixInputMethodService : InputMethodService() {
         repeat(kotlin.math.abs(steps)) { sendEditorKey(connection, keyCode, extendSelection = false) }
     }
 
+    private fun selectFromDeleteDrag(characters: Int) {
+        if (deleteSelection == null) {
+            if (characters <= 0 || !inputViewActive || passwordEditor || terminalEditor || processing ||
+                pending.isNotEmpty() || !state?.input.isNullOrEmpty()) return
+            val connection = currentInputConnection ?: return
+            val generation = inputGeneration
+            deleteSelection = DeleteSelection({
+                if (generation != inputGeneration || currentInputConnection !== connection) null else {
+                    val extracted = connection.getExtractedText(ExtractedTextRequest().apply { hintMaxChars = 8192 }, 0)
+                    val text = extracted?.text?.toString()
+                    if (extracted == null || text == null || extracted.startOffset != 0 || extracted.partialStartOffset >= 0 ||
+                        extracted.selectionStart !in 0..text.length || extracted.selectionEnd !in 0..text.length) null
+                    else EditorSelection(text, extracted.startOffset, extracted.selectionStart, extracted.selectionEnd)
+                }
+            }, { start, end -> connection.setSelection(start, end) }, {
+                connection.commitText("", 1)
+            })
+            predictions.reset()
+            renderComposition()
+        }
+        deleteSelection?.update(characters)
+    }
+
+    private fun finishDeleteDrag(commit: Boolean) {
+        val selection = deleteSelection ?: return
+        deleteSelection = null
+        if (selection.finish(commit)) {
+            editorSelectionMode = false
+            predictions.reset()
+            renderComposition()
+        }
+    }
+
     private fun handleKey(action: KeyAction, text: String) {
+        finishDeleteDrag(false)
         if (action == KeyAction.DELETE && text == "repeat" && dismissingPredictionsOnDeletePress) return
         val dismissPredictions = action == KeyAction.DELETE && text != "repeat" &&
             !candidatePageExpanded && state?.input.isNullOrEmpty() &&
@@ -596,6 +635,7 @@ class AeixInputMethodService : InputMethodService() {
     }
 
     private fun enqueue(command: Command) {
+        finishDeleteDrag(false)
         if (command is Command.InsertText || command is Command.EditText || command is Command.SelectInputMode) {
             predictions.reset()
         }
@@ -737,10 +777,10 @@ class AeixInputMethodService : InputMethodService() {
             }
             if (chineseMode && state?.input?.isNotEmpty() == true) {
                 engine!!.finish(true) { result -> accept(result) {
-                    if (connection.commitText(text, 1)) committed()
+                    if (commitLiteral(connection, text)) committed()
                 } }
             } else {
-                if (connection.commitText(text, 1)) committed()
+                if (commitLiteral(connection, text)) committed()
                 renderComposition()
                 complete()
             }
@@ -821,15 +861,16 @@ class AeixInputMethodService : InputMethodService() {
                 } else { edit(); complete() }
             }
             is Command.InsertText -> {
+                fun insert() = if (command.pairPunctuation) commitLiteral(connection, command.text) else connection.commitText(command.text, 1)
                 if (command.text.isEmpty()) complete()
                 else if (chineseMode && state?.input?.isNotEmpty() == true) {
                     engine!!.finish(true) { result ->
                         accept(result) {
-                            if (connection.commitText(command.text, 1)) recordCommittedText(command.text)
+                            if (insert()) recordCommittedText(command.text)
                         }
                     }
                 } else {
-                    if (connection.commitText(command.text, 1)) recordCommittedText(command.text)
+                    if (insert()) recordCommittedText(command.text)
                     complete()
                 }
             }
@@ -977,6 +1018,26 @@ class AeixInputMethodService : InputMethodService() {
         renderComposition()
     }
 
+    private fun commitLiteral(connection: InputConnection, text: String): Boolean {
+        if (!PairedPunctuationPrefs(this).enabled || passwordEditor || terminalEditor) return connection.commitText(text, 1)
+        val extracted = connection.getExtractedText(ExtractedTextRequest(), 0) ?: return connection.commitText(text, 1)
+        if (extracted.partialStartOffset >= 0) return connection.commitText(text, 1)
+        val contents = extracted.text?.toString() ?: return connection.commitText(text, 1)
+        val start = minOf(extracted.selectionStart, extracted.selectionEnd)
+        val end = maxOf(extracted.selectionStart, extracted.selectionEnd)
+        if (start !in 0..contents.length || end !in start..contents.length) return connection.commitText(text, 1)
+        val edit = PairedPunctuation.plan(text, contents.substring(start, end), contents.substring(end).take(2))
+            ?: return connection.commitText(text, 1)
+        val cursor = extracted.startOffset + start + edit.cursor
+        connection.beginBatchEdit()
+        try {
+            if (edit.skip) return connection.setSelection(cursor, cursor)
+            if (!connection.commitText(edit.text, 1)) return false
+            connection.setSelection(cursor, cursor)
+            return true
+        } finally { connection.endBatchEdit() }
+    }
+
     private fun deleteCommittedText(connection: InputConnection) {
         if (terminalEditor) {
             sendEditorKey(connection, KeyEvent.KEYCODE_DEL, extendSelection = false)
@@ -984,6 +1045,10 @@ class AeixInputMethodService : InputMethodService() {
         }
         if (!connection.getSelectedText(0).isNullOrEmpty()) {
             connection.commitText("", 1)
+        } else if (!passwordEditor && PairedPunctuationPrefs(this).enabled &&
+            PairedPunctuation.isEmptyPair(connection.getTextBeforeCursor(2, 0)?.toString().orEmpty(),
+                connection.getTextAfterCursor(2, 0)?.toString().orEmpty())) {
+            connection.deleteSurroundingText(1, 1)
         } else if (Build.VERSION.SDK_INT >= 24) {
             connection.deleteSurroundingTextInCodePoints(1, 0)
         } else {

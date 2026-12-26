@@ -256,7 +256,7 @@ class KeyboardTouchOrderDeviceTest {
             send(MotionEvent.ACTION_UP, 2 to first)
             assertEquals(listOf("n"), output)
             send(MotionEvent.ACTION_DOWN, 2 to delete)
-            assertEquals(listOf("n", "delete"), output)
+            assertEquals(listOf("n"), output)
             send(MotionEvent.ACTION_UP, 2 to delete)
             assertEquals(listOf("n", "delete"), output)
         }

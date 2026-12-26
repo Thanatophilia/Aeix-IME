@@ -197,6 +197,13 @@ class KeyboardPreviewActivity : Activity() {
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
             bottomMargin = (14 * density).toInt()
         })
+        val punctuation = PairedPunctuationPrefs(this)
+        keyboardSettings.addView(Switch(this).apply {
+            text = "成对标点"
+            contentDescription = "成对标点"
+            isChecked = punctuation.enabled
+            setOnCheckedChangeListener { _, checked -> punctuation.enabled = checked }
+        })
         val sensitivityControl = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding((6 * density).toInt(), (10 * density).toInt(), (6 * density).toInt(), (6 * density).toInt())

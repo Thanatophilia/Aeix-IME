@@ -1464,7 +1464,7 @@ class KeyboardDeviceTest {
         injectTouch(MotionEvent.ACTION_DOWN, x, y, cancelStart)
         injectTouch(MotionEvent.ACTION_CANCEL, x, y, cancelStart)
         val afterCancel = assertDeletionStopped("Touch cancellation must cancel scheduled repeats")
-        assertEquals("Only the initial delete should occur before cancellation", afterSlideOut.dropLast(1), afterCancel)
+        assertEquals("Cancellation before a tap or repeat must preserve text", afterSlideOut, afterCancel)
 
         val hideStart = android.os.SystemClock.uptimeMillis()
         injectTouch(MotionEvent.ACTION_DOWN, x, y, hideStart)

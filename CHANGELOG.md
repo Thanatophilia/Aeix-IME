@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.8.37
+
+- Slide left from Backspace to preview a deletion range in the editor, then release to delete. Slide back or cancel to restore the original selection. Reject stale text, partial snapshots, terminal/password fields and unfinished pinyin instead of deleting unseen text.
+- Backspace taps now delete on release so a swipe never starts with an accidental deletion. Long presses still repeat, and releasing, canceling or leaving the key stops them.
+- Add optional 键盘 → 成对标点, off by default. Insert matching brackets or quotes with the caret inside, wrap selected text, skip an existing closer and delete an empty pair together. Pasted text is unchanged.
+- Preserve combined emoji, modifiers, flags, keycaps and combining marks during gesture selection. Add unit and real-editor device regression coverage.
+
 ## 0.8.36.3
 
 - Request a native system click vibration through Android's vibrator service, with the VIBRATE permission and touch-feedback usage, instead of relying on the keyboard-specific View feedback route on newer devices. Keep the system and app feedback switches in effect.

@@ -19,6 +19,8 @@ import android.view.ViewConfiguration
 class AeixKeyboardView(context: Context) : View(context) {
     internal var onKey: (KeyAction, String) -> Unit = { _, _ -> }
     internal var onSpaceDrag: (Int) -> Unit = {}
+    internal var onDeleteDrag: (Int) -> Unit = {}
+    internal var onDeleteDragFinished: (Boolean) -> Unit = {}
     private val feedbackPrefs = KeyFeedbackPrefs(context)
     private val audio = context.applicationContext.getSystemService(AudioManager::class.java)
     internal var keyFeedback = KeyFeedback.forView(this) { effect, volume -> audio?.playSoundEffect(effect, volume) }
@@ -47,6 +49,8 @@ class AeixKeyboardView(context: Context) : View(context) {
     private data class Touch(val cell: KeyCell, var consumed: Boolean = false,
         var releasedAt: Long? = null,
         var spaceDrag: SpaceDrag? = null,
+        var deleteDrag: DeleteDrag? = null,
+        var deleteRepeated: Boolean = false,
         var pageGestureConsumed: Boolean = false,
         var pageGestureKind: PageGesture = PageGesture.NONE,
         var gestureStartScroll: Float = 0f,
@@ -103,7 +107,9 @@ class AeixKeyboardView(context: Context) : View(context) {
                 repeatingDeletePointerId = null
                 return
             }
-            onKey(KeyAction.DELETE, "repeat")
+            val text = if (touch.deleteRepeated) "repeat" else touch.cell.key.label
+            touch.deleteRepeated = true
+            onKey(KeyAction.DELETE, text)
             if (repeatingDeletePointerId == pointerId && touches[pointerId] === touch) {
                 postDelayed(this, DELETE_REPEAT_INTERVAL_MS)
             }
@@ -503,6 +509,7 @@ class AeixKeyboardView(context: Context) : View(context) {
         val id = event.getPointerId(index)
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN, MotionEvent.ACTION_POINTER_DOWN -> {
+                if (event.actionMasked == MotionEvent.ACTION_POINTER_DOWN && touches.values.any { it.deleteDrag?.consumed == true }) cancelTouches()
                 if (event.actionMasked == MotionEvent.ACTION_DOWN) {
                     cancelTouches()
                     stopScrollAnimations()
@@ -526,6 +533,7 @@ class AeixKeyboardView(context: Context) : View(context) {
                     }
                     touches[id] = touch
                     if (it.key.action == KeyAction.SPACE) touch.spaceDrag = SpaceDrag(cursorStep)
+                    if (it.key.action == KeyAction.DELETE) touch.deleteDrag = DeleteDrag(cursorStep)
                     keyFeedback.press(it.key, feedbackPrefs.haptics, feedbackPrefs.sounds, feedbackPrefs.followSystem)
                     if (page == KeyboardPage.LETTERS && it.key.action == KeyAction.TEXT) letterPresses.addLast(touch)
                     if (it.key.action == KeyAction.TEXT &&
@@ -539,12 +547,10 @@ class AeixKeyboardView(context: Context) : View(context) {
                     when (it.key.action) {
                         KeyAction.LANGUAGE -> postDelayed(longPress, ViewConfiguration.getLongPressTimeout().toLong())
                         KeyAction.DELETE -> {
-                            // Delete once immediately; the long-press delay applies to repeats.
                             if (repeatingDeletePointerId == null) {
                                 repeatingDeletePointerId = id
                                 postDelayed(repeatDelete, ViewConfiguration.getLongPressTimeout().toLong())
                             }
-                            activate(it.key, event.eventTime)
                         }
                         else -> Unit
                     }
@@ -558,6 +564,10 @@ class AeixKeyboardView(context: Context) : View(context) {
                         touch.lastY = event.getY(i)
                         if (touch.spaceDrag != null) {
                             updateSpaceDrag(touch, touch.lastX, touch.lastY)
+                            return@let
+                        }
+                        if (touch.deleteDrag != null && !touch.deleteRepeated) {
+                            updateDeleteDrag(touch, touch.lastX, touch.lastY)
                             return@let
                         }
                         if (handlePageSwipe(touch, event.getX(i), event.getY(i))) return@let
@@ -595,6 +605,8 @@ class AeixKeyboardView(context: Context) : View(context) {
                         stopRepeatingDelete()
                     }
                     updateSpaceDrag(touch, event.getX(index), event.getY(index))
+                    if (!touch.deleteRepeated) updateDeleteDrag(touch, event.getX(index), event.getY(index))
+                    if (touch.deleteDrag?.consumed == true) onDeleteDragFinished(touch.deleteDrag!!.count > 0)
                     val insideKey = touch.cell.contains(event.getX(index), event.getY(index))
                     if (touch.pageGestureKind == PageGesture.NUMBER_SCROLL) {
                         startScrollFling(touch, event.getPointerId(index))
@@ -653,6 +665,12 @@ class AeixKeyboardView(context: Context) : View(context) {
             activateTouch(touch, releasedAt)
         }
     }
+    private fun updateDeleteDrag(touch: Touch, positionX: Float, positionY: Float) {
+        val drag = touch.deleteDrag ?: return
+        drag.move(positionX - touch.gestureX, positionY - touch.gestureY)?.let(onDeleteDrag)
+        touch.consumed = drag.consumed
+        if (drag.consumed) stopRepeatingDelete()
+    }
     private fun activateTouch(touch: Touch, eventTime: Long) {
         val key = touch.cell.key
         if (key.action == KeyAction.TEXT && touch.alternateShown) {
@@ -662,7 +680,7 @@ class AeixKeyboardView(context: Context) : View(context) {
                 else onAlternateText(text)
                 if (page == KeyboardPage.LETTERS && !capsLocked && text.any { it.isLetter() }) caps = false
             }
-        } else if (key.action != KeyAction.DELETE && key.label.isNotEmpty()) {
+        } else if (key.label.isNotEmpty() && (key.action != KeyAction.DELETE || !touch.deleteRepeated)) {
             activate(key, eventTime)
         }
         performClick()
@@ -804,6 +822,7 @@ class AeixKeyboardView(context: Context) : View(context) {
         onKey(KeyAction.SYMBOLS, actionLabel)
     }
     private fun cancelTouches() {
+        onDeleteDragFinished(false)
         removeCallbacks(longPress)
         touches.values.forEach { it.alternateCallback?.let(::removeCallbacks) }
         stopRepeatingDelete()
