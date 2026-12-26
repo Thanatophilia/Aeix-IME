@@ -19,30 +19,50 @@ git -C "$vendor/librime" apply --unidiff-zero "$PWD/native/patches/librime-edito
 
 boost_sha=46d9d2c06637b219270877c9e16155cbd015b6dc84349af064c088e9b5b12f7b
 if [ ! -f "$vendor/boost_1_88_0/boost/version.hpp" ]; then
-    curl -fL --retry 3 https://archives.boost.io/release/1.88.0/source/boost_1_88_0.tar.bz2 -o "$vendor/boost.tar.bz2"
+    curl -fL --retry 3 --retry-all-errors https://archives.boost.io/release/1.88.0/source/boost_1_88_0.tar.bz2 -o "$vendor/boost.tar.bz2"
     printf '%s  %s\n' "$boost_sha" "$vendor/boost.tar.bz2" | sha256sum -c -
     tar -xjf "$vendor/boost.tar.bz2" -C "$vendor"
     rm "$vendor/boost.tar.bz2"
 fi
 
+fetch_asset() {
+    local repo="$1" revision="$2" name="$3" destination="$4" expected="$5"
+    local url
+    for url in "https://raw.githubusercontent.com/$repo/$revision/$name" \
+               "https://api.github.com/repos/$repo/contents/$name?ref=$revision"; do
+        if curl -fsSL --retry 3 --connect-timeout 15 -H 'Accept: application/vnd.github.raw+json' \
+                "$url" -o "$destination.part" &&
+                printf '%s  %s\n' "$expected" "$destination.part" | sha256sum -c -; then
+            mv "$destination.part" "$destination"
+            return 0
+        fi
+        echo "Failed to fetch or verify $url" >&2
+    done
+    rm -f "$destination.part"
+    echo "::error::Could not download verified $repo/$name at $revision" >&2
+    return 1
+}
+
 # Android Pinyin-derived full dictionary, Apache-2.0. Pin data as well as code.
 pinyin_revision=0c6861ef7420ee780270ca6d993d18d4101049d0
-for name in pinyin_simp.dict.yaml LICENSE AUTHORS; do
-    destination="$assets/rime/$name"
-    if [ "$name" != pinyin_simp.dict.yaml ]; then destination="$assets/licenses/pinyin-simp-$name"; fi
-    curl -fL --retry 3 "https://raw.githubusercontent.com/rime/rime-pinyin-simp/$pinyin_revision/$name" -o "$destination"
-done
+fetch_asset rime/rime-pinyin-simp "$pinyin_revision" pinyin_simp.dict.yaml "$assets/rime/pinyin_simp.dict.yaml" \
+    e341598343a0f0f2035bb1aafc34a7f3bb7887deeecb3f60796262aaa2983e6b
+fetch_asset rime/rime-pinyin-simp "$pinyin_revision" LICENSE "$assets/licenses/pinyin-simp-LICENSE" \
+    cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30
+fetch_asset rime/rime-pinyin-simp "$pinyin_revision" AUTHORS "$assets/licenses/pinyin-simp-AUTHORS" \
+    f4cff0fcbca4668ac449c24a53be547e162bc60cce63fdc5d5906801a452edc4
 
 # Xiaohe double-pinyin spelling and preedit mappings, adapted to the bundled
 # pinyin_simp dictionary. Keep the upstream GPL-3.0 notice in the APK.
 double_pinyin_revision=01a13287cbd27819be1c34fa1ddc1b3643d5001b
-curl -fL --retry 3 "https://raw.githubusercontent.com/rime/rime-double-pinyin/$double_pinyin_revision/LICENSE" \
-    -o "$assets/licenses/rime-double-pinyin-LICENSE"
-curl -fL --retry 3 "https://raw.githubusercontent.com/rime/rime-double-pinyin/$double_pinyin_revision/AUTHORS" \
-    -o "$assets/licenses/rime-double-pinyin-AUTHORS"
+fetch_asset rime/rime-double-pinyin "$double_pinyin_revision" LICENSE "$assets/licenses/rime-double-pinyin-LICENSE" \
+    8ceb4b9ee5adedde47b31e975c1d90c73ad27b6b165a1dcd80c7c545eb65b903
+fetch_asset rime/rime-double-pinyin "$double_pinyin_revision" AUTHORS "$assets/licenses/rime-double-pinyin-AUTHORS" \
+    2054d01e692dd893d63667f2d873e7742af3df834b59a74ad1b6a22f5439647d
 
 cp "$vendor/librime/deps/opencc/deps/darts-clone-0.32h/COPYING.md" "$assets/licenses/darts-clone-COPYING.md"
-curl -fL --retry 3 https://raw.githubusercontent.com/Tencent/rapidjson/f54b0e47a08782a6131cc3d60f94d038fa6e0a51/license.txt -o "$assets/licenses/rapidjson-LICENSE"
+fetch_asset Tencent/rapidjson f54b0e47a08782a6131cc3d60f94d038fa6e0a51 license.txt "$assets/licenses/rapidjson-LICENSE" \
+    a140e5d46fe734a1c78f1a3c3ef207871dd75648be71fdda8e309b23ab8b1f32
 # The NDK's C++ runtime ships beside the engine in the APK.
 ndk_directory="${ANDROID_HOME:-}/ndk/28.2.13676358"
 if [ -d "$ndk_directory" ]; then
