@@ -16,9 +16,9 @@ Build an Android input method with an independent, customizable keyboard fronten
 - Keep the idle toolbar and active candidate row in the same permanent top-bar slot. The preedit remains a separate floating popup above that area.
 - Validate behavior on real Android IME windows, in portrait and landscape, with gesture and three-button navigation.
 
-## Current baseline: v0.8.34
+## Current baseline: v0.8.35
 
-The v0.8.34 development build (versionCode 76) completes the service-state extraction and editor learning-policy work, preserves quick-paste state across normal editor restarts, anchors long-press selection when menus are clamped to screen edges, and makes Backspace dismiss the compact post-commit prediction row before touching committed editor text. v0.8.30 (versionCode 72) is the latest published release. The current implementation redesigns the expanded candidate page as a scrollable browser over Rime candidate results.
+The v0.8.35 development build (versionCode 77) scopes Rime learning to the editor and preserves press order for overlapping letter taps. See [GitHub Releases](https://github.com/Thanatophilia/Aeix-IME/releases/latest) for the latest published build.
 
 - Android IME frontend with a Canvas QWERTY keyboard: letters, Shift, Backspace, symbols, comma, language switch, Space, period, and Enter.
 - Shift supports one-shot uppercase and double-tap caps lock. Backspace repeats while held and stops on release, slide-off, cancellation, or keyboard dismissal.
@@ -33,6 +33,13 @@ The v0.8.34 development build (versionCode 76) completes the service-state extra
 - The idle toolbar has Aeix's own set of Emoji, clipboard, input mode, text editing, secondary menu, and hide-keyboard actions. The secondary menu contains settings and layout editing.
 - Emoji data is bundled and offline. Recent emoji are local preferences. Clipboard text persists in an app-private history with configurable limits, quick paste, and JSON backup/restore. Password editors and Android-marked sensitive clips are not saved.
 - Tool panels occupy the existing key area and retain editor focus and geometry. Inserting text and changing input mode are serialized with active Rime composition.
+
+## v0.8.35: editor privacy and overlapping keys
+
+- Full pinyin and Xiaohe use the bundled dictionary alone in password, no-suggestions and no-personalized-learning editors. Check a learned control and three restricted cases in each schema, including a new Rime session.
+- Replay both release orders 100 times per keyboard language. A canceled or slid-off letter must not block the next valid one. A new editor must not inherit a held key.
+- Verify compact, expanded and queued-input Backspace behavior. Defer clearing prediction context until the pending input has resolved.
+- ARM64 release APK acceptance is pending. On a clean install and an upgrade from v0.8.34, repeat the editor transitions, check learning after process restart, compare single-tap latency, and test two-thumb typing, long-press alternates and held Backspace. Record only build, device, OS, case ID and outcome counts, not editor contents.
 
 ## v0.8.34: Backspace dismisses post-commit predictions
 

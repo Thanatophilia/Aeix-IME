@@ -121,6 +121,19 @@ Java_org_aeix_ime_NativeRime_selectSchema(JNIEnv* env, jclass, jlong session, js
     } catch (const std::exception& error) { fail(env, error); return nullptr; }
 }
 
+extern "C" JNIEXPORT void JNICALL
+Java_org_aeix_ime_NativeRime_setUserDictionary(JNIEnv* env, jclass, jlong session, jboolean allowed) {
+    try {
+        constexpr auto option = "_aeix_user_dictionary";
+        const bool enabled = allowed == JNI_TRUE;
+        api()->clear_composition(session);
+        api()->set_option(session, option, enabled ? True : False);
+        if (static_cast<bool>(api()->get_option(session, option)) != enabled) {
+            throw std::runtime_error("Cannot set Rime editor policy");
+        }
+    } catch (const std::exception& error) { fail(env, error); }
+}
+
 extern "C" JNIEXPORT jobjectArray JNICALL
 Java_org_aeix_ime_NativeRime_key(JNIEnv* env, jclass, jlong session, jint key) {
     try {

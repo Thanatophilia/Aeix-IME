@@ -4,8 +4,8 @@ An offline Android input method with a Canvas QWERTY keyboard, official librime 
 
 ## Release status
 
-- Development baseline: **0.8.34** (versionCode 76).
-- Latest published release: **v0.8.30**.
+- Development baseline: **0.8.35** (versionCode 77).
+- Latest published build: [GitHub Releases](https://github.com/Thanatophilia/Aeix-IME/releases/latest).
 - A tag-based workflow runs the Android 35 IME checks, then publishes signed APK and AAB artifacts.
 
 ## Build
@@ -21,6 +21,8 @@ The built-in LCCC + OpenSubtitles dialogue phrase model ships in the APK and wor
 The `dialogue-phrase-v1` pack is an AIXPRED2 word/phrase model built from pinned Tatoeba Chinese sentences (CC BY 2.0 FR), KdConv and CPED dialogues (Apache-2.0), using the Rime `pinyin_simp` dictionary (Apache-2.0) for build-time segmentation. After committed Chinese text it suggests complete words or phrases (1–4 Han characters) using up to four trailing Han characters of context with longest-context-first backoff. Held-out metrics, sample predictions and license details are in `docs/prediction-evaluation/DIALOGUE-PHRASE-REPORT.md`.
 
 Optional on-device personalization (“本机个性化联想”, enabled by default) counts committed Chinese words/phrases and up to four trailing Han characters of context in app-private storage (`prediction-personal/personal.json`). Personal candidates are ranked ahead of the active model's candidates without duplicates, capped at 49; the data is never uploaded, is skipped in password and non-prediction editors and editors requesting no personalized learning, and can be toggled off or cleared in “联想模型管理”.
+
+Rime's user dictionary is separate from post-commit personalization. For both full pinyin and Xiaohe, password fields and editors requesting no suggestions or no personalized learning use only the bundled dictionary for conversion. Selecting candidates there does not train the user dictionary. A no-learning editor can still show generic offline predictions unless suggestions are disabled.
 
 ## Install and enable
 

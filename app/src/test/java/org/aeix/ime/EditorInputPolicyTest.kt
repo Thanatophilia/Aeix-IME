@@ -15,6 +15,7 @@ class EditorInputPolicyTest {
         )
         assertTrue(policy.supportsPredictions)
         assertFalse(policy.supportsPersonalPredictions)
+        assertFalse(policy.allowsRimeUserDictionary)
         assertTrue(policy.initialChineseMode(preferredChinese = true, autoEnglishForAddressFields = true))
     }
 
@@ -22,6 +23,7 @@ class EditorInputPolicyTest {
         val policy = EditorInputPolicy.classify(InputType.TYPE_CLASS_TEXT, EditorInfo.IME_ACTION_DONE)
         assertTrue(policy.supportsPredictions)
         assertTrue(policy.supportsPersonalPredictions)
+        assertTrue(policy.allowsRimeUserDictionary)
     }
 
     @Test fun noSuggestionsDisablesPostCommitPredictionsAndLearning() {
@@ -31,6 +33,7 @@ class EditorInputPolicyTest {
         )
         assertFalse(policy.supportsPredictions)
         assertFalse(policy.supportsPersonalPredictions)
+        assertFalse(policy.allowsRimeUserDictionary)
         assertTrue(policy.initialChineseMode(preferredChinese = true, autoEnglishForAddressFields = true))
     }
 
@@ -45,6 +48,7 @@ class EditorInputPolicyTest {
             val policy = EditorInputPolicy.classify(type, EditorInfo.IME_ACTION_DONE)
             assertTrue(policy.isPassword)
             assertFalse(policy.supportsPersonalPredictions)
+            assertFalse(policy.allowsRimeUserDictionary)
         }
     }
 

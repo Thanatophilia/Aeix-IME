@@ -42,6 +42,7 @@ class AeixInputMethodService : InputMethodService() {
     private var chineseMode = false
     private var supportsPredictions = false
     private var supportsPersonalPredictions = false
+    private var allowsRimeUserDictionary = false
     private var terminalEditor = false
     private var languageManuallyOverridden = false
     private var activeEditorIdentity: Pair<String?, Int>? = null
@@ -109,7 +110,7 @@ class AeixInputMethodService : InputMethodService() {
         engineReady = false
         engineError = false
         engine?.close()
-        engine = RimeEngine(this, InputModePrefs.getSchema(this)) { result ->
+        engine = RimeEngine(this, userDictionaryAllowed = { allowsRimeUserDictionary }) { result ->
             engineReady = result.isSuccess
             engineError = result.isFailure
             result.exceptionOrNull()?.let { Log.e("Aeix-Rime", "Offline engine initialization failed", it) }
@@ -381,6 +382,7 @@ class AeixInputMethodService : InputMethodService() {
         val policy = EditorInputPolicy.from(attribute)
         supportsPredictions = policy.supportsPredictions
         supportsPersonalPredictions = policy.supportsPersonalPredictions
+        allowsRimeUserDictionary = policy.allowsRimeUserDictionary
         terminalEditor = policy.usesTerminalInput
         passwordEditor = policy.isPassword
         resetComposition()
@@ -404,6 +406,7 @@ class AeixInputMethodService : InputMethodService() {
     }
 
     override fun onFinishInput() {
+        allowsRimeUserDictionary = false
         resetComposition()
         activeEditorIdentity = null
         languageManuallyOverridden = false
@@ -587,10 +590,7 @@ class AeixInputMethodService : InputMethodService() {
         if (command is Command.Key && command.action != KeyAction.SHIFT) {
             val dismissPredictions = command.action == KeyAction.DELETE && command.dismissPredictions
             if (!dismissPredictions) predictions.invalidate()
-            val committedDelete = command.action == KeyAction.DELETE && state?.input.isNullOrEmpty()
-            if ((committedDelete && !dismissPredictions) || command.action in setOf(
-                    KeyAction.ENTER, KeyAction.SYMBOLS, KeyAction.ALPHABET, KeyAction.LANGUAGE
-                )) {
+            if (command.action in setOf(KeyAction.ENTER, KeyAction.SYMBOLS, KeyAction.ALPHABET, KeyAction.LANGUAGE)) {
                 predictions.reset()
             }
         }

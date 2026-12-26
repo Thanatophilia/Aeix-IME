@@ -39,6 +39,7 @@ class AeixKeyboardView(context: Context) : View(context) {
     private var cells = emptyList<KeyCell>()
     private var conflicts = KeyConflicts()
     private data class Touch(val cell: KeyCell, var consumed: Boolean = false,
+        var releasedAt: Long? = null,
         var pageGestureConsumed: Boolean = false,
         var pageGestureKind: PageGesture = PageGesture.NONE,
         var gestureStartScroll: Float = 0f,
@@ -50,6 +51,7 @@ class AeixKeyboardView(context: Context) : View(context) {
         var alternateCallback: Runnable? = null)
     private enum class PageGesture { NONE, NUMBER_SCROLL, SYMBOL_PAGE_SWITCH }
     private val touches = mutableMapOf<Int, Touch>()
+    private val letterPresses = ArrayDeque<Touch>()
     private val velocityTracker = VelocityTracker.obtain()
     private val numberScroller = OverScroller(context)
     private val pageScroller = OverScroller(context)
@@ -165,10 +167,13 @@ class AeixKeyboardView(context: Context) : View(context) {
         invalidate()
     }
     internal fun setEditorInputType(editorInputType: Int, resetPage: Boolean = true) {
-        val nextPage = KeyboardLayout.pageForInputType(editorInputType)
-        if (inputType == editorInputType && (!resetPage || page == nextPage)) return
         stopScrollAnimations()
         cancelTouches()
+        val nextPage = KeyboardLayout.pageForInputType(editorInputType)
+        if (inputType == editorInputType && (!resetPage || page == nextPage)) {
+            invalidate()
+            return
+        }
         inputType = editorInputType
         page = nextPage
         numberSymbolOffset = defaultNumberSymbolIndex(editorInputType, page).toFloat()
@@ -512,6 +517,7 @@ class AeixKeyboardView(context: Context) : View(context) {
                         else -> 0f
                     }
                     touches[id] = touch
+                    if (page == KeyboardPage.LETTERS && it.key.action == KeyAction.TEXT) letterPresses.addLast(touch)
                     if (it.key.action == KeyAction.TEXT &&
                         (page == KeyboardPage.LETTERS || it.key.longPressOptions != null)) {
                         previewPointerId = id
@@ -563,6 +569,7 @@ class AeixKeyboardView(context: Context) : View(context) {
                         }
                     }
                 }
+                drainLetterPresses()
             }
             MotionEvent.ACTION_UP, MotionEvent.ACTION_POINTER_UP -> {
                 velocityTracker.addMovement(event)
@@ -579,18 +586,14 @@ class AeixKeyboardView(context: Context) : View(context) {
                     } else if (touch.pageGestureKind == PageGesture.SYMBOL_PAGE_SWITCH) {
                         settleSymbolPage(id)
                     }
-                    if (!touch.consumed && (insideKey || touch.alternateShown && touch.alternateOptions.size > 1)) {
-                        if (touch.cell.key.action == KeyAction.TEXT && touch.alternateShown) {
-                            shiftTapAt = 0
-                            touch.alternateOptions.getOrNull(touch.alternateIndex)?.let { text ->
-                                if (page == KeyboardPage.SYMBOLS) onKey(KeyAction.SYMBOL_TEXT, text)
-                                else onAlternateText(text)
-                                if (page == KeyboardPage.LETTERS && !capsLocked && text.any { it.isLetter() }) caps = false
-                            }
-                        } else if (insideKey && touch.cell.key.action != KeyAction.DELETE && touch.cell.key.label.isNotEmpty()) {
-                            activate(touch.cell.key, event.eventTime)
-                        }
-                        performClick()
+                    val accepted = !touch.consumed &&
+                        (insideKey || touch.alternateShown && touch.alternateOptions.size > 1)
+                    if (page == KeyboardPage.LETTERS && touch.cell.key.action == KeyAction.TEXT) {
+                        touch.consumed = !accepted
+                        touch.releasedAt = event.eventTime
+                        drainLetterPresses()
+                    } else if (accepted) {
+                        activateTouch(touch, event.eventTime)
                     }
                 }
             }
@@ -616,6 +619,32 @@ class AeixKeyboardView(context: Context) : View(context) {
             }
         }
         return true
+    }
+    private fun drainLetterPresses() {
+        while (letterPresses.isNotEmpty()) {
+            val touch = letterPresses.first()
+            if (touch.consumed) {
+                letterPresses.removeFirst()
+                continue
+            }
+            val releasedAt = touch.releasedAt ?: return
+            letterPresses.removeFirst()
+            activateTouch(touch, releasedAt)
+        }
+    }
+    private fun activateTouch(touch: Touch, eventTime: Long) {
+        val key = touch.cell.key
+        if (key.action == KeyAction.TEXT && touch.alternateShown) {
+            shiftTapAt = 0
+            touch.alternateOptions.getOrNull(touch.alternateIndex)?.let { text ->
+                if (page == KeyboardPage.SYMBOLS) onKey(KeyAction.SYMBOL_TEXT, text)
+                else onAlternateText(text)
+                if (page == KeyboardPage.LETTERS && !capsLocked && text.any { it.isLetter() }) caps = false
+            }
+        } else if (key.action != KeyAction.DELETE && key.label.isNotEmpty()) {
+            activate(key, eventTime)
+        }
+        performClick()
     }
     private fun stopRepeatingDelete() {
         removeCallbacks(repeatDelete)
@@ -758,6 +787,7 @@ class AeixKeyboardView(context: Context) : View(context) {
         touches.values.forEach { it.alternateCallback?.let(::removeCallbacks) }
         stopRepeatingDelete()
         touches.clear()
+        letterPresses.clear()
         previewPointerId = null
         onKeyPreviewChanged()
     }

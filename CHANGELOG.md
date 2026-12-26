@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.8.35
+
+- Keep Rime user dictionary lookups and learning out of password, no-suggestions and no-personalized-learning fields in both pinyin modes.
+- Submit overlapping letter taps in press order and discard pending touches on cancellation or editor changes.
+- Preserve prediction context when a quick Backspace removes a queued pinyin letter. Add regression coverage for expanded-page deletion and compact prediction dismissal.
+
 ## 0.8.34
 
 Backspace clears the compact post-commit prediction row first.

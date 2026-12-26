@@ -10,6 +10,7 @@ internal object NativeRime {
     init { System.loadLibrary("aeix_rime") }
     @JvmStatic external fun open(shared: String, user: String, schema: String): Long
     @JvmStatic external fun selectSchema(session: Long, schema: String): Array<String>
+    @JvmStatic external fun setUserDictionary(session: Long, allowed: Boolean)
     @JvmStatic external fun key(session: Long, key: Int): Array<String>
     @JvmStatic external fun select(session: Long, index: Int): Array<String>
     @JvmStatic external fun selectCandidate(session: Long, index: Int): Array<String>
@@ -77,12 +78,14 @@ internal data class RimeCandidateBatch(val candidates: List<RimeCandidate>, val 
 internal class RimeEngine(
     context: Context,
     private val schema: String = InputModePrefs.getSchema(context),
+    private val userDictionaryAllowed: () -> Boolean = { false },
     onReady: (Result<String>) -> Unit
 ) {
     private val app = context.applicationContext
     private val main = Handler(Looper.getMainLooper())
     private var session = 0L // worker only
     private var currentSchema = schema // worker only
+    private var appliedUserDictionary: Boolean? = null
     @Volatile private var closed = false
 
     init {
@@ -118,6 +121,7 @@ internal class RimeEngine(
     fun key(key: Int, callback: (Result<RimeState>) -> Unit) = submit(callback) { NativeRime.key(session, key) }
     fun selectSchema(schema: String, callback: (Result<RimeState>) -> Unit) =
         submit(callback) {
+            appliedUserDictionary = null
             NativeRime.selectSchema(session, schema).also { currentSchema = schema }
         }
     fun select(index: Int, callback: (Result<RimeState>) -> Unit) = submit(callback) { NativeRime.select(session, index) }
@@ -152,10 +156,15 @@ internal class RimeEngine(
     }
 
     private fun submit(callback: (Result<RimeState>) -> Unit, operation: () -> Array<String>) {
+        val allowed = userDictionaryAllowed()
         worker.execute {
             if (closed) return@execute
             val result = runCatching {
                 check(session != 0L) { "Rime is not ready" }
+                if (appliedUserDictionary != allowed) {
+                    NativeRime.setUserDictionary(session, allowed)
+                    appliedUserDictionary = allowed
+                }
                 val state = RimeState.parse(operation())
                 if (currentSchema == InputModePrefs.FLYPY_SCHEMA) {
                     state.copy(commit = state.commit.replace(" ", ""),

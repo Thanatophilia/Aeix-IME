@@ -26,9 +26,14 @@ class PredictionControllerDeviceTest {
             PersonalPredictionStore.clear(target)
             PredictionPrefs.setEnabled(target, true)
             PredictionPrefs.setPersonalEnabled(target, true)
-            for (noLearning in listOf(true, false)) {
-                val policy = EditorInputPolicy.classify(InputType.TYPE_CLASS_TEXT,
-                    EditorInfo.IME_ACTION_DONE or (if (noLearning) EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING else 0))
+            val normal = EditorInputPolicy.classify(InputType.TYPE_CLASS_TEXT, EditorInfo.IME_ACTION_DONE)
+            val editors = listOf(
+                EditorInputPolicy.classify(InputType.TYPE_CLASS_TEXT, EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING),
+                EditorInputPolicy.classify(InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS, 0),
+                EditorInputPolicy.classify(InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD, 0),
+                normal
+            )
+            for (policy in editors) {
                 val idle = CountDownLatch(1)
                 lateinit var controller: PredictionController
                 instrumentation.runOnMainSync {
@@ -40,7 +45,7 @@ class PredictionControllerDeviceTest {
                     controller.whenIdle { idle.countDown() }
                 }
                 assertTrue("Personal writes must finish", idle.await(10, TimeUnit.SECONDS))
-                if (noLearning) assertEquals(0, PersonalPredictionStore.stats(target).entries)
+                if (policy != normal) assertEquals(0, PersonalPredictionStore.stats(target).entries)
                 else assertEquals(listOf("天气"), PersonalPredictionStore.candidates(target, "今天"))
                 instrumentation.runOnMainSync { controller.close() }
             }

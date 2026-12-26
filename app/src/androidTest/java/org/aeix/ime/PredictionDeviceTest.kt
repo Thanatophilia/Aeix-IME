@@ -227,6 +227,26 @@ class PredictionDeviceTest {
             chooseFirst("你好")
             awaitText("你好")
             assertNotNull(prediction("吗"))
+            device.findObject(By.desc("展开候选页")).click()
+            device.wait(Until.findObject(By.desc("候选页退格")), 5000)!!.click()
+            awaitText("你")
+            noPredictions()
+            assertTrue(device.wait(Until.hasObject(By.desc("Aeix keyboard")), 5000))
+
+            setText("")
+            type("nihao")
+            chooseFirst("你好")
+            awaitText("你好")
+            assertNotNull(prediction("吗"))
+            instrumentation.runOnMainSync {
+                val keyboard = WindowInspector.getGlobalWindowViews().firstNotNullOfOrNull {
+                    find(it) { view -> view is AeixKeyboardView && view.isShown }
+                } as? AeixKeyboardView ?: error("Missing keyboard")
+                keyboard.onKey(KeyAction.TEXT, "n")
+                keyboard.onKey(KeyAction.DELETE, "")
+            }
+            awaitText("你好")
+            assertNotNull(prediction("吗"))
             // Backspace removes pinyin first; the committed context survives that edit.
             type("n")
             noPredictions()

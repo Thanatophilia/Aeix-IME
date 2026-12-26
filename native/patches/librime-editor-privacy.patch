@@ -1,0 +1,32 @@
+diff --git a/src/rime/gear/script_translator.cc b/src/rime/gear/script_translator.cc
+--- a/src/rime/gear/script_translator.cc
++++ b/src/rime/gear/script_translator.cc
+@@ -224 +224,3 @@ an<Translation> ScriptTranslator::Query(const string& input,
+-  FinishSession();
++  const bool allowed = engine_->context()->get_option("_aeix_user_dictionary");
++  if (allowed)
++    FinishSession();
+@@ -226,2 +228,2 @@ an<Translation> ScriptTranslator::Query(const string& input,
+-  bool enable_user_dict =
+-      user_dict_ && user_dict_->loaded() && !IsUserDictDisabledFor(input);
++  bool enable_user_dict = allowed && user_dict_ && user_dict_->loaded() &&
++                          !IsUserDictDisabledFor(input);
+diff --git a/src/rime/gear/memory.cc b/src/rime/gear/memory.cc
+--- a/src/rime/gear/memory.cc
++++ b/src/rime/gear/memory.cc
+@@ -128,2 +128,3 @@
+ void Memory::OnCommit(Context* ctx) {
+-  if (!user_dict_ || user_dict_->readonly())
++  if (!ctx->get_option("_aeix_user_dictionary") || !user_dict_ ||
++      user_dict_->readonly())
+@@ -138,2 +139,3 @@
+ void Memory::OnDeleteEntry(Context* ctx) {
+-  if (!user_dict_ || user_dict_->readonly() || !ctx || !ctx->HasMenu())
++  if (!ctx || !ctx->get_option("_aeix_user_dictionary") || !user_dict_ ||
++      user_dict_->readonly() || !ctx->HasMenu())
+@@ -151,2 +153,3 @@
+-void Memory::OnUnhandledKey(Context*, const KeyEvent& key) {
+-  if (!user_dict_ || user_dict_->readonly())
++void Memory::OnUnhandledKey(Context* ctx, const KeyEvent& key) {
++  if (!ctx->get_option("_aeix_user_dictionary") || !user_dict_ ||
++      user_dict_->readonly())
