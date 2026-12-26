@@ -4,7 +4,7 @@ An offline Android input method with a Canvas QWERTY keyboard, official librime 
 
 ## Release status
 
-- Development baseline: **0.8.37** (versionCode 82).
+- Development baseline: **0.8.37.1** (versionCode 83).
 - Latest published build: [GitHub Releases](https://github.com/Thanatophilia/Aeix-IME/releases/latest).
 - A tag-based workflow runs the Android 35 IME checks, then publishes signed APK and AAB artifacts.
 
@@ -32,13 +32,15 @@ Tap the globe to switch English/Chinese and hold it to open Android's input-meth
 
 The engine and its full dictionary ship in the APK. The first launch deploys the dictionary on a worker thread; Chinese key input waits for readiness, while English input remains available. Subsequent engine calls are serialized on that worker. When the expanded-page pinyin rail has manual syllable choices, Backspace first undoes those choices from the last one back while preserving the raw pinyin; only then does it delete pinyin letters or committed text. Repeat events waiting for the worker are removed when the finger releases. Ending input clears the session, and callbacks from an old editor cannot write into a newly focused editor.
 
-## Deletion gestures and paired punctuation (0.8.37)
+## Deletion gestures and paired punctuation (0.8.37.1)
 
 Slide left from the keyboard's Backspace key to highlight a deletion range. Release to delete it, or slide back to the starting point to cancel. Vertical departure, touch cancellation and another finger cancel the gesture. Existing selections are preserved on cancellation, and combined emoji stay whole. Backspace taps delete on release; holding still deletes repeatedly. Once a hold has started deleting, sliding away stops repeats rather than starting a selection.
 
 Deletion previews require a regular editor that provides a complete text snapshot and selection. Swipes leave unfinished pinyin, password fields, terminal editors and unsupported text snapshots unchanged. External text or caret changes invalidate the preview so its release cannot delete a stale range.
 
 Enable **键盘 → 成对标点** for matching brackets and quotes; it defaults off. The caret stays inside a new pair, selected text is wrapped, typing an existing closer moves past it, and Backspace deletes an empty pair together. Ordinary apostrophes and pasted text retain their existing input paths.
+
+Version 0.8.37.1 also pairs ［］ ｛｝ <> 〈〉 〔〕 〖〗 〘〙 〚〛 〝〞 ﹙﹚ ﹛﹜ ﹝﹞ 〈〉 ⦅⦆ ⟨⟩ ⟦⟧.
 
 ## Space bar and key feedback (0.8.36.3)
 

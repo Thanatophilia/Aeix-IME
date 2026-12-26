@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.8.37.1
+
+- Add the 16 requested punctuation pairs: ［］ ｛｝ <> 〈〉 〔〕 〖〗 〘〙 〚〛 〝〞 ﹙﹚ ﹛﹜ ﹝﹞ 〈〉 ⦅⦆ ⟨⟩ ⟦⟧.
+- Check insertion, selected-text wrapping, existing-closer skipping and empty-pair deletion for every added pair. The 成对标点 switch still controls pairing, and pasted text remains unchanged.
+
 ## 0.8.37
 
 - Slide left from Backspace to preview a deletion range in the editor, then release to delete. Slide back or cancel to restore the original selection. Reject stale text, partial snapshots, terminal/password fields and unfinished pinyin instead of deleting unseen text.

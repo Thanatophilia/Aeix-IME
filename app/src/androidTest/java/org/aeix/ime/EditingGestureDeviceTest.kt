@@ -168,6 +168,19 @@ class EditingGestureDeviceTest {
             await("Wrap the selected text") { editor().text.toString() == "“abc”" && editor().selectionStart == 4 }
             literal("”")
             await("Skip the existing closing quote") { editor().text.toString() == "“abc”" && editor().selectionStart == 5 }
+            for (pair in listOf("［］", "｛｝", "<>", "〈〉", "〔〕", "〖〗", "〘〙", "〚〛",
+                "〝〞", "﹙﹚", "﹛﹜", "﹝﹞", "〈〉", "⦅⦆", "⟨⟩", "⟦⟧")) {
+                seed("")
+                literal(pair.take(1))
+                await("Insert $pair with the caret inside") { editor().text.toString() == pair && editor().selectionStart == 1 }
+                send(MotionEvent.ACTION_DOWN)
+                send(MotionEvent.ACTION_UP)
+                await("Delete the empty $pair") { editor().text.isEmpty() }
+                literal(pair.take(1))
+                await("Insert $pair before skipping the closer") { editor().text.toString() == pair && editor().selectionStart == 1 }
+                literal(pair.takeLast(1))
+                await("Skip the existing closer in $pair") { editor().text.toString() == pair && editor().selectionStart == 2 }
+            }
         } finally {
             InputLanguagePrefs.setChinese(target, chinese)
             PairedPunctuationPrefs(target).enabled = paired

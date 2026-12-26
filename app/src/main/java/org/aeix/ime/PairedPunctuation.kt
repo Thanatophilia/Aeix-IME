@@ -4,7 +4,10 @@ internal data class PunctuationEdit(val text: String, val cursor: Int, val skip:
 
 internal object PairedPunctuation {
     private val pairs = mapOf("(" to ")", "[" to "]", "{" to "}", "（" to "）", "【" to "】",
-        "《" to "》", "「" to "」", "『" to "』", "“" to "”", "‘" to "’", "\"" to "\"")
+        "《" to "》", "「" to "」", "『" to "』", "“" to "”", "‘" to "’", "\"" to "\"",
+        "［" to "］", "｛" to "｝", "<" to ">", "〈" to "〉", "〔" to "〕", "〖" to "〗",
+        "〘" to "〙", "〚" to "〛", "〝" to "〞", "﹙" to "﹚", "﹛" to "﹜", "﹝" to "﹞",
+        "〈" to "〉", "⦅" to "⦆", "⟨" to "⟩", "⟦" to "⟧")
 
     fun plan(input: String, selected: String, after: String): PunctuationEdit? {
         if (selected.isEmpty() && input in pairs.values && after.startsWith(input)) {
