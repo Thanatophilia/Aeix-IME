@@ -17,6 +17,32 @@ if ! grep -q '^1' screenshots/offline-mode.txt; then exit 1; fi
 check_status=0
 instrumentation_args=()
 if [ -n "${AEIX_TEST_CLASS:-}" ]; then instrumentation_args=(-e class "$AEIX_TEST_CLASS"); fi
+report_failures() {
+    local severity="$1" log="$2"
+    awk -v level="$severity" -v mode="$navigation" '
+        /^INSTRUMENTATION_STATUS: class=org\.aeix\.ime\.[[:alnum:]_]+\r?$/ {
+            split($0, fields, "="); suite = fields[2]; sub(/\r$/, "", suite)
+        }
+        /^INSTRUMENTATION_STATUS: test=[[:alnum:]_]+\r?$/ {
+            split($0, fields, "="); test = fields[2]; sub(/\r$/, "", test)
+        }
+        /^INSTRUMENTATION_STATUS: stack=/ {
+            if (match($0, /stack=[[:alnum:]_.]+/)) reason = substr($0, RSTART + 6, RLENGTH - 6)
+        }
+        !source && /at org\.aeix\.ime\./ && match($0, /[[:alnum:]_]+\.kt:[0-9]+/) {
+            source = substr($0, RSTART, RLENGTH)
+        }
+        /^INSTRUMENTATION_STATUS_CODE: -[12]\r?$/ {
+            printf "::%s::%s - %s#%s %s %s\n", level, mode, suite, test, reason, source
+            failures++
+        }
+        /^INSTRUMENTATION_STATUS_CODE:/ { suite = test = reason = source = "" }
+        END {
+            if (!failures) printf "::%s::%s - instrumentation did not finish successfully. Check the device evidence artifact.\n", level, mode
+        }
+    ' "$log"
+}
+
 for navigation in gestural threebutton; do
     output="screenshots/$navigation"
     mkdir -p "$output"
@@ -44,6 +70,11 @@ for navigation in gestural threebutton; do
         if [ "$instrument_code" -eq 0 ] && grep -Eq '^OK \([0-9]+ tests?\)' "$log"; then
             cp "$log" "$output/instrumentation.txt"
             return 0
+        fi
+        if [ "$attempt" -eq 1 ]; then
+            report_failures warning "$log"
+        else
+            report_failures error "$log"
         fi
         return 1
     }
