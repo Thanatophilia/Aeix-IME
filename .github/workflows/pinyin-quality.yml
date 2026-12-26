@@ -1,0 +1,70 @@
+name: Offline pinyin quality
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'data/pinyin/**'
+      - 'tools/pinyin/**'
+      - 'app/src/main/assets/rime/**'
+      - 'app/src/androidTest/java/org/aeix/ime/PinyinQualityDeviceTest.kt'
+      - '.github/workflows/pinyin-quality.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  evaluate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Prepare pinned engine and evaluation assets
+        run: |
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;28.2.13676358" "cmake;3.31.6"
+          bash ci/prepare-rime.sh
+          bash ci/prepare-prediction.sh data/prediction
+          python3 -m unittest discover -s tools/pinyin -p 'test_*.py'
+          python3 tools/pinyin/prepare.py
+      - name: Build the offline evaluation APK
+        run: gradle testDebugUnitTest assembleDebug assembleDebugAndroidTest
+      - name: Enable emulator acceleration
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Compare schemas without learning on Android 35
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_2
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          script: |
+            mkdir -p pinyin-quality
+            adb install app/build/outputs/apk/debug/app-debug.apk
+            adb install app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+            adb shell cmd connectivity airplane-mode enable
+            adb shell svc wifi disable
+            adb shell svc data disable
+            adb shell am instrument -w -r -e class org.aeix.ime.PinyinQualityDeviceTest -e pinyin_quality true org.aeix.ime.test/androidx.test.runner.AndroidJUnitRunner | tee pinyin-quality/instrumentation.txt
+            adb pull /sdcard/Android/data/org.aeix.ime/files/aeix-tests/pinyin-quality.json pinyin-quality/pinyin-quality.json
+            python3 tools/pinyin/summarize.py pinyin-quality/pinyin-quality.json --output pinyin-quality/summary.json
+            grep -Eq '^OK \([0-9]+ tests?\)' pinyin-quality/instrumentation.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: pinyin-quality
+          path: pinyin-quality/

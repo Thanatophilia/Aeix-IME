@@ -2,7 +2,7 @@
 schema:
   schema_id: aeix_pinyin
   name: Aeix 全拼
-  version: '1'
+  version: '2'
 switches:
   - name: ascii_mode
     reset: 0
@@ -29,8 +29,17 @@ speller:
     - abbrev/^([zcs]h).+$/$1/
     - derive/^([nl])ue$/$1ve/
     - derive/^([jqxy])u/$1v/
+    - derive/un$/uen/
+    - derive/ui$/uei/
+    - derive/iu$/iou/
+    - derive/([aeiou])ng$/$1gn/
+    - derive/([dtngkhrzcs])o(u|ng)$/$1o/
+    - derive/ong$/on/
+    - derive/ao$/oa/
+    - derive/([iu])a(o|ng?)$/a$1$2/
 translator:
   dictionary: pinyin_simp
+  prism: aeix_pinyin
   enable_user_dict: true
   enable_sentence: true
   preedit_format:

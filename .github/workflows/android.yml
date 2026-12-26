@@ -45,6 +45,10 @@ jobs:
           python-version: '3.12'
       - name: Generate verified offline prediction assets
         run: bash ci/prepare-prediction.sh data/prediction
+      - name: Validate and prepare the pinyin evaluation corpus
+        run: |
+          python3 -m unittest discover -s tools/pinyin -p 'test_*.py'
+          python3 tools/pinyin/prepare.py
       - name: Restore persistent APK signing key
         if: inputs.checks_only != true
         env:

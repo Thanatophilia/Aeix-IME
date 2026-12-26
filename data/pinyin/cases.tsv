@@ -1,0 +1,201 @@
+category	expected	syllables	literal	full_override
+daily	你好	ni hao		
+daily	谢谢	xie xie		
+daily	再见	zai jian		
+daily	早上	zao shang		
+daily	晚上	wan shang		
+daily	今天	jin tian		
+daily	明天	ming tian		
+daily	昨天	zuo tian		
+daily	现在	xian zai		
+daily	以后	yi hou		
+daily	以前	yi qian		
+daily	可以	ke yi		
+daily	知道	zhi dao		
+daily	觉得	jue de		
+daily	喜欢	xi huan		
+daily	需要	xu yao		
+daily	问题	wen ti		
+daily	时间	shi jian		
+daily	朋友	peng you		
+daily	同学	tong xue		
+daily	老师	lao shi		
+daily	学校	xue xiao		
+daily	工作	gong zuo		
+daily	学习	xue xi		
+daily	生活	sheng huo		
+daily	手机	shou ji		
+daily	电脑	dian nao		
+daily	网络	wang luo		
+daily	消息	xiao xi		
+daily	照片	zhao pian		
+daily	视频	shi pin		
+daily	音乐	yin yue		
+daily	天气	tian qi		
+daily	周末	zhou mo		
+daily	早餐	zao can		
+daily	午饭	wu fan		
+daily	晚饭	wan fan		
+daily	咖啡	ka fei		
+daily	牛奶	niu nai		
+daily	水果	shui guo		
+phrase	没问题	mei wen ti		
+phrase	没关系	mei guan xi		
+phrase	不知道	bu zhi dao		
+phrase	不好意思	bu hao yi si		
+phrase	辛苦了	xin ku le		
+phrase	等一下	deng yi xia		
+phrase	一会儿	yi hui er		
+phrase	怎么样	zen me yang		
+phrase	为什么	wei shen me		
+phrase	什么时候	shen me shi hou		
+phrase	在哪里	zai na li		
+phrase	多少人	duo shao ren		
+phrase	多少钱	duo shao qian		
+phrase	不用谢	bu yong xie		
+phrase	来不及	lai bu ji		
+phrase	看一下	kan yi xia		
+phrase	试一下	shi yi xia		
+phrase	发给我	fa gei wo		
+phrase	收到消息	shou dao xiao xi		
+phrase	打开文件	da kai wen jian		
+phrase	保存图片	bao cun tu pian		
+phrase	关闭窗口	guan bi chuang kou		
+phrase	复制粘贴	fu zhi zhan tie		
+phrase	输入法	shu ru fa		
+phrase	候选词	hou xuan ci		
+phrase	拼音输入	pin yin shu ru		
+phrase	切换语言	qie huan yu yan		
+phrase	连接网络	lian jie wang luo		
+phrase	下载文件	xia zai wen jian		
+phrase	安装软件	an zhuang ruan jian		
+phrase	系统设置	xi tong she zhi		
+phrase	用户反馈	yong hu fan kui		
+phrase	测试结果	ce shi jie guo		
+phrase	检查更新	jian cha geng xin		
+phrase	重新启动	chong xin qi dong		
+phrase	注意安全	zhu yi an quan		
+phrase	生日快乐	sheng ri kuai le		
+phrase	新年快乐	xin nian kuai le		
+phrase	一路平安	yi lu ping an		
+phrase	明天见	ming tian jian		
+sentence	我今天有时间	wo jin tian you shi jian		
+sentence	你现在在哪里	ni xian zai zai na li		
+sentence	明天一起吃饭	ming tian yi qi chi fan		
+sentence	今天的天气很好	jin tian de tian qi hen hao		
+sentence	我已经到家了	wo yi jing dao jia le		
+sentence	我正在学习中文	wo zheng zai xue xi zhong wen		
+sentence	请把文件发给我	qing ba wen jian fa gei wo		
+sentence	这个问题怎么解决	zhe ge wen ti zen me jie jue		
+sentence	我们周末去公园	wo men zhou mo qu gong yuan		
+sentence	我想喝一杯咖啡	wo xiang he yi bei ka fei		
+sentence	你吃过晚饭了吗	ni chi guo wan fan le ma		
+sentence	我明天要去上班	wo ming tian yao qu shang ban		
+sentence	今天下午有会议	jin tian xia wu you hui yi		
+sentence	请稍等一会儿	qing shao deng yi hui er		
+sentence	谢谢你的帮助	xie xie ni de bang zhu		
+sentence	我还没有收到消息	wo hai mei you shou dao xiao xi		
+sentence	这个软件很好用	zhe ge ruan jian hen hao yong		
+sentence	手机快没电了	shou ji kuai mei dian le		
+sentence	我需要连接网络	wo xu yao lian jie wang luo		
+sentence	请检查一下设置	qing jian cha yi xia she zhi		
+sentence	图片已经保存了	tu pian yi jing bao cun le		
+sentence	我想换一个颜色	wo xiang huan yi ge yan se		
+sentence	今天晚上看电影	jin tian wan shang kan dian ying		
+sentence	我们可以明天再说	wo men ke yi ming tian zai shuo		
+sentence	我不太清楚这个情况	wo bu tai qing chu zhe ge qing kuang		
+sentence	你有空的时候联系我	ni you kong de shi hou lian xi wo		
+sentence	我们一起去图书馆	wo men yi qi qu tu shu guan		
+sentence	下雨了记得带伞	xia yu le ji de dai san		
+sentence	今天的作业做完了	jin tian de zuo ye zuo wan le		
+sentence	我想买一台电脑	wo xiang mai yi tai dian nao		
+sentence	这个地方很漂亮	zhe ge di fang hen piao liang		
+sentence	周末我想在家休息	zhou mo wo xiang zai jia xiu xi		
+sentence	请问车站怎么走	qing wen che zhan zen me zou		
+sentence	我马上就到了	wo ma shang jiu dao le		
+sentence	你可以再说一遍吗	ni ke yi zai shuo yi bian ma		
+sentence	今天比昨天暖和	jin tian bi zuo tian nuan huo		
+sentence	晚上早点睡觉	wan shang zao dian shui jiao		
+sentence	这个消息是真的吗	zhe ge xiao xi shi zhen de ma		
+sentence	我们需要更多时间	wo men xu yao geng duo shi jian		
+sentence	我已经把地址发给你了	wo yi jing ba di zhi fa gei ni le		
+sentence	请记得保存修改	qing ji de bao cun xiu gai		
+sentence	这个功能还需要测试	zhe ge gong neng hai xu yao ce shi		
+sentence	我的手机可以正常输入	wo de shou ji ke yi zheng chang shu ru		
+sentence	切换应用以后继续输入	qie huan ying yong yi hou ji xu shu ru		
+sentence	我们先把问题记录下来	wo men xian ba wen ti ji lu xia lai		
+sentence	没有网络也可以使用	mei you wang luo ye ke yi shi yong		
+sentence	我想把这段文字复制下来	wo xiang ba zhe duan wen zi fu zhi xia lai		
+sentence	你可以把图片发到群里	ni ke yi ba tu pian fa dao qun li		
+sentence	明天早上八点出发	ming tian zao shang ba dian chu fa		
+sentence	今天先做到这里吧	jin tian xian zuo dao zhe li ba		
+name	北京	bei jing		
+name	上海	shang hai		
+name	广州	guang zhou		
+name	深圳	shen zhen		
+name	杭州	hang zhou		
+name	南京	nan jing		
+name	成都	cheng du		
+name	重庆	chong qing		
+name	武汉	wu han		
+name	西安	xi an		
+name	长沙	chang sha		
+name	苏州	su zhou		
+name	天津	tian jin		
+name	青岛	qing dao		
+name	郑州	zheng zhou		
+name	厦门	xia men		
+name	昆明	kun ming		
+name	合肥	he fei		
+name	济南	ji nan		
+name	哈尔滨	ha er bin		
+name	乌鲁木齐	wu lu mu qi		
+name	张三	zhang san		
+name	李四	li si		
+name	王五	wang wu		
+name	小明	xiao ming		
+name	小红	xiao hong		
+name	李白	li bai		
+name	杜甫	du fu		
+name	苏轼	su shi		
+name	鲁迅	lu xun		
+spelling	女儿	nv er		
+spelling	女人	nv ren		
+spelling	旅游	lv you		
+spelling	绿色	lv se		
+spelling	努力	nu li		
+spelling	音乐会	yin yue hui		
+spelling	安全	an quan		
+spelling	偶尔	ou er		
+spelling	儿童	er tong		
+spelling	恩情	en qing		
+spelling	爱好	ai hao		
+spelling	饥饿	ji e		
+spelling	饼干	bing gan		
+spelling	面包	mian bao		
+spelling	熊猫	xiong mao		
+spelling	自由	zi you		
+spelling	欢迎	huan ying		
+spelling	需要帮助	xu yao bang zhu		
+spelling	天气预报	tian qi yu bao		
+spelling	手机屏幕	shou ji ping mu		
+mixed	你好世界	ni hao shi jie	OpenAI	
+mixed	今天学习	jin tian xue xi	Android16	
+mixed	下载软件	xia zai ruan jian	APK	
+mixed	保存文件	bao cun wen jian	README.md	
+mixed	查看代码	cha kan dai ma	GitHub	
+mixed	连接设备	lian jie she bei	USB	
+mixed	安装系统	an zhuang xi tong	Linux	
+mixed	输入文字	shu ru wen zi	Hello123	
+mixed	测试通过	ce shi tong guo	OK	
+mixed	明天开会	ming tian kai hui	10:30	
+typo	房间	fang jian		fagnjian
+typo	银行	yin hang		yinhagn
+typo	天空	tian kong		tiankogn
+typo	冰箱	bing xiang		bignxiang
+typo	电脑	dian nao		diannoa
+typo	了解	liao jie		laiojie
+typo	房子	fang zi		fagnzi
+typo	朋友	peng you		pegnyou
+typo	工作	gong zuo		gonzuo
+typo	需要	xu yao		xuyaoa

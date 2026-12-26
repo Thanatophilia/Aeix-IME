@@ -93,24 +93,7 @@ internal class RimeEngine(
             val result = runCatching {
                 val shared = File(app.filesDir, "rime/shared-v1").apply { mkdirs() }
                 val user = File(app.filesDir, "rime/user").apply { mkdirs() }
-                val marker = File(shared, ".installed")
-                if (!marker.exists()) {
-                    for (name in app.assets.list("rime").orEmpty()) {
-                        app.assets.open("rime/$name").use { input ->
-                            File(shared, name).outputStream().use { output -> input.copyTo(output) }
-                        }
-                    }
-                    marker.writeText("aeix-rime-assets-2")
-                } else if (marker.readText() != "aeix-rime-assets-2") {
-                    // Existing installs already have the large dictionary. Refresh only the
-                    // schema index and the new Xiaohe schema when upgrading this asset set.
-                    for (name in listOf("default.yaml", "aeix_flypy.schema.yaml")) {
-                        app.assets.open("rime/$name").use { input ->
-                            File(shared, name).outputStream().use { output -> input.copyTo(output) }
-                        }
-                    }
-                    marker.writeText("aeix-rime-assets-2")
-                }
+                RimeAssets.install(shared, app.assets.list("rime").orEmpty().toList()) { app.assets.open("rime/$it") }
                 session = NativeRime.open(shared.absolutePath, user.absolutePath, schema)
                 NativeRime.version()
             }
