@@ -29,14 +29,21 @@ internal class KeyFeedback(
         }
     }
 
+    fun click(prefs: KeyFeedbackPrefs, action: KeyAction = KeyAction.TEXT) {
+        press(KeySpec("feedback", action), prefs.haptics, prefs.sounds, prefs.followSystem)
+    }
+
     companion object {
         @Suppress("DEPRECATION")
-        fun forView(view: View, playSound: (Int, Float) -> Unit): KeyFeedback {
+        fun forView(view: View, playSound: (Int, Float) -> Unit = { effect, volume ->
+            view.context.getSystemService(AudioManager::class.java)?.playSoundEffect(effect, volume)
+        }): KeyFeedback {
             val resolver = view.context.contentResolver
+            val haptics = KeyHaptics.forView(view)
             return KeyFeedback(
                 systemHaptics = { Settings.System.getInt(resolver, Settings.System.HAPTIC_FEEDBACK_ENABLED, 0) == 1 },
                 systemSounds = { Settings.System.getInt(resolver, Settings.System.SOUND_EFFECTS_ENABLED, 0) == 1 },
-                vibrate = { view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP, it) },
+                vibrate = haptics::perform,
                 playSound = playSound
             )
         }

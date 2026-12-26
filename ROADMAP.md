@@ -16,9 +16,9 @@ Build an Android input method with an independent, customizable keyboard fronten
 - Keep the idle toolbar and active candidate row in the same permanent top-bar slot. The preedit remains a separate floating popup above that area.
 - Validate behavior on real Android IME windows, in portrait and landscape, with gesture and three-button navigation.
 
-## Current baseline: v0.8.36.2
+## Current baseline: v0.8.36.3
 
-The v0.8.36.2 development build (versionCode 80) corrects system-setting gates and native feedback calls after both vibration and audio were absent on the owner's phone. See [GitHub Releases](https://github.com/Thanatophilia/Aeix-IME/releases/latest) for the latest published build.
+The v0.8.36.3 development build (versionCode 81) adds a vibrator-service path and candidate feedback. The owner confirmed audio works in v0.8.36.2; vibration still needs validation on the realme GT Neo6 running Android 16. See [GitHub Releases](https://github.com/Thanatophilia/Aeix-IME/releases/latest) for the latest published build.
 
 - Android IME frontend with a Canvas QWERTY keyboard: letters, Shift, Backspace, symbols, comma, language switch, Space, period, and Enter.
 - Shift supports one-shot uppercase and double-tap caps lock. Backspace repeats while held and stops on release, slide-off, cancellation, or keyboard dismissal.
@@ -43,6 +43,12 @@ The v0.8.36.2 development build (versionCode 80) corrects system-setting gates a
 
 - Following the system means checking the touch-feedback and sound-effect switches independently. Use the keyboard haptic flags and app-controlled sound-effect overload, with the default system volume, as in Fcitx5.
 - Verify actual Android call parameters as well as the feedback policy. On the owner's phone, enable both app switches and test with system-following on and off; physical vibration and sound remain pending that retest.
+
+### v0.8.36.3 follow-up
+
+- Keep the restored audio path. Use Android's native vibrator click and touch-feedback usage on modern devices, with the normal VIBRATE permission. Keep the View route for older or vibrator-less devices.
+- Compact and expanded candidates, predictions and pinyin choices share the keyboard's live feedback settings. Validate one feedback per selected item and no selection feedback on a canceled touch or scroll.
+- Retest vibration on the realme GT Neo6 running Android 16, with system-following both on and off. Physical feedback cannot be established by emulator callback assertions.
 
 ## v0.8.36: space-bar cursor movement and optional haptics
 

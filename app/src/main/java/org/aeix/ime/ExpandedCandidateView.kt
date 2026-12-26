@@ -31,6 +31,8 @@ import kotlin.math.roundToInt
 
 /** A scrolling candidate list shares the key area's height and uses native accessible items. */
 internal class ExpandedCandidateView(context: Context) : LinearLayout(context) {
+    private val feedbackPrefs = KeyFeedbackPrefs(context)
+    internal var keyFeedback = KeyFeedback.forView(this)
     var onSelect: (RimeState, Int) -> Unit = { _, _ -> }
     var onSelectPrediction: (String, String) -> Unit = { _, _ -> }
     var onSelectPinyin: (RimeState, RimePinyinChoice) -> Unit = { _, _ -> }
@@ -84,6 +86,7 @@ internal class ExpandedCandidateView(context: Context) : LinearLayout(context) {
         isVerticalScrollBarEnabled = false
     }
     private val singleCharacter = TextView(context).apply {
+        isSoundEffectsEnabled = false
         contentDescription = "仅显示单字"
         text = "单字"
         textSize = 16f
@@ -94,6 +97,7 @@ internal class ExpandedCandidateView(context: Context) : LinearLayout(context) {
         setTextColor(0xFF20242A.toInt())
         background = ripple()
         setOnClickListener {
+            keyFeedback.click(feedbackPrefs)
             singleCharacterOnly = !singleCharacterOnly
             renderVisibleCandidates()
             list.stopScroll()
@@ -111,6 +115,8 @@ internal class ExpandedCandidateView(context: Context) : LinearLayout(context) {
 
         override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): PinyinHolder {
             val label = TextView(context).apply {
+                isSoundEffectsEnabled = false
+                isHapticFeedbackEnabled = false
                 textSize = 16f
                 gravity = Gravity.CENTER
                 includeFontPadding = false
@@ -132,7 +138,7 @@ internal class ExpandedCandidateView(context: Context) : LinearLayout(context) {
             holder.label.setTextColor(if (choice.selected) 0xFF24578C.toInt() else 0xFF20242A.toInt())
             holder.label.isSelected = choice.selected
             holder.label.background = if (choice.selected) ColorDrawable(0xFFC5DAF5.toInt()) else ripple()
-            holder.label.setOnClickListener { onSelectPinyin(state, choice) }
+            holder.label.setOnClickListener { keyFeedback.click(feedbackPrefs); onSelectPinyin(state, choice) }
         }
     }
     private val previous = actionButton(R.drawable.ic_candidate_up, "候选列表向上翻屏") { page(-1) }
@@ -159,6 +165,7 @@ internal class ExpandedCandidateView(context: Context) : LinearLayout(context) {
             when (event.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
                     stopRepeat()
+                    keyFeedback.click(feedbackPrefs, KeyAction.DELETE)
                     repeating = true
                     isPressed = true
                     postDelayed(repeatAction, ViewConfiguration.getLongPressTimeout().toLong())
@@ -179,7 +186,10 @@ internal class ExpandedCandidateView(context: Context) : LinearLayout(context) {
         }
 
         override fun performClick(): Boolean {
-            if (!finishingTouch) onKey(KeyAction.DELETE, "candidate-accessibility")
+            if (!finishingTouch) {
+                keyFeedback.click(feedbackPrefs, KeyAction.DELETE)
+                onKey(KeyAction.DELETE, "candidate-accessibility")
+            }
             super.performClick()
             return true
         }
@@ -193,7 +203,7 @@ internal class ExpandedCandidateView(context: Context) : LinearLayout(context) {
     }.apply {
         configureButton(this, R.drawable.ic_key_backspace, "候选页退格")
     }
-    private val enter = actionButton(R.drawable.ic_key_enter, "候选页回车") { onKey(KeyAction.ENTER, "candidate-page") }
+    private val enter = actionButton(R.drawable.ic_key_enter, "候选页回车", KeyAction.ENTER) { onKey(KeyAction.ENTER, "candidate-page") }
     private val pinyinRail = LinearLayout(context).apply {
         orientation = VERTICAL
         setBackgroundColor(0xFFE5E9EF.toInt())
@@ -214,6 +224,8 @@ internal class ExpandedCandidateView(context: Context) : LinearLayout(context) {
 
         override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): CandidateHolder {
             val label = TextView(context).apply {
+                isSoundEffectsEnabled = false
+                isHapticFeedbackEnabled = false
                 textSize = 20f
                 gravity = Gravity.CENTER
                 isSingleLine = true
@@ -252,10 +264,12 @@ internal class ExpandedCandidateView(context: Context) : LinearLayout(context) {
                 "展开候选 ${indexed.globalIndex + 1} ${candidate.text}"
             }
             holder.label.setOnClickListener {
+                keyFeedback.click(feedbackPrefs)
                 if (predicting) onSelectPrediction(boundContext, candidate.text)
                 else if (state != null) onSelect(state, indexed.globalIndex)
             }
             holder.label.setOnLongClickListener { anchor ->
+                keyFeedback.click(feedbackPrefs)
                 onShowCandidateActions(anchor, candidate.text) {
                     val stillDisplayed = if (predicting) {
                         predictionMode && predictionContext == boundContext
@@ -445,6 +459,7 @@ internal class ExpandedCandidateView(context: Context) : LinearLayout(context) {
     }
 
     private fun configureButton(button: ImageButton, icon: Int, description: String) {
+        button.isSoundEffectsEnabled = false
         button.setImageResource(icon)
         button.scaleType = android.widget.ImageView.ScaleType.CENTER_INSIDE
         button.setPadding(dp(8), dp(6), dp(8), dp(6))
@@ -454,9 +469,12 @@ internal class ExpandedCandidateView(context: Context) : LinearLayout(context) {
         button.isFocusable = false
     }
 
-    private fun actionButton(icon: Int, description: String, action: () -> Unit) = ImageButton(context).apply {
+    private fun actionButton(icon: Int, description: String, feedbackAction: KeyAction = KeyAction.TEXT, action: () -> Unit) = ImageButton(context).apply {
         configureButton(this, icon, description)
-        setOnClickListener { action() }
+        setOnClickListener {
+            keyFeedback.click(feedbackPrefs, feedbackAction)
+            action()
+        }
     }
 
     private fun ripple() = RippleDrawable(ColorStateList.valueOf(0xFFB7C9E2.toInt()), ColorDrawable(0x00000000), ColorDrawable(-1))

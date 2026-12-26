@@ -18,6 +18,8 @@ import android.widget.TextView
 
 /** A permanent slot shared by idle tools and candidates, independent of language. */
 internal class KeyboardTopBar(context: Context) : FrameLayout(context) {
+    private val feedbackPrefs = KeyFeedbackPrefs(context)
+    internal var keyFeedback = KeyFeedback.forView(this)
     var onCandidate: (RimeState, Int) -> Unit = { _, _ -> }
     var onPrediction: (String, String) -> Unit = { _, _ -> }
     var onExpandCandidates: () -> Unit = {}
@@ -43,8 +45,9 @@ internal class KeyboardTopBar(context: Context) : FrameLayout(context) {
     private var arrowInitialized = false
     private var arrowExpanded = false
     private val expand = toolButton(R.drawable.ic_toolbar_hide, "展开候选页") {
+        keyFeedback.click(feedbackPrefs)
         if (expanded) onCollapseCandidates() else onExpandCandidates()
-    }
+    }.apply { isSoundEffectsEnabled = false }
     private val candidateRow = LinearLayout(context).apply {
         orientation = LinearLayout.HORIZONTAL
         contentDescription = "Aeix candidates"
@@ -283,9 +286,9 @@ internal class KeyboardTopBar(context: Context) : FrameLayout(context) {
                     setTextColor(if (index == 0) 0xFF24578C.toInt() else 0xFF20242A.toInt())
                     if (showingPredictions) {
                         val context = predictionContext
-                        setOnClickListener { onPrediction(context, candidate) }
+                        setOnClickListener { keyFeedback.click(feedbackPrefs); onPrediction(context, candidate) }
                     } else if (state != null) {
-                        setOnClickListener { onCandidate(state, index) }
+                        setOnClickListener { keyFeedback.click(feedbackPrefs); onCandidate(state, index) }
                     }
                 }, LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.MATCH_PARENT))
             }
@@ -318,6 +321,8 @@ internal class KeyboardTopBar(context: Context) : FrameLayout(context) {
     }
 
     private fun word(label: String) = TextView(context).apply {
+        isSoundEffectsEnabled = false
+        isHapticFeedbackEnabled = false
         text = label
         textSize = 18f
         gravity = Gravity.CENTER

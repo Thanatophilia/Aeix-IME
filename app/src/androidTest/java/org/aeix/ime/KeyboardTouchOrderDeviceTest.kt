@@ -2,7 +2,9 @@ package org.aeix.ime
 
 import android.content.Context
 import android.media.AudioManager
+import android.os.Build
 import android.os.SystemClock
+import android.os.Vibrator
 import android.provider.Settings
 import android.view.HapticFeedbackConstants
 import android.view.InputDevice
@@ -18,7 +20,7 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class KeyboardTouchOrderDeviceTest {
     @Suppress("DEPRECATION")
-    @Test fun systemFeedbackUsesKeyboardFlagsAndDefaultVolumeEvenWhenTheViewDisablesHaptics() {
+    @Test fun systemFeedbackUsesNativeVibrationAndDefaultVolumeEvenWhenTheViewDisablesHaptics() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         instrumentation.runOnMainSync {
             val context = instrumentation.targetContext
@@ -31,9 +33,12 @@ class KeyboardTouchOrderDeviceTest {
                 }
             }.apply { isHapticFeedbackEnabled = false }
             val feedback = KeyFeedback.forView(view) { effect, volume -> effects.add(effect to volume) }
+            val nativeVibration = Build.VERSION.SDK_INT >= 26 && context.getSystemService(Vibrator::class.java)?.hasVibrator() == true
+            assertEquals(android.content.pm.PackageManager.PERMISSION_GRANTED,
+                context.checkCallingOrSelfPermission(android.Manifest.permission.VIBRATE))
             val space = KeySpec("␣", KeyAction.SPACE)
             feedback.press(space, true, true, false)
-            assertEquals(listOf(HapticFeedbackConstants.KEYBOARD_TAP to
+            assertEquals(if (nativeVibration) emptyList() else listOf(HapticFeedbackConstants.KEYBOARD_TAP to
                 (HapticFeedbackConstants.FLAG_IGNORE_VIEW_SETTING or HapticFeedbackConstants.FLAG_IGNORE_GLOBAL_SETTING)), calls)
             assertEquals(listOf(AudioManager.FX_KEYPRESS_SPACEBAR to -1f), effects)
             calls.clear()
@@ -41,7 +46,7 @@ class KeyboardTouchOrderDeviceTest {
             feedback.press(space, true, true, true)
             val hapticsEnabled = Settings.System.getInt(context.contentResolver, Settings.System.HAPTIC_FEEDBACK_ENABLED, 0) == 1
             val soundsEnabled = Settings.System.getInt(context.contentResolver, Settings.System.SOUND_EFFECTS_ENABLED, 0) == 1
-            assertEquals(if (hapticsEnabled) listOf(HapticFeedbackConstants.KEYBOARD_TAP to
+            assertEquals(if (hapticsEnabled && !nativeVibration) listOf(HapticFeedbackConstants.KEYBOARD_TAP to
                 HapticFeedbackConstants.FLAG_IGNORE_VIEW_SETTING) else emptyList(), calls)
             assertEquals(if (soundsEnabled) listOf(AudioManager.FX_KEYPRESS_SPACEBAR to -1f) else emptyList(), effects)
         }

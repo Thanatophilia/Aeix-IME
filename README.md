@@ -4,7 +4,7 @@ An offline Android input method with a Canvas QWERTY keyboard, official librime 
 
 ## Release status
 
-- Development baseline: **0.8.36.2** (versionCode 80).
+- Development baseline: **0.8.36.3** (versionCode 81).
 - Latest published build: [GitHub Releases](https://github.com/Thanatophilia/Aeix-IME/releases/latest).
 - A tag-based workflow runs the Android 35 IME checks, then publishes signed APK and AAB artifacts.
 
@@ -32,11 +32,13 @@ Tap the globe to switch English/Chinese and hold it to open Android's input-meth
 
 The engine and its full dictionary ship in the APK. The first launch deploys the dictionary on a worker thread; Chinese key input waits for readiness, while English input remains available. Subsequent engine calls are serialized on that worker. When the expanded-page pinyin rail has manual syllable choices, Backspace first undoes those choices from the last one back while preserving the raw pinyin; only then does it delete pinyin letters or committed text. Repeat events waiting for the worker are removed when the finger releases. Ending input clears the session, and callbacks from an old editor cannot write into a newly focused editor.
 
-## Space bar and key feedback (0.8.36.2)
+## Space bar and key feedback (0.8.36.3)
 
 Slide horizontally on the wide space bar to move the cursor. Slide back to reverse direction. A swipe dismisses post-commit predictions without editing text. While pinyin is pending or being composed, swiping leaves the composition alone. Tap Space to select a candidate or insert a space as usual.
 
 In **声音与触感**, **按键振动** defaults to on and keeps your previous choice if you changed it. **按键音效** defaults to off. Aeix requests Android's own keyboard feedback once per press, with separate sounds for regular keys, Space, Backspace and Enter. Holding Backspace or dragging the cursor does not repeat feedback.
+
+In 0.8.36.3, modern Android devices use the vibrator service's native click effect with touch-feedback usage; older devices retain the View feedback fallback. Compact and expanded candidates, predictions, pinyin choices and candidate-page controls use these same live switches. A canceled selection or a scroll does not trigger selection feedback.
 
 **跟随系统设置** defaults to on and follows Android's touch-feedback and sound-effect switches independently. Turning it off lets Aeix's switches request feedback directly. Aeix uses keyboard haptic flags and the app-controlled sound-effect API with the system default volume, following the approach in [Fcitx5's InputFeedbacks](https://github.com/fcitx5-android/fcitx5-android/blob/a273413866135434dae39505946697f1230850cf/app/src/main/java/org/fcitx/fcitx5/android/data/InputFeedbacks.kt). Android can still restrict vibration or mute sound; disabling system-following cannot guarantee that a phone will override those restrictions. All three switches apply immediately.
 

@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.8.36.3
+
+- Request a native system click vibration through Android's vibrator service, with the VIBRATE permission and touch-feedback usage, instead of relying on the keyboard-specific View feedback route on newer devices. Keep the system and app feedback switches in effect.
+- Add vibration and sound to compact and expanded candidates, predictions, pinyin choices and candidate-page controls. Use the same live settings as keyboard keys and avoid duplicate automatic feedback.
+- Cover native vibration routing and candidate selection feedback. The owner confirmed key sounds work in 0.8.36.2; vibration on the realme GT Neo6 running Android 16 needs another physical-device check.
+
 ## 0.8.36.2
 
 - Follow Android's touch-feedback and sound-effect switches independently instead of using the ringer mode to suppress both.
