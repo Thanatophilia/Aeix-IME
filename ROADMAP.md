@@ -16,9 +16,9 @@ Build an Android input method with an independent, customizable keyboard fronten
 - Keep the idle toolbar and active candidate row in the same permanent top-bar slot. The preedit remains a separate floating popup above that area.
 - Validate behavior on real Android IME windows, in portrait and landscape, with gesture and three-button navigation.
 
-## Current baseline: v0.8.36
+## Current baseline: v0.8.36.1
 
-The v0.8.36 development build (versionCode 78) adds space-bar cursor movement and optional keyboard haptics. See [GitHub Releases](https://github.com/Thanatophilia/Aeix-IME/releases/latest) for the latest published build.
+The v0.8.36.1 development build (versionCode 79) adds system key sounds and ringer-aware haptics. See [GitHub Releases](https://github.com/Thanatophilia/Aeix-IME/releases/latest) for the latest published build.
 
 - Android IME frontend with a Canvas QWERTY keyboard: letters, Shift, Backspace, symbols, comma, language switch, Space, period, and Enter.
 - Shift supports one-shot uppercase and double-tap caps lock. Backspace repeats while held and stops on release, slide-off, cancellation, or keyboard dismissal.
@@ -33,6 +33,11 @@ The v0.8.36 development build (versionCode 78) adds space-bar cursor movement an
 - The idle toolbar has Aeix's own set of Emoji, clipboard, input mode, text editing, secondary menu, and hide-keyboard actions. The secondary menu contains settings and layout editing.
 - Emoji data is bundled and offline. Recent emoji are local preferences. Clipboard text persists in an app-private history with configurable limits, quick paste, and JSON backup/restore. Password editors and Android-marked sensitive clips are not saved.
 - Tool panels occupy the existing key area and retain editor focus and geometry. Inserting text and changing input mode are serialized with active Rime composition.
+
+## v0.8.36.1: system sound and touch feedback
+
+- Keep the three switches independent and apply changes on the next key press. Test the four Android key sound effects, including the numeric keypad’s Space key, and suppress repeated feedback during a drag or automatic deletion.
+- On a phone, check actual haptics and audio in normal, vibrate and silent modes. Confirm that Android’s own feedback settings still take precedence and that an explicit vibration preference survives the upgrade.
 
 ## v0.8.36: space-bar cursor movement and optional haptics
 

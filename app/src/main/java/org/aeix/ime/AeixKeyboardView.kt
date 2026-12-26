@@ -9,6 +9,7 @@ import android.graphics.RectF
 import android.widget.OverScroller
 import android.view.VelocityTracker
 import android.graphics.drawable.Drawable
+import android.media.AudioManager
 import android.text.InputType
 import android.view.HapticFeedbackConstants
 import android.view.MotionEvent
@@ -19,8 +20,13 @@ import android.view.ViewConfiguration
 class AeixKeyboardView(context: Context) : View(context) {
     internal var onKey: (KeyAction, String) -> Unit = { _, _ -> }
     internal var onSpaceDrag: (Int) -> Unit = {}
-    internal var onKeyHaptic: () -> Unit = { performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP) }
-    private val keyFeedback = KeyFeedbackPrefs(context)
+    private val feedbackPrefs = KeyFeedbackPrefs(context)
+    private val audio = context.applicationContext.getSystemService(AudioManager::class.java)
+    internal var keyFeedback = KeyFeedback(
+        ringerMode = { audio?.ringerMode ?: AudioManager.RINGER_MODE_NORMAL },
+        vibrate = { performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP) },
+        playSound = { audio?.playSoundEffect(it) }
+    )
     private val cursorStep = maxOf(dp(14f), ViewConfiguration.get(context).scaledTouchSlop * 1.25f)
     internal var onAlternateText: (String) -> Unit = {}
     internal var onAlternateSelectionAt: ((Float) -> Int?)? = null
@@ -136,6 +142,7 @@ class AeixKeyboardView(context: Context) : View(context) {
     }
     init {
         isFocusable = false
+        isSoundEffectsEnabled = false
         contentDescription = "Aeix keyboard"
         setBackgroundColor(AeixUi.KEYBOARD)
     }
@@ -524,7 +531,7 @@ class AeixKeyboardView(context: Context) : View(context) {
                     }
                     touches[id] = touch
                     if (it.key.action == KeyAction.SPACE) touch.spaceDrag = SpaceDrag(cursorStep)
-                    if (it.key.label.isNotEmpty() && keyFeedback.enabled) onKeyHaptic()
+                    keyFeedback.press(it.key, feedbackPrefs.haptics, feedbackPrefs.sounds, feedbackPrefs.followSystem)
                     if (page == KeyboardPage.LETTERS && it.key.action == KeyAction.TEXT) letterPresses.addLast(touch)
                     if (it.key.action == KeyAction.TEXT &&
                         (page == KeyboardPage.LETTERS || it.key.longPressOptions != null)) {

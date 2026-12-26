@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.8.36.1
+
+- Group key vibration, key sounds and ringer-mode following under 声音与触感. Vibration now defaults to on unless you explicitly disabled it. Sounds default to off.
+- Use Android’s keyboard tap haptics and standard, Space, Backspace and Enter sound effects. By default, silent mode suppresses both and vibrate mode suppresses sound. Changes apply on the next press.
+
 ## 0.8.36
 
 - Slide left or right on the wide space bar to move the cursor. A swipe never inserts a space or accepts unfinished pinyin. Tap as before to select a candidate or type a space.

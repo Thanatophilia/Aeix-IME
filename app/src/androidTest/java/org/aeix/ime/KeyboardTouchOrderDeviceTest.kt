@@ -1,8 +1,11 @@
 package org.aeix.ime
 
+import android.content.Context
+import android.media.AudioManager
 import android.os.SystemClock
 import android.view.InputDevice
 import android.view.MotionEvent
+import android.widget.Switch
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.Assert.assertEquals
@@ -11,12 +14,74 @@ import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 class KeyboardTouchOrderDeviceTest {
+    @Test fun feedbackSwitchesPersistAndAffectAnExistingKeyboardImmediately() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        instrumentation.runOnMainSync {
+            val context = instrumentation.targetContext
+            val preferences = context.getSharedPreferences("input-settings", Context.MODE_PRIVATE)
+            val names = listOf("key_haptics", "key_sounds", "key_follow_system")
+            val previous = preferences.all
+            val edit = preferences.edit()
+            names.forEach { edit.remove(it) }
+            edit.apply()
+            try {
+                val keyboard = AeixKeyboardView(context)
+                keyboard.layout(0, 0, 1000, 400)
+                var mode = AudioManager.RINGER_MODE_NORMAL
+                var pulses = 0
+                val sounds = mutableListOf<Int>()
+                keyboard.keyFeedback = KeyFeedback({ mode }, { pulses++ }, { sounds.add(it) })
+                fun tap(action: KeyAction) {
+                    val cell = keyboard.visibleKeyCells().first { it.key.action == action }
+                    val start = SystemClock.uptimeMillis()
+                    for (eventType in listOf(MotionEvent.ACTION_DOWN, MotionEvent.ACTION_UP)) {
+                        val event = MotionEvent.obtain(start, SystemClock.uptimeMillis(), eventType,
+                            (cell.left + cell.right) / 2f, (cell.top + cell.bottom) / 2f, 0)
+                        try { keyboard.onTouchEvent(event) } finally { event.recycle() }
+                    }
+                }
+                fun switches() = KeyFeedbackSettings(context).run {
+                    (0 until childCount).map { getChildAt(it) }.filterIsInstance<Switch>()
+                        .associateBy { it.text.toString() }
+                }
+                val controls = switches()
+                assertEquals(true, controls.getValue("按键振动").isChecked)
+                assertEquals(false, controls.getValue("按键音效").isChecked)
+                assertEquals(true, controls.getValue("跟随系统设置").isChecked)
+                tap(KeyAction.TEXT)
+                assertEquals(1, pulses)
+                assertEquals(emptyList<Int>(), sounds)
+                controls.getValue("按键振动").toggle()
+                controls.getValue("按键音效").toggle()
+                tap(KeyAction.DELETE)
+                mode = AudioManager.RINGER_MODE_SILENT
+                tap(KeyAction.ENTER)
+                assertEquals(listOf(AudioManager.FX_KEYPRESS_DELETE), sounds)
+                controls.getValue("跟随系统设置").toggle()
+                tap(KeyAction.ENTER)
+                keyboard.setInputEnabled(false)
+                tap(KeyAction.TEXT)
+                assertEquals(1, pulses)
+                assertEquals(listOf(AudioManager.FX_KEYPRESS_DELETE, AudioManager.FX_KEYPRESS_RETURN), sounds)
+                assertEquals(controls.mapValues { it.value.isChecked }, switches().mapValues { it.value.isChecked })
+            } finally {
+                val restore = preferences.edit()
+                for (name in names) {
+                    val value = previous[name] as? Boolean
+                    if (value == null) restore.remove(name) else restore.putBoolean(name, value)
+                }
+                restore.apply()
+            }
+        }
+    }
+
     @Test fun spaceDragConsumesReleaseAndHapticsFollowLiveSettings() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         instrumentation.runOnMainSync {
             val context = instrumentation.targetContext
             val feedback = KeyFeedbackPrefs(context)
-            val previous = feedback.enabled
+            val previous = feedback.haptics
+            val previousSounds = feedback.sounds
             val keyboard = AeixKeyboardView(context)
             keyboard.layout(0, 0, 1000, 400)
             val space = keyboard.visibleKeyCells().single { it.key.action == KeyAction.SPACE }
@@ -28,26 +93,31 @@ class KeyboardTouchOrderDeviceTest {
             var pulses = 0
             keyboard.onKey = { action, _ -> keys.add(action) }
             keyboard.onSpaceDrag = { moves.add(it) }
-            keyboard.onKeyHaptic = { pulses++ }
+            val sounds = mutableListOf<Int>()
+            keyboard.keyFeedback = KeyFeedback({ AudioManager.RINGER_MODE_NORMAL }, { pulses++ }, { sounds.add(it) })
             val start = SystemClock.uptimeMillis()
             fun send(action: Int, offset: Float = 0f) {
                 val event = MotionEvent.obtain(start, SystemClock.uptimeMillis(), action, center + offset, row, 0)
                 try { keyboard.onTouchEvent(event) } finally { event.recycle() }
             }
             try {
-                feedback.enabled = false
+                feedback.haptics = false
+                feedback.sounds = false
                 send(MotionEvent.ACTION_DOWN)
                 send(MotionEvent.ACTION_UP, 2f)
                 assertEquals(listOf(KeyAction.SPACE), keys)
                 assertEquals(0, pulses)
-                feedback.enabled = true
+                feedback.haptics = true
+                feedback.sounds = true
                 send(MotionEvent.ACTION_DOWN)
                 send(MotionEvent.ACTION_MOVE, -distance)
                 send(MotionEvent.ACTION_MOVE, -distance)
                 send(MotionEvent.ACTION_UP)
                 assertEquals(listOf(-2, 2), moves)
                 assertEquals(1, pulses)
-                feedback.enabled = false
+                assertEquals(listOf(AudioManager.FX_KEYPRESS_SPACEBAR), sounds)
+                feedback.haptics = false
+                feedback.sounds = false
                 send(MotionEvent.ACTION_DOWN)
                 send(MotionEvent.ACTION_UP, distance)
                 send(MotionEvent.ACTION_DOWN)
@@ -60,7 +130,8 @@ class KeyboardTouchOrderDeviceTest {
                 assertEquals(listOf(KeyAction.SPACE), keys)
                 assertEquals(1, pulses)
             } finally {
-                feedback.enabled = previous
+                feedback.haptics = previous
+                feedback.sounds = previousSounds
             }
         }
     }
