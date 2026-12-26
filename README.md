@@ -4,9 +4,15 @@ An offline Android input method with a Canvas QWERTY keyboard, official librime 
 
 ## Release status
 
-- Development baseline: **0.8.37.1** (versionCode 83).
+- Development baseline: **0.9.0** (versionCode 84).
 - Latest published build: [GitHub Releases](https://github.com/Thanatophilia/Aeix-IME/releases/latest).
 - A tag-based workflow runs the Android 35 IME checks, then publishes signed APK and AAB artifacts.
+
+## Pinyin quality
+
+v0.9.0 adds [200 original regression examples](data/pinyin/README.md) and an isolated offline Android evaluation. On this authored corpus, full-pinyin first-candidate hits increased from 168/200 to 177/200; all 190 non-typo candidate lists stayed unchanged. Xiaohe rules and dictionary frequencies are unchanged. See the [measured result and limitations](docs/pinyin-evaluation/RESULT-0.9.0.md), including the fixed held-out split and the distinction between decoder traces and real-app mixed input. These are regression results, not general typing-accuracy claims.
+
+Bundled schema updates now take effect on in-place upgrades without replacing user dictionaries. Accepted key/candidate feedback, editing gestures and punctuation pairs are retained.
 
 ## Build
 

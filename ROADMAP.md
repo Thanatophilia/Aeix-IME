@@ -16,9 +16,9 @@ Build an Android input method with an independent, customizable keyboard fronten
 - Keep the idle toolbar and active candidate row in the same permanent top-bar slot. The preedit remains a separate floating popup above that area.
 - Validate behavior on real Android IME windows, in portrait and landscape, with gesture and three-button navigation.
 
-## Current baseline: v0.8.37.1
+## Current baseline: v0.9.0
 
-The v0.8.37.1 development build (versionCode 83) adds the owner's 16 requested bracket and quote pairs to the v0.8.37 editing features. The owner confirmed vibration, audio and candidate feedback work in v0.8.36.3 on the realme GT Neo6 running Android 16. See [GitHub Releases](https://github.com/Thanatophilia/Aeix-IME/releases/latest) for the latest published build.
+The v0.9.0 development build (versionCode 84) adds a reproducible offline pinyin evaluation and refreshes bundled schemas during upgrades. The owner accepted the 16 added punctuation pairs in v0.8.37.1 and confirmed vibration, audio and candidate feedback work in v0.8.36.3 on the realme GT Neo6 running Android 16. See [GitHub Releases](https://github.com/Thanatophilia/Aeix-IME/releases/latest) for the latest published build.
 
 - Android IME frontend with a Canvas QWERTY keyboard: letters, Shift, Backspace, symbols, comma, language switch, Space, period, and Enter.
 - Shift supports one-shot uppercase and double-tap caps lock. Backspace repeats while held and stops on release, slide-off, cancellation, or keyboard dismissal.
@@ -33,6 +33,14 @@ The v0.8.37.1 development build (versionCode 83) adds the owner's 16 requested b
 - The idle toolbar has Aeix's own set of Emoji, clipboard, input mode, text editing, secondary menu, and hide-keyboard actions. The secondary menu contains settings and layout editing.
 - Emoji data is bundled and offline. Recent emoji are local preferences. Clipboard text persists in an app-private history with configurable limits, quick paste, and JSON backup/restore. Password editors and Android-marked sensitive clips are not saved.
 - Tool panels occupy the existing key area and retain editor focus and geometry. Inserting text and changing input mode are serialized with active Rime composition.
+
+## v0.9.0: measured offline pinyin corrections
+
+- Establish 200 original full-pinyin/Xiaohe cases with fixed 160/40 development and held-out splits, no learning and a pinned schema/dictionary baseline.
+- Restore the upstream full-pinyin spelling derivations. First-candidate hits rise from 168/200 to 177/200 on this corpus, including 0/10 to 9/10 on the deliberately mistyped examples. All 190 clean candidate lists remain unchanged; Xiaohe rules and dictionary frequencies are unchanged.
+- Refresh schemas on upgrades without wiping user dictionaries; preserve the accepted editing and feedback behavior.
+- Keep the [raw traces, result and limitations](docs/pinyin-evaluation/RESULT-0.9.0.md). Long-sentence and homophone errors remain; decoder suffix traces do not replace actual mixed-input tests.
+- Complete signed ARM64 upgrade and everyday-app acceptance before proceeding to v0.9.1 custom phrases and user-dictionary management.
 
 ## v0.8.37: previewed deletion and paired punctuation
 

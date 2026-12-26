@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.9.0
+
+- Add 200 original offline pinyin regression examples, with fixed development and held-out splits, full-pinyin and Xiaohe encodings, and an isolated Android comparison against the v0.8.37.1 full-pinyin schema. Keep exact-candidate accuracy separate from prediction accuracy and real-app typing tests.
+- Restore the pinned upstream full-pinyin spelling rules for expanded finals and common letter-order mistakes. On the authored corpus, first-candidate hits increase from 168/200 to 177/200, while all 190 non-typo candidate lists remain unchanged. Leave Xiaohe rules and dictionary frequencies unchanged; archive raw traces, separate held-out results and remaining errors in `docs/pinyin-evaluation`.
+- Refresh bundled schemas on upgrades without replacing the user's dictionary or learning data. Keep the large dictionary out of repeated asset copies and repair incomplete first-time installs.
+- Preserve key and candidate vibration/sound, space-bar cursor movement, deletion-range gestures and all accepted punctuation pairs.
+
 ## 0.8.37.1
 
 - Add the 16 requested punctuation pairs: ［］ ｛｝ <> 〈〉 〔〕 〖〗 〘〙 〚〛 〝〞 ﹙﹚ ﹛﹜ ﹝﹞ 〈〉 ⦅⦆ ⟨⟩ ⟦⟧.
