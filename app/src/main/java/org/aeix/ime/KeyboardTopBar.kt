@@ -27,6 +27,13 @@ internal class KeyboardTopBar(context: Context) : FrameLayout(context) {
     var onTool: (KeyboardToolPage) -> Unit = {}
     var onSymbolCategory: (Int) -> Unit = {}
     var onQuickPaste: (String) -> Unit = {}
+    var onTemporaryPaste: (String) -> Unit = { text ->
+        val ime = context as? android.inputmethodservice.InputMethodService
+        val editor = ime?.currentInputEditorInfo
+        if (ime != null && editor != null && !EditorInputPolicy.from(editor).isPassword) {
+            ime.currentInputConnection?.commitText(text, 1)
+        }
+    }
     var onDismissQuickPaste: () -> Unit = {}
     var onHideKeyboard: () -> Unit = {}
     private val words = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL }
@@ -76,9 +83,16 @@ internal class KeyboardTopBar(context: Context) : FrameLayout(context) {
         setTextColor(0xFF20242A.toInt())
         setPadding(dp(8), 0, dp(8), 0)
         background = selectableBackground()
-        setOnClickListener { quickPasteText?.let(onQuickPaste) }
+        setOnClickListener {
+            val offer = quickPasteOffer ?: return@setOnClickListener
+            if (offer.temporary) {
+                setClipboardQuickPaste(null)
+                onDismissQuickPaste()
+                onTemporaryPaste(offer.text)
+            } else onQuickPaste(offer.text)
+        }
     }
-    private var quickPasteText: String? = null
+    private var quickPasteOffer: ClipboardQuickPaste? = null
     private val quickPasteRow = LinearLayout(context).apply {
         orientation = LinearLayout.HORIZONTAL
         contentDescription = "剪贴板快捷上屏"
@@ -123,7 +137,7 @@ internal class KeyboardTopBar(context: Context) : FrameLayout(context) {
 
     private fun updateRowVisibility() {
         val showQuickPaste = !showingComposition && !showingSymbolCategories && activeTool == null &&
-            quickPasteText != null
+            quickPasteOffer != null
         toolbar.visibility = if (showingCandidates || showingSymbolCategories || showQuickPaste) GONE else VISIBLE
         symbolCategoryRow.visibility = if (!showingCandidates && showingSymbolCategories) VISIBLE else GONE
         quickPasteRow.visibility = if (showQuickPaste) VISIBLE else GONE
@@ -167,12 +181,15 @@ internal class KeyboardTopBar(context: Context) : FrameLayout(context) {
         updateSymbolTabs()
     }
 
-    fun setClipboardQuickPaste(text: String?) {
-        quickPasteText = text?.takeIf { it.isNotBlank() }
-        val latest = quickPasteText
-        quickPastePreview.text = latest?.let { "粘贴 · " + it.replace('\n', ' ').replace('\r', ' ') }.orEmpty()
-        quickPastePreview.contentDescription = latest?.let { "快速上屏 ${it.take(80)}" }
+    fun setClipboardQuickPaste(offer: ClipboardQuickPaste?) {
+        quickPasteOffer = offer
+        quickPastePreview.text = offer?.preview.orEmpty()
+        quickPastePreview.contentDescription = offer?.description
         updateRowVisibility()
+    }
+
+    fun setClipboardQuickPaste(text: String) {
+        setClipboardQuickPaste(text.takeIf { it.isNotBlank() }?.let { ClipboardQuickPaste(it, temporary = false) })
     }
 
     internal fun isSymbolCategoryRowShown() = symbolCategoryRow.visibility == VISIBLE
@@ -267,7 +284,7 @@ internal class KeyboardTopBar(context: Context) : FrameLayout(context) {
         candidateRow.contentDescription = if (showingPredictions) "Aeix next-character predictions" else "Aeix candidates"
         val visibleValues = if (composing) state!!.candidates else if (showingPredictions) predictions else emptyList()
         val contentChanged = if (composing) {
-            displayedState !== state || displayedPredictions.isNotEmpty()
+            displayedState !== state || displayedPredictions != visibleValues || this.predictionContext != predictionContext
         } else {
             displayedState !== state || displayedPredictions != visibleValues || this.predictionContext != predictionContext
         }
