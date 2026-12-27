@@ -98,6 +98,8 @@ class ThemeDeviceTest {
         }
         instrumentation.runOnMainSync {
             val flags = android.view.WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS
+            org.junit.Assert.assertFalse(checkNotNull(editor()).rootView.isForceDarkAllowed)
+            org.junit.Assert.assertFalse(checkNotNull(visible { it is AeixKeyboardView }).rootView.isForceDarkAllowed)
             val controller = checkNotNull(editor()).windowInsetsController
             assertNotNull(controller)
             assertEquals(if (dark) 0 else flags, controller!!.systemBarsAppearance and flags)

@@ -45,6 +45,7 @@ internal object AeixUi {
     fun window(window: Window) {
         window.statusBarColor = BACKGROUND
         window.navigationBarColor = BACKGROUND
+        if (Build.VERSION.SDK_INT >= 29) window.decorView.isForceDarkAllowed = false
         if (Build.VERSION.SDK_INT >= 30) {
             val appearance = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS or
                 WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS

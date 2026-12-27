@@ -3,7 +3,7 @@
 ## 0.9.3
 
 - Add persistent system-following, light and dark appearance modes. Apply matching colors to the keyboard, expanded candidates, previews, editing tools, clipboard panels, settings and system bars; retain existing light colors and key geometry.
-- Rebuild the IME view when its resolved appearance changes without resetting the engine or learning stores. Exercise mode persistence, system appearance, real pinyin/prediction selection and unchanged keyboard bounds on Android 35.
+- Set the IME window theme only before service creation, then update resource palettes and rebuild the input view on appearance changes without resetting the engine or learning stores. Exercise mode persistence, system appearance, real pinyin/prediction selection and unchanged keyboard bounds on Android 35.
 - Retain the accepted 0.9.2.3 prediction-count removal and fixed 49-candidate behavior.
 
 ## 0.9.2.3

@@ -91,7 +91,9 @@ class AeixInputMethodService : InputMethodService() {
     }
 
     override fun onCreate() {
-        applyTheme()
+        val dark = ThemePrefs.isDark(this)
+        AeixUi.setDark(dark)
+        setTheme(ThemePrefs.style(dark))
         super.onCreate()
         appearancePreferences = getSharedPreferences(ThemePrefs.FILE, MODE_PRIVATE)
         appearanceListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
@@ -163,7 +165,9 @@ class AeixInputMethodService : InputMethodService() {
     private fun applyTheme(configuration: Configuration = resources.configuration): Boolean {
         val dark = ThemePrefs.isDark(this, configuration)
         AeixUi.setDark(dark)
-        setTheme(ThemePrefs.style(dark))
+        val style = ThemePrefs.style(dark)
+        theme.applyStyle(style, true)
+        window?.context?.theme?.applyStyle(style, true)
         return dark
     }
 
