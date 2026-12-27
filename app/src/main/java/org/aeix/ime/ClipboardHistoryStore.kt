@@ -11,6 +11,7 @@ internal object ClipboardPrefs {
     const val MAX_ENTRIES_KEY = "max_entries"
     const val AUTO_SAVE_KEY = "auto_save_copied_text"
     const val QUICK_PASTE_KEY = "quick_paste"
+    const val SENSITIVE_MODE_KEY = "sensitive_clip_mode"
     const val LAST_SAVED_CLIP_KEY = "last_saved_clip"
     const val DISMISSED_CLIP_KEY = "dismissed_clip"
     val maxEntryOptions = listOf(20, 50, 100, 200)
@@ -39,6 +40,14 @@ internal object ClipboardPrefs {
 
     fun setQuickPasteEnabled(context: Context, enabled: Boolean) {
         context.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit().putBoolean(QUICK_PASTE_KEY, enabled).apply()
+    }
+
+    fun sensitiveMode(context: Context): SensitiveClipMode = SensitiveClipMode.fromPreference(
+        context.getSharedPreferences(FILE, Context.MODE_PRIVATE).getString(SENSITIVE_MODE_KEY, null)
+    )
+
+    fun setSensitiveMode(context: Context, mode: SensitiveClipMode) {
+        context.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit().putString(SENSITIVE_MODE_KEY, mode.name).apply()
     }
 
     fun normalizeMaxEntries(value: Int): Int = maxEntryOptions.firstOrNull { it == value }
