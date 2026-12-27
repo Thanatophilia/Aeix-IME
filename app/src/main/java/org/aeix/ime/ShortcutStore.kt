@@ -22,6 +22,17 @@ internal data class Shortcut(val code: String, val text: String) {
 internal class ShortcutStore(directory: File) {
     private val file = File(directory, "shortcuts-v1.bin")
 
+    private var revision = -1L
+    private var index = emptyMap<String, String>()
+
+    fun lookup(code: String): String? = synchronized(lock) {
+        if (revision != generation) {
+            index = entries().associate { it.code to it.text }
+            revision = generation
+        }
+        index[code]
+    }
+
     fun entries(): List<Shortcut> = synchronized(lock) {
         if (file.exists()) file.inputStream().buffered().use { decode(it) } else emptyList()
     }
@@ -50,6 +61,7 @@ internal class ShortcutStore(directory: File) {
                 stream.fd.sync()
             }
             check(temporary.renameTo(file)) { "无法替换短语库" }
+            generation++
         } finally {
             temporary.delete()
         }
@@ -87,6 +99,7 @@ internal class ShortcutStore(directory: File) {
 
     private companion object {
         val lock = Any()
+        var generation = 0L
         const val FORMAT = "Aeix-Shortcuts-1"
         const val MAX_COUNT = 2000
     }

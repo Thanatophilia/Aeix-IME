@@ -176,6 +176,10 @@ class KeyboardPreviewActivity : Activity() {
         }
         inputSettings.addView(predictionSwitch)
         inputSettings.addView(Button(this).apply {
+            text = "自定义短语"
+            setOnClickListener { startActivity(Intent(this@KeyboardPreviewActivity, ShortcutActivity::class.java)) }
+        })
+        inputSettings.addView(Button(this).apply {
             text = "联想模型管理"
             contentDescription = "打开联想模型管理"
             setOnClickListener {

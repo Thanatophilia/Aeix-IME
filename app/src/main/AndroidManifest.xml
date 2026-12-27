@@ -22,6 +22,10 @@
             android:windowSoftInputMode="adjustResize"
             android:label="自定义键盘布局" />
         <activity
+            android:name=".ShortcutActivity"
+            android:exported="false"
+            android:label="自定义短语" />
+        <activity
             android:name=".ClipboardSettingsActivity"
             android:exported="false"
             android:label="剪贴板设置" />

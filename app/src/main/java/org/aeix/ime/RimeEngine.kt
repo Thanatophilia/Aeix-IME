@@ -83,6 +83,9 @@ internal class RimeEngine(
 ) {
     private val app = context.applicationContext
     private val main = Handler(Looper.getMainLooper())
+    private val shortcuts = ShortcutStore(app.filesDir)
+    private var shortcut: String? = null
+    private var shortcutCommit: String? = null
     private var session = 0L // worker only
     private var currentSchema = schema // worker only
     private var appliedUserDictionary: Boolean? = null
@@ -101,19 +104,40 @@ internal class RimeEngine(
         }
     }
 
-    fun key(key: Int, callback: (Result<RimeState>) -> Unit) = submit(callback) { NativeRime.key(session, key) }
+    private fun commitShortcut(): Array<String> {
+        shortcutCommit = checkNotNull(shortcut)
+        return NativeRime.clear(session)
+    }
+
+    fun key(key: Int, callback: (Result<RimeState>) -> Unit) = submit(callback) {
+        if (key == ' '.code && shortcut != null) commitShortcut() else NativeRime.key(session, key)
+    }
     fun selectSchema(schema: String, callback: (Result<RimeState>) -> Unit) =
         submit(callback) {
             appliedUserDictionary = null
             NativeRime.selectSchema(session, schema).also { currentSchema = schema }
         }
-    fun select(index: Int, callback: (Result<RimeState>) -> Unit) = submit(callback) { NativeRime.select(session, index) }
+    fun select(index: Int, callback: (Result<RimeState>) -> Unit) = submit(callback) {
+        when {
+            shortcut == null -> NativeRime.select(session, index)
+            index == 0 -> commitShortcut()
+            else -> NativeRime.select(session, index - 1)
+        }
+    }
     fun selectCandidate(index: Int, callback: (Result<RimeState>) -> Unit) =
-        submit(callback) { NativeRime.selectCandidate(session, index) }
+        submit(callback) {
+            when {
+                shortcut == null -> NativeRime.selectCandidate(session, index)
+                index == 0 -> commitShortcut()
+                else -> NativeRime.selectCandidate(session, index - 1)
+            }
+        }
     fun selectPinyinChoice(input: String, choice: RimePinyinChoice, callback: (Result<RimeState>) -> Unit) =
         submit(callback) { NativeRime.selectPinyinChoice(session, input, choice.syllable, choice.start, choice.end) }
     fun clear(callback: (Result<RimeState>) -> Unit) = submit(callback) { NativeRime.clear(session) }
-    fun finish(convert: Boolean, callback: (Result<RimeState>) -> Unit) = submit(callback) { NativeRime.finish(session, convert) }
+    fun finish(convert: Boolean, callback: (Result<RimeState>) -> Unit) = submit(callback) {
+        if (convert && shortcut != null) commitShortcut() else NativeRime.finish(session, convert)
+    }
 
     fun pinyinChoices(callback: (Result<List<RimePinyinChoice>>) -> Unit) {
         worker.execute {
@@ -128,11 +152,18 @@ internal class RimeEngine(
     }
 
     fun candidateBatch(offset: Int, limit: Int, callback: (Result<RimeCandidateBatch>) -> Unit) {
+        val allowed = userDictionaryAllowed()
         worker.execute {
             if (closed) return@execute
             val result = runCatching {
                 check(session != 0L) { "Rime is not ready" }
-                RimeCandidateBatch.parse(NativeRime.candidateBatch(session, offset, limit))
+                val prefix = shortcut.takeIf { allowed }
+                val start = if (prefix == null) offset else (offset - 1).coerceAtLeast(0)
+                val batch = RimeCandidateBatch.parse(NativeRime.candidateBatch(session, start, limit))
+                if (prefix == null || offset != 0) batch else {
+                    val combined = listOf(RimeCandidate(prefix, "短语")) + batch.candidates
+                    RimeCandidateBatch(combined.take(limit), batch.hasMore || combined.size > limit)
+                }
             }
             main.post { if (!closed) callback(result) }
         }
@@ -145,14 +176,22 @@ internal class RimeEngine(
             val result = runCatching {
                 check(session != 0L) { "Rime is not ready" }
                 if (appliedUserDictionary != allowed) {
+                    shortcut = null
                     NativeRime.setUserDictionary(session, allowed)
                     appliedUserDictionary = allowed
                 }
+                shortcutCommit = null
                 val state = RimeState.parse(operation())
-                if (currentSchema == InputModePrefs.FLYPY_SCHEMA) {
+                val formatted = if (currentSchema == InputModePrefs.FLYPY_SCHEMA) {
                     state.copy(commit = state.commit.replace(" ", ""),
                         displayInput = state.preedit.replace(" ", "").replace("'", ""))
                 } else state.copy(displayInput = state.input.replace("'", ""))
+                val match = if (allowed && state.page == 0 && state.input.isNotEmpty()) {
+                    runCatching { shortcuts.lookup(state.input) }.getOrNull()
+                } else null
+                shortcut = match
+                formatted.copy(commit = shortcutCommit ?: formatted.commit,
+                    candidates = if (match == null) formatted.candidates else listOf(match) + formatted.candidates)
             }
             main.post { if (!closed) callback(result) }
         }
