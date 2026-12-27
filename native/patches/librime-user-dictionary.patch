@@ -1,0 +1,23 @@
+diff --git a/src/rime/dict/user_dictionary.h b/src/rime/dict/user_dictionary.h
+--- a/src/rime/dict/user_dictionary.h
++++ b/src/rime/dict/user_dictionary.h
+@@ -92,0 +93,6 @@
++  Db* managed_db() const { return db_.get(); }
++  void InvalidateAfterWrite(TickCount tick) {
++    tick_ = tick;
++    pending_.clear();
++    cache_built_ = false;
++  }
+diff --git a/src/rime/dict/level_db.h b/src/rime/dict/level_db.h
+--- a/src/rime/dict/level_db.h
++++ b/src/rime/dict/level_db.h
+@@ -28,0 +29 @@
++  bool ok() const;
+diff --git a/src/rime/dict/level_db.cc b/src/rime/dict/level_db.cc
+--- a/src/rime/dict/level_db.cc
++++ b/src/rime/dict/level_db.cc
+@@ -152,0 +153,4 @@
++
++bool LevelDbAccessor::ok() const {
++  return cursor_->iterator && cursor_->iterator->status().ok();
++}

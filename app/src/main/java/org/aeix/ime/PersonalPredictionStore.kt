@@ -167,13 +167,14 @@ internal object PersonalPredictionStore {
 
     @Synchronized
     fun clear(context: Context) {
+        val file = storeFile(context)
+        val temporary = File(file.parentFile, "$FILE_NAME.tmp")
+        check(!temporary.exists() || temporary.delete())
+        check(!file.exists() || file.delete())
         resetMaps()
         loaded = true
         dirty = false
         lastSavedAt = 0L
-        val directory = File(context.filesDir, DIRECTORY)
-        File(directory, FILE_NAME).delete()
-        File(directory, "$FILE_NAME.tmp").delete()
     }
 
     @Synchronized

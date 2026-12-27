@@ -22,6 +22,11 @@
             android:windowSoftInputMode="adjustResize"
             android:label="自定义键盘布局" />
         <activity
+            android:name=".UserDictionaryActivity"
+            android:exported="false"
+            android:windowSoftInputMode="adjustResize"
+            android:label="用户词库管理" />
+        <activity
             android:name=".ShortcutActivity"
             android:exported="false"
             android:label="自定义短语" />

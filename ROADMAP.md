@@ -34,13 +34,18 @@ The v0.9.0 development build (versionCode 84) adds a reproducible offline pinyin
 - Emoji data is bundled and offline. Recent emoji are local preferences. Clipboard text persists in an app-private history with configurable limits, quick paste, and JSON backup/restore. Password editors and Android-marked sensitive clips are not saved.
 - Tool panels occupy the existing key area and retain editor focus and geometry. Inserting text and changing input mode are serialized with active Rime composition.
 
+## v0.9.1: local shortcuts and learned vocabulary
+
+- Support shared exact-code shortcuts, per-word pinyin edits, separate backups and independent clearing of learned vocabulary and personal predictions.
+- Check upgrade, ranking changes in both schemas, restricted editors and backup recovery on ARM64 before moving to v0.9.2 prediction usefulness and resource measurements.
+
 ## v0.9.0: measured offline pinyin corrections
 
 - Establish 200 original full-pinyin/Xiaohe cases with fixed 160/40 development and held-out splits, no learning and a pinned schema/dictionary baseline.
 - Restore the upstream full-pinyin spelling derivations. First-candidate hits rise from 168/200 to 177/200 on this corpus, including 0/10 to 9/10 on the deliberately mistyped examples. All 190 clean candidate lists remain unchanged; Xiaohe rules and dictionary frequencies are unchanged.
 - Refresh schemas on upgrades without wiping user dictionaries; preserve the accepted editing and feedback behavior.
 - Keep the [raw traces, result and limitations](docs/pinyin-evaluation/RESULT-0.9.0.md). Long-sentence and homophone errors remain; decoder suffix traces do not replace actual mixed-input tests.
-- Complete signed ARM64 upgrade and everyday-app acceptance before proceeding to v0.9.1 custom phrases and user-dictionary management.
+- Continue signed ARM64 upgrade and everyday-app acceptance alongside vocabulary checks.
 
 ## v0.8.37: previewed deletion and paired punctuation
 

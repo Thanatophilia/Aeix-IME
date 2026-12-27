@@ -284,7 +284,7 @@ internal class KeyboardTopBar(context: Context) : FrameLayout(context) {
         candidateRow.contentDescription = if (showingPredictions) "Aeix next-character predictions" else "Aeix candidates"
         val visibleValues = if (composing) state!!.candidates else if (showingPredictions) predictions else emptyList()
         val contentChanged = if (composing) {
-            displayedState !== state || displayedPredictions != visibleValues || this.predictionContext != predictionContext
+            displayedState !== state || displayedPredictions.isNotEmpty()
         } else {
             displayedState !== state || displayedPredictions != visibleValues || this.predictionContext != predictionContext
         }

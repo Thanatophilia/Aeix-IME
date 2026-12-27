@@ -44,7 +44,8 @@ add_subdirectory("${AEIX_RIME}" rime)
 # Static Android builds have no DLL visibility annotation. With upstream
 # logging disabled, some internal headers do not include rime_api.h first.
 target_compile_definitions(rime-static PRIVATE RIME_DLL=)
-target_sources(rime-static PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/pinyin_choices.cpp")
+target_sources(rime-static PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/pinyin_choices.cpp"
+                                   "${CMAKE_CURRENT_SOURCE_DIR}/user_dictionary.cpp")
 add_library(aeix_rime SHARED rime_jni.cpp)
 target_include_directories(aeix_rime PRIVATE "${AEIX_RIME}/src")
 target_include_directories(rime-static PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")

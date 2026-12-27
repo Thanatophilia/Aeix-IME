@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.9.1
+
+- Add separate custom shortcuts and full-pinyin/Xiaohe user-dictionary management. Edit words, export or restore checked backups, and clear learned rankings separately from personal predictions.
+- Offer Android-marked sensitive text once, masked and without history or learning, by default. Keep password editors blocked and provide ignore and normal-save settings.
+- Keep composing candidate views in place when only the prediction context changes.
+
 ## 0.9.0
 
 - Add 200 original offline pinyin regression examples, with fixed development and held-out splits, full-pinyin and Xiaohe encodings, and an isolated Android comparison against the v0.8.37.1 full-pinyin schema. Keep exact-candidate accuracy separate from prediction accuracy and real-app typing tests.

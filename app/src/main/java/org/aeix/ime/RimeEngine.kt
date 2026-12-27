@@ -11,6 +11,8 @@ internal object NativeRime {
     @JvmStatic external fun open(shared: String, user: String, schema: String): Long
     @JvmStatic external fun selectSchema(session: Long, schema: String): Array<String>
     @JvmStatic external fun setUserDictionary(session: Long, allowed: Boolean)
+    @JvmStatic external fun readDictionary(session: Long): ByteArray
+    @JvmStatic external fun writeDictionary(session: Long, tick: Long, changes: ByteArray)
     @JvmStatic external fun key(session: Long, key: Int): Array<String>
     @JvmStatic external fun select(session: Long, index: Int): Array<String>
     @JvmStatic external fun selectCandidate(session: Long, index: Int): Array<String>
@@ -192,6 +194,22 @@ internal class RimeEngine(
                 shortcut = match
                 formatted.copy(commit = shortcutCommit ?: formatted.commit,
                     candidates = if (match == null) formatted.candidates else listOf(match) + formatted.candidates)
+            }
+            main.post { if (!closed) callback(result) }
+        }
+    }
+
+    fun dictionary(update: (UserLexicon) -> UserLexicon = { it }, callback: (Result<UserLexicon>) -> Unit) {
+        worker.execute {
+            if (closed) return@execute
+            val result = runCatching {
+                check(session != 0L)
+                val current = UserLexicon.parse(NativeRime.readDictionary(session))
+                val next = update(current)
+                if (next !== current) {
+                    NativeRime.writeDictionary(session, next.tick, next.changesFrom(current))
+                }
+                next
             }
             main.post { if (!closed) callback(result) }
         }

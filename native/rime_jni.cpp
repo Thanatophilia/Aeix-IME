@@ -6,6 +6,7 @@
 #include <string>
 #include <vector>
 #include "pinyin_choices.h"
+#include "user_dictionary.h"
 
 namespace {
 RimeApi* api() { return rime_get_api(); }
@@ -291,4 +292,27 @@ Java_org_aeix_ime_NativeRime_close(JNIEnv* env, jclass, jlong session) {
 extern "C" JNIEXPORT jstring JNICALL
 Java_org_aeix_ime_NativeRime_version(JNIEnv* env, jclass) {
     return java_string(env, api()->get_version());
+}
+
+extern "C" JNIEXPORT jbyteArray JNICALL
+Java_org_aeix_ime_NativeRime_readDictionary(JNIEnv* env, jclass, jlong session) {
+    try {
+        const auto bytes = aeix::ReadUserDictionary(static_cast<uintptr_t>(session));
+        auto result = env->NewByteArray(static_cast<jsize>(bytes.size()));
+        if (result) env->SetByteArrayRegion(result, 0, static_cast<jsize>(bytes.size()),
+                                             reinterpret_cast<const jbyte*>(bytes.data()));
+        return result;
+    } catch (const std::exception& error) { fail(env, error); return nullptr; }
+}
+
+extern "C" JNIEXPORT void JNICALL
+Java_org_aeix_ime_NativeRime_writeDictionary(JNIEnv* env, jclass, jlong session, jlong tick, jbyteArray changes) {
+    try {
+        std::string bytes(env->GetArrayLength(changes), '\0');
+        if (!bytes.empty()) env->GetByteArrayRegion(changes, 0, static_cast<jsize>(bytes.size()),
+                                                    reinterpret_cast<jbyte*>(bytes.data()));
+        if (!env->ExceptionCheck()) aeix::WriteUserDictionary(static_cast<uintptr_t>(session), tick, bytes);
+    } catch (const std::invalid_argument& error) {
+        env->ThrowNew(env->FindClass("java/lang/IllegalArgumentException"), error.what());
+    } catch (const std::exception& error) { fail(env, error); }
 }

@@ -180,6 +180,10 @@ class KeyboardPreviewActivity : Activity() {
             setOnClickListener { startActivity(Intent(this@KeyboardPreviewActivity, ShortcutActivity::class.java)) }
         })
         inputSettings.addView(Button(this).apply {
+            text = "用户词库管理"
+            setOnClickListener { startActivity(Intent(this@KeyboardPreviewActivity, UserDictionaryActivity::class.java)) }
+        })
+        inputSettings.addView(Button(this).apply {
             text = "联想模型管理"
             contentDescription = "打开联想模型管理"
             setOnClickListener {

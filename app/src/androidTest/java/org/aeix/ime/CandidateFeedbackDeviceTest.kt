@@ -8,6 +8,7 @@ import android.view.ViewTreeObserver
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertSame
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.util.concurrent.CountDownLatch
@@ -65,7 +66,10 @@ class CandidateFeedbackDeviceTest {
                     onPrediction = { _, _ -> selections++ }
                     render(state, false)
                 }
-                checkNotNull(find(bar, "候选 1 你")).performClick()
+                val candidate = checkNotNull(find(bar, "候选 1 你"))
+                bar.render(state, false, listOf("好"), "你")
+                assertSame(candidate, find(bar, "候选 1 你"))
+                candidate.performClick()
                 bar.render(null, false, listOf("好"), "你")
                 checkNotNull(find(bar, "联想候选 1 好")).performClick()
                 expanded = ExpandedCandidateView(context).apply {
