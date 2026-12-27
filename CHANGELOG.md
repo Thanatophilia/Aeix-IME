@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.9.1.1
+
+- Apply system bar styling only after attaching the user dictionary view. Exercise the settings button, protected window and initial list load in device tests.
+
 ## 0.9.1
 
 - Add separate custom shortcuts and full-pinyin/Xiaohe user-dictionary management. Edit words, export or restore checked backups, and clear learned rankings separately from personal predictions.

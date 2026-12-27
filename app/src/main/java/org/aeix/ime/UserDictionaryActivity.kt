@@ -27,7 +27,6 @@ class UserDictionaryActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
-        AeixUi.window(window)
         val panel = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             val inset = AeixUi.dp(context, 16)
@@ -81,6 +80,7 @@ class UserDictionaryActivity : Activity() {
             }
         }
         setContentView(list)
+        AeixUi.window(window)
         busy()
         engine = RimeEngine(this) { result ->
             result.onSuccess { refresh() }.onFailure { status.text = "无法打开拼音引擎，请稍后重试。" }
