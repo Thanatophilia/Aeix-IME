@@ -170,7 +170,7 @@ internal class TextEditingPanel(context: Context) : LinearLayout(context) {
             includeFontPadding = false
             setTextColor(ColorStateList(
                 arrayOf(intArrayOf(-android.R.attr.state_enabled), intArrayOf(android.R.attr.state_selected), intArrayOf()),
-                intArrayOf(0xFF9CA5B0.toInt(), 0xFF174F7F.toInt(), 0xFF263240.toInt())
+                intArrayOf(AeixUi.color(0xFF9CA5B0.toInt()), AeixUi.color(0xFF174F7F.toInt()), AeixUi.color(0xFF263240.toInt()))
             ))
             val maxTextSize = 16
             textSize = maxTextSize.toFloat()
@@ -242,7 +242,7 @@ internal class TextEditingPanel(context: Context) : LinearLayout(context) {
             val saved = canvas.save()
             canvas.translate((width - side) / 2, (height - side) / 2)
             canvas.scale(side / 24f, side / 24f)
-            iconPaint.color = if (isEnabled) 0xFF404958.toInt() else 0xFF9CA5B0.toInt()
+            iconPaint.color = if (isEnabled) AeixUi.color(0xFF404958.toInt()) else AeixUi.color(0xFF9CA5B0.toInt())
             iconPaint.strokeWidth = 2f
             fun line(x1: Float, y1: Float, x2: Float, y2: Float) = canvas.drawLine(x1, y1, x2, y2, iconPaint)
             when (action) {
@@ -289,11 +289,11 @@ internal class TextEditingPanel(context: Context) : LinearLayout(context) {
         }
 
         private fun buttonBackground(selected: Boolean) = RippleDrawable(
-            ColorStateList.valueOf(0x263F688C),
+            ColorStateList.valueOf(AeixUi.color(0x263F688C)),
             GradientDrawable().apply {
-                setColor(if (selected) 0xFFD1E2F4.toInt() else Color.TRANSPARENT)
+                setColor(if (selected) AeixUi.color(0xFFD1E2F4.toInt()) else Color.TRANSPARENT)
                 cornerRadius = dp(3).toFloat()
-                setStroke(dp(1), 0xFFD4DCE5.toInt())
+                setStroke(dp(1), AeixUi.color(0xFFD4DCE5.toInt()))
             }, null,
         )
 

@@ -20,24 +20,24 @@ internal class KeyboardLayoutEditorView(context: Context) : View(context) {
     private val outline = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
         strokeWidth = dp(1f)
-        color = 0xFFCAD1DC.toInt()
+        color = AeixUi.color(0xFFCAD1DC.toInt())
     }
     private val grid = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
         strokeWidth = dp(.5f)
-        color = 0x224A5A70
+        color = AeixUi.color(0x224A5A70)
     }
     private val labelPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = 0xFF20242A.toInt()
+        color = AeixUi.color(0xFF20242A.toInt())
         textAlign = Paint.Align.CENTER
         typeface = android.graphics.Typeface.create("sans-serif", android.graphics.Typeface.NORMAL)
     }
     private val selectedPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
         strokeWidth = dp(2f)
-        color = 0xFF168C83.toInt()
+        color = AeixUi.color(0xFF168C83.toInt())
     }
-    private val handlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF168C83.toInt() }
+    private val handlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = AeixUi.color(0xFF168C83.toInt()) }
     private val rect = RectF()
     private var page = KeyboardPage.LETTERS
     private var selectedId: String? = null
@@ -147,7 +147,7 @@ internal class KeyboardLayoutEditorView(context: Context) : View(context) {
 
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
-        canvas.drawColor(0xFFE5E9EF.toInt())
+        canvas.drawColor(AeixUi.color(0xFFE5E9EF.toInt()))
         for (column in 1 until GRID_COLUMNS) {
             val x = width * column / GRID_COLUMNS.toFloat()
             canvas.drawLine(x, 0f, x, height.toFloat(), grid)
@@ -160,7 +160,7 @@ internal class KeyboardLayoutEditorView(context: Context) : View(context) {
         val conflicts = KeyConflicts.find(cells.map { it.key })
         cells.forEach { cell ->
             val key = cell.key
-            fill.color = if (key.action == KeyAction.TEXT || key.action == KeyAction.SPACE) 0xFFFFFFFF.toInt() else 0xFFCCD3DD.toInt()
+            fill.color = if (key.action == KeyAction.TEXT || key.action == KeyAction.SPACE) AeixUi.color(0xFFFFFFFF.toInt()) else AeixUi.color(0xFFCCD3DD.toInt())
             val inset = dp(2f)
             rect.set(cell.left + inset, cell.top + inset, cell.right - inset, cell.bottom - inset)
             canvas.drawRoundRect(rect, dp(6f), dp(6f), fill)
@@ -168,7 +168,7 @@ internal class KeyboardLayoutEditorView(context: Context) : View(context) {
             val selected = key.id == selectedId
             if (selected) canvas.drawRoundRect(rect, dp(6f), dp(6f), selectedPaint)
             val label = previewLabel(key)
-            labelPaint.color = if (key.id in conflicts.text) 0xFFC62828.toInt() else 0xFF20242A.toInt()
+            labelPaint.color = if (key.id in conflicts.text) AeixUi.color(0xFFC62828.toInt()) else AeixUi.color(0xFF20242A.toInt())
             labelPaint.textSize = minOf(dp(if (label.length > 2) 12f else 20f), rect.height() * .55f)
             val textWidth = labelPaint.measureText(label)
             val available = (rect.width() - dp(6f)).coerceAtLeast(1f)
@@ -183,7 +183,7 @@ internal class KeyboardLayoutEditorView(context: Context) : View(context) {
                 canvas.drawText(label, rect.centerX(), baseline, labelPaint)
             }
             if (hint != null) {
-                hintPaint.color = if (key.id in conflicts.hint) 0xFFC62828.toInt() else 0xFF66707E.toInt()
+                hintPaint.color = if (key.id in conflicts.hint) AeixUi.color(0xFFC62828.toInt()) else AeixUi.color(0xFF66707E.toInt())
                 hintPaint.textSize = minOf(dp(9f), rect.height() * .2f)
                 val maxWidth = (rect.width() - dp(6f)).coerceAtLeast(1f)
                 val hintWidth = hintPaint.measureText(hint)

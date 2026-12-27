@@ -1,6 +1,5 @@
 package org.aeix.ime
 
-import android.app.Activity
 import android.app.AlertDialog
 import android.content.Intent
 import android.graphics.Typeface
@@ -21,7 +20,7 @@ import java.util.Locale
 import java.util.concurrent.Executors
 
 /** Manages built-in, downloaded, and locally imported prediction models. */
-class PredictionModelActivity : Activity() {
+class PredictionModelActivity : AeixActivity() {
     private val worker = Executors.newSingleThreadExecutor { task -> Thread(task, "Aeix-ModelSettings") }
     private val main = Handler(Looper.getMainLooper())
     private var destroyed = false
@@ -164,7 +163,7 @@ class PredictionModelActivity : Activity() {
 
     private fun setStatus(message: String, error: Boolean = false) {
         statusView.text = message
-        statusView.setTextColor(if (error) 0xFFB3261E.toInt() else AeixUi.SECONDARY)
+        statusView.setTextColor(if (error) AeixUi.color(0xFFB3261E.toInt()) else AeixUi.SECONDARY)
     }
 
     private fun setBusy(value: Boolean, message: String? = null) {

@@ -1,6 +1,5 @@
 package org.aeix.ime
 
-import android.app.Activity
 import android.content.res.Configuration
 import android.graphics.Color
 import android.os.Build
@@ -22,7 +21,7 @@ import android.text.TextWatcher
 import android.text.InputFilter
 
 /** Edits the current orientation's real keyboard layout in a testable app editor. */
-class KeyboardLayoutEditorActivity : Activity() {
+class KeyboardLayoutEditorActivity : AeixActivity() {
     private lateinit var preview: KeyboardLayoutEditorView
     private lateinit var pageButton: Button
     private lateinit var selection: TextView
@@ -98,7 +97,7 @@ class KeyboardLayoutEditorActivity : Activity() {
             text = "选择按键"
             contentDescription = "当前选中按键"
             textSize = 16f
-            setTextColor(0xFF24578C.toInt())
+            setTextColor(AeixUi.color(0xFF24578C.toInt()))
             gravity = Gravity.CENTER_VERTICAL
             minHeight = (36 * density + .5f).toInt()
         }
@@ -139,7 +138,7 @@ class KeyboardLayoutEditorActivity : Activity() {
             addView(TextView(this@KeyboardLayoutEditorActivity).apply {
                 text = title
                 textSize = 16f
-                setTextColor(0xFF596474.toInt())
+                setTextColor(AeixUi.color(0xFF596474.toInt()))
                 setPadding(0, (12 * density).toInt(), 0, (8 * density).toInt())
             })
             addView(input)
@@ -159,7 +158,7 @@ class KeyboardLayoutEditorActivity : Activity() {
             contentDescription = "重复内容提示"
             textSize = 16f
             visibility = View.GONE
-            setTextColor(0xFF596474.toInt())
+            setTextColor(AeixUi.color(0xFF596474.toInt()))
         }
         controls.addView(duplicateStatus)
         controls.addView(Button(this).apply {
@@ -286,7 +285,7 @@ class KeyboardLayoutEditorActivity : Activity() {
         }
         duplicateStatus.text = messages.joinToString("；")
         duplicateStatus.visibility = if (messages.isEmpty()) View.GONE else View.VISIBLE
-        duplicateStatus.setTextColor(if (messages.isEmpty()) 0xFF596474.toInt() else 0xFFC62828.toInt())
+        duplicateStatus.setTextColor(if (messages.isEmpty()) AeixUi.color(0xFF596474.toInt()) else AeixUi.color(0xFFC62828.toInt()))
         saveButton.isEnabled = preview.canSave()
         saveButton.alpha = if (saveButton.isEnabled) 1f else .45f
     }

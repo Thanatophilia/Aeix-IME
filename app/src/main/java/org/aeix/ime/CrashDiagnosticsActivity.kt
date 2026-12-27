@@ -1,6 +1,5 @@
 package org.aeix.ime
 
-import android.app.Activity
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.graphics.Typeface
@@ -11,7 +10,7 @@ import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
 
-class CrashDiagnosticsActivity : Activity() {
+class CrashDiagnosticsActivity : AeixActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val report = CrashDiagnostics.latest(this)

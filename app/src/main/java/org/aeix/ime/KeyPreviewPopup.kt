@@ -182,19 +182,19 @@ internal class KeyPreviewPopup(private val anchor: View) {
 internal class KeyPreviewBubbleView(context: Context) : View(context) {
     private val density = resources.displayMetrics.density
     private val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = 0xFFFDFEFF.toInt()
+        color = AeixUi.color(0xFFFDFEFF.toInt())
         style = Paint.Style.FILL
     }
     private val outline = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = 0xFFB7C2D0.toInt()
+        color = AeixUi.color(0xFFB7C2D0.toInt())
         style = Paint.Style.STROKE
         strokeWidth = density
     }
     private val choiceHighlight = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = 0xFFDCEBFA.toInt()
+        color = AeixUi.color(0xFFDCEBFA.toInt())
     }
     private val textPaint = android.text.TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = 0xFF20242A.toInt()
+        color = AeixUi.color(0xFF20242A.toInt())
         textAlign = Paint.Align.CENTER
         typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL)
     }

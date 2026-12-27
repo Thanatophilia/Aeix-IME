@@ -94,11 +94,11 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
           ls -l /dev/kvm
-      - name: Verify prediction settings and expanded pages on Android 35
+      - name: Verify themes, prediction settings and expanded pages on Android 35
         if: inputs.checks_only != true
         uses: reactivecircus/android-emulator-runner@v2
         env:
-          AEIX_TEST_CLASS: org.aeix.ime.PredictionExperienceDeviceTest,org.aeix.ime.ExpandedPredictionDeviceTest,org.aeix.ime.PredictionDeviceTest#legacyCandidateLimitsPreserveExpandedPredictionsAndSelection,org.aeix.ime.CrashDiagnosticsDeviceTest
+          AEIX_TEST_CLASS: org.aeix.ime.PredictionExperienceDeviceTest,org.aeix.ime.ExpandedPredictionDeviceTest,org.aeix.ime.PredictionDeviceTest#legacyCandidateLimitsPreserveExpandedPredictionsAndSelection,org.aeix.ime.CrashDiagnosticsDeviceTest,org.aeix.ime.ThemeDeviceTest
         with:
           api-level: 35
           target: google_apis
@@ -115,6 +115,10 @@ jobs:
           path: |
             screenshots/gestural/prediction-experience.json
             screenshots/threebutton/prediction-experience.json
+            screenshots/gestural/theme*.png
+            screenshots/threebutton/theme*.png
+            screenshots/gestural/theme-check.json
+            screenshots/threebutton/theme-check.json
             screenshots/gestural/instrumentation*.txt
             screenshots/threebutton/instrumentation*.txt
           if-no-files-found: error

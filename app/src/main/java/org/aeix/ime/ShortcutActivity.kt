@@ -1,6 +1,5 @@
 package org.aeix.ime
 
-import android.app.Activity
 import android.app.AlertDialog
 import android.content.Intent
 import android.os.Bundle
@@ -14,7 +13,7 @@ import android.widget.TextView
 import android.widget.Toast
 import java.util.concurrent.Executors
 
-class ShortcutActivity : Activity() {
+class ShortcutActivity : AeixActivity() {
     private val store by lazy { ShortcutStore(filesDir) }
     private lateinit var list: ListView
     private lateinit var status: TextView

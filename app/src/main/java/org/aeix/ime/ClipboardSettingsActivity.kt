@@ -1,6 +1,5 @@
 package org.aeix.ime
 
-import android.app.Activity
 import android.content.Intent
 import android.os.Bundle
 import android.view.View
@@ -18,7 +17,7 @@ import android.widget.Switch
 import android.widget.TextView
 
 /** Local clipboard retention and portable JSON backup settings. */
-class ClipboardSettingsActivity : Activity() {
+class ClipboardSettingsActivity : AeixActivity() {
     private lateinit var history: ClipboardHistory
     private lateinit var status: TextView
     private val changed: () -> Unit = { refreshStatus() }
@@ -154,7 +153,7 @@ class ClipboardSettingsActivity : Activity() {
         if (!::status.isInitialized) return
         val error = history.storageError
         status.text = error ?: ("本机保存 " + history.entries().size + " / " + ClipboardPrefs.maxEntries(this) + " 条")
-        status.setTextColor(if (error == null) AeixUi.SECONDARY else 0xFFB3261E.toInt())
+        status.setTextColor(if (error == null) AeixUi.SECONDARY else AeixUi.color(0xFFB3261E.toInt()))
     }
 
     private fun transfer(export: Boolean) {

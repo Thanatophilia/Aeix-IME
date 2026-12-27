@@ -80,7 +80,7 @@ internal class KeyboardTopBar(context: Context) : FrameLayout(context) {
         gravity = Gravity.CENTER_VERTICAL
         isSingleLine = true
         ellipsize = android.text.TextUtils.TruncateAt.END
-        setTextColor(0xFF20242A.toInt())
+        setTextColor(AeixUi.color(0xFF20242A.toInt()))
         setPadding(dp(8), 0, dp(8), 0)
         background = selectableBackground()
         setOnClickListener {
@@ -106,7 +106,7 @@ internal class KeyboardTopBar(context: Context) : FrameLayout(context) {
             contentDescription = "关闭快捷粘贴"
             textSize = 18f
             gravity = Gravity.CENTER
-            setTextColor(0xFF66707E.toInt())
+            setTextColor(AeixUi.color(0xFF66707E.toInt()))
             background = selectableBackground()
             setOnClickListener { setClipboardQuickPaste(null); onDismissQuickPaste() }
         }, LinearLayout.LayoutParams(dp(36), LayoutParams.MATCH_PARENT))
@@ -163,9 +163,9 @@ internal class KeyboardTopBar(context: Context) : FrameLayout(context) {
 
     private fun styleToolButton(button: ImageButton, active: Boolean) {
         button.isSelected = active
-        button.imageTintList = if (active) ColorStateList.valueOf(ACTIVE_TOOL_ICON) else null
+        button.imageTintList = if (active) ColorStateList.valueOf(ACTIVE_TOOL_ICON) else if (AeixUi.isDark) ColorStateList.valueOf(AeixUi.color(0xFF20242A.toInt())) else null
         button.background = if (active) RippleDrawable(
-                ColorStateList.valueOf(0x303F688C),
+                ColorStateList.valueOf(AeixUi.color(0x303F688C)),
                 GradientDrawable().apply {
                     setColor(ACTIVE_TOOL_BACKGROUND)
                     cornerRadius = dp(9).toFloat()
@@ -220,7 +220,7 @@ internal class KeyboardTopBar(context: Context) : FrameLayout(context) {
             val tab = symbolTabs.getChildAt(index) as TextView
             val selected = index == selectedSymbolCategory
             tab.isSelected = selected
-            tab.setTextColor(if (selected) ACTIVE_TOOL_ICON else 0xFF454B55.toInt())
+            tab.setTextColor(if (selected) ACTIVE_TOOL_ICON else AeixUi.color(0xFF454B55.toInt()))
             tab.background = if (selected) GradientDrawable().apply {
                 setColor(ACTIVE_TOOL_BACKGROUND)
                 cornerRadius = dp(8).toFloat()
@@ -300,7 +300,7 @@ internal class KeyboardTopBar(context: Context) : FrameLayout(context) {
                     } else {
                         "候选 ${index + 1} $candidate"
                     }
-                    setTextColor(if (index == 0) 0xFF24578C.toInt() else 0xFF20242A.toInt())
+                    setTextColor(if (index == 0) AeixUi.color(0xFF24578C.toInt()) else AeixUi.color(0xFF20242A.toInt()))
                     if (showingPredictions) {
                         val context = predictionContext
                         setOnClickListener { keyFeedback.click(feedbackPrefs); onPrediction(context, candidate) }
@@ -347,13 +347,14 @@ internal class KeyboardTopBar(context: Context) : FrameLayout(context) {
         isSingleLine = true
         includeFontPadding = false
         isFocusable = false
-        setTextColor(Color.BLACK)
+        setTextColor(AeixUi.color(Color.BLACK))
         background = selectableBackground()
     }
     private fun toolButton(icon: Int, description: String, action: () -> Unit) = ImageButton(context).apply {
         contentDescription = description
         isFocusable = false
         setImageResource(icon)
+        AeixUi.tintIcon(this)
         scaleType = android.widget.ImageView.ScaleType.CENTER_INSIDE
         setPadding(dp(10), dp(5), dp(10), dp(5))
         background = selectableBackground()
@@ -366,7 +367,7 @@ internal class KeyboardTopBar(context: Context) : FrameLayout(context) {
     private fun dp(value: Int) = (value * resources.displayMetrics.density + .5f).toInt()
 
     private companion object {
-        val ACTIVE_TOOL_ICON = 0xFF24578C.toInt()
-        val ACTIVE_TOOL_BACKGROUND = 0xFFD5E2F1.toInt()
+        val ACTIVE_TOOL_ICON get() = AeixUi.color(0xFF24578C.toInt())
+        val ACTIVE_TOOL_BACKGROUND get() = AeixUi.color(0xFFD5E2F1.toInt())
     }
 }

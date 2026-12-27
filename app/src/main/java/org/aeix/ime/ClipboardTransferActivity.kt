@@ -1,13 +1,12 @@
 package org.aeix.ime
 
-import android.app.Activity
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
 import android.widget.Toast
 
 /** Hosts Android's document picker for clipboard history backup and restore. */
-class ClipboardTransferActivity : Activity() {
+class ClipboardTransferActivity : AeixActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         if (savedInstanceState != null) return

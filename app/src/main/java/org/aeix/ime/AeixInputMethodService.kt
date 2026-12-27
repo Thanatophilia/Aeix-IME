@@ -10,6 +10,7 @@ import android.view.ViewTreeObserver
 import android.view.WindowManager
 import android.content.SharedPreferences
 import android.content.Intent
+import android.content.res.Configuration
 import android.graphics.Point
 import android.widget.LinearLayout
 import android.view.inputmethod.EditorInfo
@@ -32,6 +33,9 @@ class AeixInputMethodService : InputMethodService() {
     private var inputArea: InputAreaView? = null
     private var preeditPopup: PreeditPopup? = null
     private var inputViewActive = false
+    private var inputThemeDark: Boolean? = null
+    private var appearancePreferences: SharedPreferences? = null
+    private var appearanceListener: SharedPreferences.OnSharedPreferenceChangeListener? = null
     private var candidateMenuBackTracking = false
     private var candidatePageExpanded = false
     private var dismissingPredictionsOnDeletePress = false
@@ -87,7 +91,12 @@ class AeixInputMethodService : InputMethodService() {
     }
 
     override fun onCreate() {
+        applyTheme()
         super.onCreate()
+        appearancePreferences = getSharedPreferences(ThemePrefs.FILE, MODE_PRIVATE)
+        appearanceListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+            if (key == ThemePrefs.MODE_KEY) refreshTheme()
+        }.also { appearancePreferences?.registerOnSharedPreferenceChangeListener(it) }
         startEngine()
         clipboard.refresh()
         inputModePreferences = getSharedPreferences(InputModePrefs.FILE, MODE_PRIVATE)
@@ -151,7 +160,34 @@ class AeixInputMethodService : InputMethodService() {
     // Keep the application editor visible in landscape, too.
     override fun onEvaluateFullscreenMode() = false
 
+    private fun applyTheme(configuration: Configuration = resources.configuration): Boolean {
+        val dark = ThemePrefs.isDark(this, configuration)
+        AeixUi.setDark(dark)
+        setTheme(ThemePrefs.style(dark))
+        return dark
+    }
+
+    private fun refreshTheme() {
+        val dark = applyTheme()
+        if (inputThemeDark != null && inputThemeDark != dark) {
+            keyboard?.cancelPendingInputEvents()
+            expandedCandidates?.cancelPendingInputEvents()
+            setInputView(onCreateInputView())
+            currentInputEditorInfo?.let(::configureKeyboardForEditor)
+            renderComposition(animateCandidatePage = false)
+        }
+        window?.window?.let(AeixUi::window)
+    }
+
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        applyTheme(newConfig)
+        super.onConfigurationChanged(newConfig)
+        refreshTheme()
+    }
+
     override fun onCreateInputView(): View {
+        inputThemeDark = applyTheme()
+        window?.window?.let(AeixUi::window)
         preeditPopup?.close()
         inputArea?.closeKeyPreviewPopup()
         candidatePageExpanded = false
@@ -270,7 +306,7 @@ class AeixInputMethodService : InputMethodService() {
         return LinearLayout(this).apply {
             layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
             orientation = LinearLayout.VERTICAL
-            setBackgroundColor(0xFFE5E9EF.toInt())
+            setBackgroundColor(AeixUi.color(0xFFE5E9EF.toInt()))
             addView(inputArea, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
             addView(spacing)
             // Android 15 draws IME windows edge to edge. Keep the last key row
@@ -457,6 +493,12 @@ class AeixInputMethodService : InputMethodService() {
     }
 
     override fun onDestroy() {
+        appearancePreferences?.let { prefs ->
+            appearanceListener?.let(prefs::unregisterOnSharedPreferenceChangeListener)
+        }
+        appearancePreferences = null
+        appearanceListener = null
+        inputThemeDark = null
         clipboard.close()
         inputArea?.showCandidates(false, animate = false) { expandedCandidates?.render(null) }
         spacingPreferences?.let { prefs -> spacingListener?.let(prefs::unregisterOnSharedPreferenceChangeListener) }
@@ -485,6 +527,12 @@ class AeixInputMethodService : InputMethodService() {
         inputViewActive = true
         clipboard.onViewStarted()
         preeditPopup?.setActive(true)
+        configureKeyboardForEditor(info)
+        window?.window?.let(AeixUi::window)
+        renderComposition()
+    }
+
+    private fun configureKeyboardForEditor(info: EditorInfo) {
         val label = if (info.imeOptions and EditorInfo.IME_FLAG_NO_ENTER_ACTION != 0) "↵" else when (info.imeOptions and EditorInfo.IME_MASK_ACTION) {
             EditorInfo.IME_ACTION_SEARCH -> "搜索"
             EditorInfo.IME_ACTION_GO -> "前往"
@@ -494,7 +542,6 @@ class AeixInputMethodService : InputMethodService() {
             else -> "↵"
         }
         keyboard?.resetForEditor(label, info.inputType)
-        renderComposition()
     }
 
     private fun moveCursorFromSpace(steps: Int) {

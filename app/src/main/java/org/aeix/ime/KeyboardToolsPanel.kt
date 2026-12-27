@@ -195,7 +195,7 @@ internal class KeyboardToolsPanel(context: Context) : FrameLayout(context) {
                 isSelected = category == clipboardCategory
                 background = AeixUi.feedback(context,
                     if (isSelected) AeixUi.ACCENT_SURFACE else Color.TRANSPARENT, 18)
-                setTextColor(if (isSelected) 0xFF174F7F.toInt() else 0xFF424B57.toInt())
+                setTextColor(if (isSelected) AeixUi.color(0xFF174F7F.toInt()) else AeixUi.color(0xFF424B57.toInt()))
             }, LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.MATCH_PARENT))
         }
         categoryScroll.addView(tabs)
@@ -223,7 +223,7 @@ internal class KeyboardToolsPanel(context: Context) : FrameLayout(context) {
                 text = "暂无内容"
                 contentDescription = if (clipboardEntries.isEmpty()) "Clipboard history empty" else "Clipboard category empty"
                 textSize = 16f
-                setTextColor(0xFF66707E.toInt())
+                setTextColor(AeixUi.color(0xFF66707E.toInt()))
                 gravity = Gravity.CENTER
                 setPadding(dp(12), dp(20), dp(12), dp(20))
             }, LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, 0, 1f))
@@ -263,13 +263,13 @@ internal class KeyboardToolsPanel(context: Context) : FrameLayout(context) {
         card.contentDescription = "剪贴板内容 ${index + 1}"
         card.isClickable = true
         card.isFocusable = false
-        card.background = RippleDrawable(ColorStateList.valueOf(0x263F688C), clipboardCardBackground(), null)
+        card.background = RippleDrawable(ColorStateList.valueOf(AeixUi.color(0x263F688C)), clipboardCardBackground(), null)
         card.setOnClickListener { onInsertText(entry.text); onClose() }
 
         val preview = TextView(context).apply {
             text = entry.text.replace('\n', ' ').replace('\r', ' ')
             textSize = 13f
-            setTextColor(0xFF202832.toInt())
+            setTextColor(AeixUi.color(0xFF202832.toInt()))
             gravity = Gravity.TOP or Gravity.START
             maxLines = 3
             ellipsize = android.text.TextUtils.TruncateAt.END
@@ -299,7 +299,7 @@ internal class KeyboardToolsPanel(context: Context) : FrameLayout(context) {
     private class ClipboardHolder(val card: LinearLayout) : RecyclerView.ViewHolder(card)
 
     private fun clipboardCardBackground() = GradientDrawable().apply {
-        setColor(Color.WHITE)
+        setColor(AeixUi.color(Color.WHITE))
         cornerRadius = dp(12).toFloat()
     }
 
@@ -382,7 +382,7 @@ internal class KeyboardToolsPanel(context: Context) : FrameLayout(context) {
         view.isSelected = selected
         view.background = AeixUi.feedback(context,
             if (selected) AeixUi.ACCENT_SURFACE else Color.TRANSPARENT, 18)
-        (view as? TextView)?.setTextColor(if (selected) 0xFF174F7F.toInt() else 0xFF303741.toInt())
+        (view as? TextView)?.setTextColor(if (selected) AeixUi.color(0xFF174F7F.toInt()) else AeixUi.color(0xFF303741.toInt()))
     }
 
     private fun menuAction(label: String, glyph: String, description: String = label, icon: Int? = null,
@@ -396,6 +396,7 @@ internal class KeyboardToolsPanel(context: Context) : FrameLayout(context) {
         setPadding(dp(12), 0, dp(12), 0)
         if (icon != null) addView(ImageView(context).apply {
             setImageResource(icon)
+            AeixUi.tintIcon(this)
             scaleType = ImageView.ScaleType.CENTER_INSIDE
             importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
         }, LinearLayout.LayoutParams(dp(44), dp(52)))
@@ -403,12 +404,12 @@ internal class KeyboardToolsPanel(context: Context) : FrameLayout(context) {
             text = glyph
             gravity = Gravity.CENTER
             textSize = 20f
-            setTextColor(0xFF24578C.toInt())
+            setTextColor(AeixUi.color(0xFF24578C.toInt()))
         }, LinearLayout.LayoutParams(dp(44), dp(52)))
         addView(TextView(context).apply {
             text = label
             textSize = 16f
-            setTextColor(0xFF20242A.toInt())
+            setTextColor(AeixUi.color(0xFF20242A.toInt()))
             gravity = Gravity.CENTER_VERTICAL
             maxLines = 2
         }, LinearLayout.LayoutParams(0, dp(52), 1f))
@@ -420,7 +421,7 @@ internal class KeyboardToolsPanel(context: Context) : FrameLayout(context) {
         text = label
         textSize = 16f
         gravity = Gravity.CENTER
-        setTextColor(0xFF20242A.toInt())
+        setTextColor(AeixUi.color(0xFF20242A.toInt()))
         background = selectable()
         isClickable = true
         isFocusable = false

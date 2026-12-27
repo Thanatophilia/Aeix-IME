@@ -1,6 +1,5 @@
 package org.aeix.ime
 
-import android.app.Activity
 import android.app.AlertDialog
 import android.content.Intent
 import android.os.Bundle
@@ -17,7 +16,7 @@ import android.widget.ListView
 import android.widget.TextView
 import java.util.concurrent.Executors
 
-class UserDictionaryActivity : Activity() {
+class UserDictionaryActivity : AeixActivity() {
     private lateinit var engine: RimeEngine
     private lateinit var list: ListView
     private lateinit var status: TextView

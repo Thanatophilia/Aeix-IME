@@ -77,7 +77,7 @@ internal class ExpandedCandidateView(context: Context) : LinearLayout(context) {
         itemAnimator = null
         isFocusable = false
         isVerticalScrollBarEnabled = true
-        setBackgroundColor(0xFFF5F7FA.toInt())
+        setBackgroundColor(AeixUi.color(0xFFF5F7FA.toInt()))
     }
     private val pinyinList = RecyclerView(context).apply {
         contentDescription = "候选拼音选项"
@@ -95,7 +95,7 @@ internal class ExpandedCandidateView(context: Context) : LinearLayout(context) {
         isSingleLine = true
         includeFontPadding = false
         setPadding(dp(2), dp(4), dp(2), dp(4))
-        setTextColor(0xFF20242A.toInt())
+        setTextColor(AeixUi.color(0xFF20242A.toInt()))
         background = ripple()
         setOnClickListener {
             keyFeedback.click(feedbackPrefs)
@@ -106,7 +106,7 @@ internal class ExpandedCandidateView(context: Context) : LinearLayout(context) {
             isSelected = singleCharacterOnly
             contentDescription = if (singleCharacterOnly) "显示全部候选" else "仅显示单字"
             text = if (singleCharacterOnly) "候选" else "单字"
-            background = if (singleCharacterOnly) ColorDrawable(0xFFCED8E5.toInt()) else ripple()
+            background = if (singleCharacterOnly) ColorDrawable(AeixUi.color(0xFFCED8E5.toInt())) else ripple()
             onToggleSingleCharacter(singleCharacterOnly)
             requestMoreIfNeeded(force = true)
         }
@@ -136,9 +136,9 @@ internal class ExpandedCandidateView(context: Context) : LinearLayout(context) {
             val state = displayedState ?: return
             holder.label.text = choice.text
             holder.label.contentDescription = "选择拼音 ${choice.text}"
-            holder.label.setTextColor(if (choice.selected) 0xFF24578C.toInt() else 0xFF20242A.toInt())
+            holder.label.setTextColor(if (choice.selected) AeixUi.color(0xFF24578C.toInt()) else AeixUi.color(0xFF20242A.toInt()))
             holder.label.isSelected = choice.selected
-            holder.label.background = if (choice.selected) ColorDrawable(0xFFC5DAF5.toInt()) else ripple()
+            holder.label.background = if (choice.selected) ColorDrawable(AeixUi.color(0xFFC5DAF5.toInt())) else ripple()
             holder.label.setOnClickListener { keyFeedback.click(feedbackPrefs); onSelectPinyin(state, choice) }
         }
     }
@@ -207,13 +207,13 @@ internal class ExpandedCandidateView(context: Context) : LinearLayout(context) {
     private val enter = actionButton(R.drawable.ic_key_enter, "候选页回车", KeyAction.ENTER) { onKey(KeyAction.ENTER, "candidate-page") }
     private val pinyinRail = LinearLayout(context).apply {
         orientation = VERTICAL
-        setBackgroundColor(0xFFE5E9EF.toInt())
+        setBackgroundColor(AeixUi.color(0xFFE5E9EF.toInt()))
         addView(pinyinList, LayoutParams(LayoutParams.MATCH_PARENT, 0, 1f))
         addView(singleCharacter, LayoutParams(LayoutParams.MATCH_PARENT, dp(48)))
     }
     private val actionRail = LinearLayout(context).apply {
         orientation = VERTICAL
-        setBackgroundColor(0xFFE5E9EF.toInt())
+        setBackgroundColor(AeixUi.color(0xFFE5E9EF.toInt()))
         listOf(previous, next, backspace, enter).forEach {
             addView(it, LayoutParams(LayoutParams.MATCH_PARENT, 0, 1f).apply {
                 setMargins(dp(2), dp(2), dp(2), dp(2))
@@ -248,7 +248,7 @@ internal class ExpandedCandidateView(context: Context) : LinearLayout(context) {
             val boundContext = predictionContext
             val indexed = visibleCandidates[position]
             val candidate = indexed.candidate
-            val color = if (indexed.globalIndex == 0) 0xFF24578C.toInt() else 0xFF20242A.toInt()
+            val color = if (indexed.globalIndex == 0) AeixUi.color(0xFF24578C.toInt()) else AeixUi.color(0xFF20242A.toInt())
             holder.label.setTextColor(color)
             holder.label.maxWidth = list.width.coerceAtLeast(dp(44))
             holder.label.text = SpannableStringBuilder(candidate.text).apply {
@@ -256,7 +256,7 @@ internal class ExpandedCandidateView(context: Context) : LinearLayout(context) {
                     val start = length
                     append("  ").append(candidate.comment)
                     setSpan(RelativeSizeSpan(.65f), start, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-                    setSpan(ForegroundColorSpan(0xFF748090.toInt()), start, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                    setSpan(ForegroundColorSpan(AeixUi.color(0xFF748090.toInt())), start, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
                 }
             }
             holder.label.contentDescription = if (predicting) {
@@ -297,7 +297,7 @@ internal class ExpandedCandidateView(context: Context) : LinearLayout(context) {
         pinyinList.adapter = pinyinAdapter
         list.adapter = candidateAdapter
         list.addItemDecoration(object : RecyclerView.ItemDecoration() {
-            private val paint = Paint().apply { color = 0xFFDDE2EA.toInt(); strokeWidth = dp(1).toFloat() }
+            private val paint = Paint().apply { color = AeixUi.color(0xFFDDE2EA.toInt()); strokeWidth = dp(1).toFloat() }
             override fun onDrawOver(canvas: Canvas, parent: RecyclerView, state: RecyclerView.State) {
                 for (i in 0 until parent.childCount) {
                     val child = parent.getChildAt(i)
@@ -465,6 +465,7 @@ internal class ExpandedCandidateView(context: Context) : LinearLayout(context) {
     private fun configureButton(button: ImageButton, icon: Int, description: String) {
         button.isSoundEffectsEnabled = false
         button.setImageResource(icon)
+        AeixUi.tintIcon(button)
         button.scaleType = android.widget.ImageView.ScaleType.CENTER_INSIDE
         button.setPadding(dp(8), dp(6), dp(8), dp(6))
         button.contentDescription = description
@@ -481,7 +482,7 @@ internal class ExpandedCandidateView(context: Context) : LinearLayout(context) {
         }
     }
 
-    private fun ripple() = RippleDrawable(ColorStateList.valueOf(0xFFB7C9E2.toInt()), ColorDrawable(0x00000000), ColorDrawable(-1))
+    private fun ripple() = RippleDrawable(ColorStateList.valueOf(AeixUi.color(0xFFB7C9E2.toInt())), ColorDrawable(0x00000000), ColorDrawable(-1))
 
     override fun onCancelPendingInputEvents() {
         super.onCancelPendingInputEvents()

@@ -1,6 +1,5 @@
 package org.aeix.ime
 
-import android.app.Activity
 import android.content.Intent
 import android.content.res.Configuration
 import android.os.Build
@@ -24,7 +23,7 @@ import android.widget.SeekBar
 import android.widget.ScrollView
 
 /** Setup and a real editor: the keyboard here is provided by the IME service. */
-class KeyboardPreviewActivity : Activity() {
+class KeyboardPreviewActivity : AeixActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         CrashDiagnostics.mark(CrashStage.SETTINGS)
@@ -91,6 +90,23 @@ class KeyboardPreviewActivity : Activity() {
             leftMargin = (6 * density).toInt()
         })
         settings.addView(buttons)
+        settings.addView(sectionHeading("外观"))
+        settings.addView(Button(this).apply {
+            text = "主题：${ThemePrefs.getMode(this@KeyboardPreviewActivity).label}"
+            contentDescription = "选择界面主题"
+            setOnClickListener {
+                val modes = ThemeMode.entries
+                android.app.AlertDialog.Builder(this@KeyboardPreviewActivity)
+                    .setTitle("界面主题")
+                    .setSingleChoiceItems(modes.map { it.label }.toTypedArray(),
+                        modes.indexOf(ThemePrefs.getMode(this@KeyboardPreviewActivity))) { dialog, which ->
+                        ThemePrefs.setMode(this@KeyboardPreviewActivity, modes[which])
+                        dialog.dismiss()
+                    }
+                    .setNegativeButton("取消", null)
+                    .show()
+            }
+        }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         settings.addView(sectionHeading("输入"))
         val inputSettings = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL

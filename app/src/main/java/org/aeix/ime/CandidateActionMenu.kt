@@ -19,7 +19,7 @@ internal class CandidateActionMenu(context: Context) : FrameLayout(context) {
     private val anchorBounds = Rect()
     private val title = TextView(context).apply {
         textSize = 16f
-        setTextColor(0xFF66707E.toInt())
+        setTextColor(AeixUi.color(0xFF66707E.toInt()))
         maxLines = 2
         ellipsize = TextUtils.TruncateAt.END
         setPadding(dp(12), dp(8), dp(12), dp(8))
@@ -30,7 +30,7 @@ internal class CandidateActionMenu(context: Context) : FrameLayout(context) {
         textSize = 16f
         gravity = Gravity.CENTER_VERTICAL
         setPadding(dp(12), 0, dp(12), 0)
-        setTextColor(0xFF20242A.toInt())
+        setTextColor(AeixUi.color(0xFF20242A.toInt()))
         isFocusable = false
         val attributes = context.obtainStyledAttributes(intArrayOf(android.R.attr.selectableItemBackground))
         background = attributes.getDrawable(0)
@@ -47,9 +47,9 @@ internal class CandidateActionMenu(context: Context) : FrameLayout(context) {
         setOnClickListener { /* Consume touches on the card without dismissing it. */ }
         elevation = dp(4).toFloat()
         background = GradientDrawable().apply {
-            setColor(0xFFFDFEFF.toInt())
+            setColor(AeixUi.color(0xFFFDFEFF.toInt()))
             cornerRadius = dp(8).toFloat()
-            setStroke(dp(1), 0xFFB7C2D0.toInt())
+            setStroke(dp(1), AeixUi.color(0xFFB7C2D0.toInt()))
         }
         setPadding(dp(4), dp(4), dp(4), dp(4))
         addView(title, LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))

@@ -73,12 +73,12 @@ class AeixKeyboardView(context: Context) : View(context) {
     private var repeatingDeletePointerId: Int? = null
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = 0xFF20242A.toInt()
+        color = AeixUi.color(0xFF20242A.toInt())
         textAlign = Paint.Align.CENTER
         typeface = android.graphics.Typeface.create("sans-serif", android.graphics.Typeface.NORMAL)
     }
     private val hintPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = 0xFF66707E.toInt()
+        color = AeixUi.color(0xFF66707E.toInt())
         textAlign = Paint.Align.RIGHT
         typeface = android.graphics.Typeface.create("sans-serif", android.graphics.Typeface.NORMAL)
     }
@@ -262,13 +262,13 @@ class AeixKeyboardView(context: Context) : View(context) {
         val gap = dp(2.5f)
         if (page == KeyboardPage.SYMBOLS) {
             val viewport = KeyboardLayout.symbolViewport(width.toFloat(), height.toFloat())
-            paint.color = 0xFFF1F4F8.toInt()
+            paint.color = AeixUi.color(0xFFF1F4F8.toInt())
             canvas.drawRoundRect(viewport.left + gap, viewport.top + gap, viewport.right - gap, viewport.bottom - gap, dp(7f), dp(7f), paint)
         } else if (page == KeyboardPage.NUMERIC || page == KeyboardPage.PHONE) {
             val rail = KeyboardLayout.numberViewport(width.toFloat(), height.toFloat())
             val railBounds = RectF(rail.left + gap, rail.top + gap, rail.right - gap, rail.bottom - gap)
             val radius = dp(7f)
-            paint.color = 0xFFFFFFFF.toInt()
+            paint.color = AeixUi.color(0xFFFFFFFF.toInt())
             canvas.drawRoundRect(railBounds, radius, radius, paint)
             val clip = Path().apply {
                 addRoundRect(railBounds, radius, radius, Path.Direction.CW)
@@ -299,7 +299,7 @@ class AeixKeyboardView(context: Context) : View(context) {
             if (symbolCategory == SymbolCatalog.RECENT_CATEGORY_INDEX && recentSymbols.isEmpty() && pageDragX == 0f) {
                 val viewport = KeyboardLayout.symbolViewport(width.toFloat(), height.toFloat())
                 textPaint.textSize = dp(15f)
-                textPaint.color = 0xFF66707E.toInt()
+                textPaint.color = AeixUi.color(0xFF66707E.toInt())
                 canvas.drawText("暂无最近符号", width / 2f,
                     (viewport.top + viewport.bottom - textPaint.fontMetrics.ascent - textPaint.fontMetrics.descent) / 2f,
                     textPaint)
@@ -316,7 +316,7 @@ class AeixKeyboardView(context: Context) : View(context) {
             .coerceIn(0f, (count - 1).coerceAtLeast(0).toFloat())
         val barHeight = dp(2f).coerceAtLeast(1f)
         val top = height * .75f - barHeight / 2f
-        paint.color = 0xFFD8DEE7.toInt()
+        paint.color = AeixUi.color(0xFFD8DEE7.toInt())
         canvas.drawRect(0f, top, width.toFloat(), top + barHeight, paint)
         if (count > 1) {
             val pageWidth = width / count.toFloat()
@@ -345,11 +345,11 @@ class AeixKeyboardView(context: Context) : View(context) {
             val pressed = touches.values.any { it.cell.key.id == key.id && !it.consumed }
             val activeShift = key.action == KeyAction.SHIFT && caps
             paint.color = when {
-                pressed && symbolGlyph -> 0x1F24578C
-                pressed -> 0xFFB7C9E2.toInt()
-                activeShift || key.action == KeyAction.ENTER -> 0xFFC5DAF5.toInt()
-                key.action in setOf(KeyAction.TEXT, KeyAction.SPACE, KeyAction.LITERAL, KeyAction.NUMBER_SYMBOL) -> 0xFFFFFFFF.toInt()
-                else -> 0xFFCCD3DD.toInt()
+                pressed && symbolGlyph -> AeixUi.color(0x1F24578C)
+                pressed -> AeixUi.color(0xFFB7C9E2.toInt())
+                activeShift || key.action == KeyAction.ENTER -> AeixUi.color(0xFFC5DAF5.toInt())
+                key.action in setOf(KeyAction.TEXT, KeyAction.SPACE, KeyAction.LITERAL, KeyAction.NUMBER_SYMBOL) -> AeixUi.color(0xFFFFFFFF.toInt())
+                else -> AeixUi.color(0xFFCCD3DD.toInt())
             }
             rect.set(cell.left + horizontalGap, cell.top + verticalGap, cell.right - horizontalGap, cell.bottom - verticalGap)
             if (symbolGlyph) {
@@ -359,9 +359,9 @@ class AeixKeyboardView(context: Context) : View(context) {
                 canvas.drawRoundRect(rect, dp(7f), dp(7f), paint)
             }
             textPaint.color = when {
-                key.id in conflicts.text -> 0xFFC62828.toInt()
+                key.id in conflicts.text -> AeixUi.color(0xFFC62828.toInt())
                 symbolGlyph && pressed -> AeixUi.ACCENT
-                else -> 0xFF20242A.toInt()
+                else -> AeixUi.color(0xFF20242A.toInt())
             }
             val icon = when (key.action) {
                 KeyAction.SHIFT -> if (caps) shiftUppercaseIcon else shiftLowercaseIcon
@@ -417,7 +417,7 @@ class AeixKeyboardView(context: Context) : View(context) {
                     }
                 } else canvas.drawText(label, rect.centerX(), baseline, textPaint)
                 if (hint != null) {
-                    hintPaint.color = if (!mappingHint && key.id in conflicts.hint) 0xFFC62828.toInt() else 0xFF66707E.toInt()
+                    hintPaint.color = if (!mappingHint && key.id in conflicts.hint) AeixUi.color(0xFFC62828.toInt()) else AeixUi.color(0xFF66707E.toInt())
                     hintPaint.textSize = minOf(dp(9f), rect.height() * .2f)
                     val maxHintWidth = (rect.width() - dp(7f)).coerceAtLeast(1f)
                     val hintWidth = hintPaint.measureText(hint)
@@ -459,7 +459,7 @@ class AeixKeyboardView(context: Context) : View(context) {
         spaceIcon.draw(canvas)
     }
     private fun drawNumberPageLabel(canvas: Canvas, bounds: RectF) {
-        textPaint.color = 0xFF20242A.toInt()
+        textPaint.color = AeixUi.color(0xFF20242A.toInt())
         textPaint.textSize = minOf(dp(14f), bounds.width() * .4f, bounds.height() * .24f)
         val columnOffset = bounds.width() * .20f
         val rowOffset = bounds.height() * .22f

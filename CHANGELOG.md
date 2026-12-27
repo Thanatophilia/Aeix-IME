@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.9.3
+
+- Add persistent system-following, light and dark appearance modes. Apply matching colors to the keyboard, expanded candidates, previews, editing tools, clipboard panels, settings and system bars; retain existing light colors and key geometry.
+- Rebuild the IME view when its resolved appearance changes without resetting the engine or learning stores. Exercise mode persistence, system appearance, real pinyin/prediction selection and unchanged keyboard bounds on Android 35.
+- Retain the accepted 0.9.2.3 prediction-count removal and fixed 49-candidate behavior.
+
 ## 0.9.2.3
 
 - Remove prediction candidate-count settings after the owner confirmed that smaller counts still crash the expanded post-commit prediction page. Restore complete model decoding and the fixed 49-candidate merge; ignore earlier count preferences on upgrade.

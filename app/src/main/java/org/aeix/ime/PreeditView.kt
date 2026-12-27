@@ -14,15 +14,15 @@ internal class PreeditView(context: Context) : TextView(context) {
     init {
         contentDescription = "Aeix pinyin preedit"
         gravity = Gravity.CENTER_VERTICAL
-        setTextColor(0xFF404958.toInt())
+        setTextColor(AeixUi.color(0xFF404958.toInt()))
         val density = resources.displayMetrics.density
         setPadding((10 * density + .5f).toInt(), (4 * density + .5f).toInt(),
             (10 * density + .5f).toInt(), (4 * density + .5f).toInt())
         textSize = 14f
         background = GradientDrawable().apply {
-            setColor(0xFFE5E9EF.toInt())
+            setColor(AeixUi.color(0xFFE5E9EF.toInt()))
             cornerRadius = 5 * density
-            setStroke((density + .5f).toInt(), 0xFFCCD3DD.toInt())
+            setStroke((density + .5f).toInt(), AeixUi.color(0xFFCCD3DD.toInt()))
         }
         isSingleLine = true
         includeFontPadding = false
