@@ -89,11 +89,12 @@ internal class PhrasePredictionIndex private constructor(private val bytes: Byte
         check(offset == bytes.limit()) { "Invalid AIXPRED2 file length" }
     }
 
-    override fun nextCandidates(committedText: CharSequence): List<String> {
+    override fun nextCandidates(committedText: CharSequence, limit: Int): List<String> {
+        if (limit <= 0) return emptyList()
         val trailing = trailingHanCodePoints(committedText) ?: return emptyList()
         for (length in minOf(maxContextLength, trailing.size) downTo 1) {
             val ids = encodeTrailing(trailing, length) ?: continue
-            val found = find(length, ids)
+            val found = find(length, ids, limit)
             if (found.isNotEmpty()) return found
         }
         return emptyList()
@@ -134,7 +135,7 @@ internal class PhrasePredictionIndex private constructor(private val bytes: Byte
         return ids
     }
 
-    private fun find(length: Int, ids: IntArray): List<String> {
+    private fun find(length: Int, ids: IntArray, limit: Int): List<String> {
         val count = contextCounts[length]
         val recordSize = recordSizes[length]
         val base = recordsOffsets[length]
@@ -148,7 +149,7 @@ internal class PhrasePredictionIndex private constructor(private val bytes: Byte
             when {
                 comparison < 0 -> low = middle + 1
                 comparison > 0 -> high = middle
-                else -> return readCandidates(offset, length)
+                else -> return readCandidates(offset, length, limit)
             }
         }
         return emptyList()
@@ -163,10 +164,10 @@ internal class PhrasePredictionIndex private constructor(private val bytes: Byte
         return 0
     }
 
-    private fun readCandidates(recordOffset: Int, length: Int): List<String> {
+    private fun readCandidates(recordOffset: Int, length: Int, limit: Int): List<String> {
         val count = bytes.get(recordOffset + length * ID_BYTES).toInt() and 0xff
         check(count in 1..maxCandidates) { "Invalid AIXPRED2 candidate count" }
-        return List(count) { index ->
+        return List(minOf(count, limit)) { index ->
             val tokenId = bytes.getShort(recordOffset + length * ID_BYTES + 1 + index * ID_BYTES).toInt() and 0xffff
             token(tokenId)
         }

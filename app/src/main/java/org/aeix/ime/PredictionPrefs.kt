@@ -8,6 +8,19 @@ internal object PredictionPrefs {
     const val MODEL_KEY = "active_model_id"
     const val BUILTIN_MODEL_ID = "builtin"
     const val PERSONAL_ENABLED_KEY = "personal_prediction_enabled"
+    const val CANDIDATE_LIMIT_KEY = "candidate_limit"
+    val CANDIDATE_LIMITS = listOf(5, 10, 20, MAX_PREDICTION_CANDIDATES)
+
+    fun getCandidateLimit(context: Context): Int =
+        context.getSharedPreferences(FILE, Context.MODE_PRIVATE)
+            .getInt(CANDIDATE_LIMIT_KEY, MAX_PREDICTION_CANDIDATES)
+            .takeIf { it in CANDIDATE_LIMITS } ?: MAX_PREDICTION_CANDIDATES
+
+    fun setCandidateLimit(context: Context, limit: Int) {
+        require(limit in CANDIDATE_LIMITS)
+        context.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit()
+            .putInt(CANDIDATE_LIMIT_KEY, limit).apply()
+    }
 
     fun isEnabled(context: Context): Boolean = context.getSharedPreferences(FILE, Context.MODE_PRIVATE)
         .getBoolean(ENABLED_KEY, true)

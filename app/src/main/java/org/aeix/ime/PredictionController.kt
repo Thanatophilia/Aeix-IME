@@ -24,8 +24,8 @@ internal class PredictionController(
     private var loadStarted = false
     private val preferenceListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
         if (!isClosed) when (key) {
-            PredictionPrefs.MODEL_KEY -> reload()
-            PredictionPrefs.ENABLED_KEY, PredictionPrefs.PERSONAL_ENABLED_KEY -> {
+            PredictionPrefs.MODEL_KEY, PredictionPrefs.ENABLED_KEY -> reload()
+            PredictionPrefs.PERSONAL_ENABLED_KEY, PredictionPrefs.CANDIDATE_LIMIT_KEY -> {
                 invalidate()
                 onChanged()
             }
@@ -36,6 +36,7 @@ internal class PredictionController(
     val candidates: List<String> get() = session.candidates
     val resultFor: String get() = session.resultFor
     val isClosed: Boolean get() = session.closed
+    internal val isModelLoaded: Boolean get() = index != null
 
     init { preferences.registerOnSharedPreferenceChangeListener(preferenceListener) }
 
@@ -43,7 +44,7 @@ internal class PredictionController(
     fun invalidate() = session.invalidate()
 
     fun load() {
-        if (isClosed || loadStarted) return
+        if (isClosed || loadStarted || !PredictionPrefs.isEnabled(app)) return
         loadStarted = true
         if (!PredictionPrefs.isIndexAvailable(app)) return
         val generation = ++loadGeneration
@@ -69,20 +70,21 @@ internal class PredictionController(
     }
 
     fun request() {
-        if (isClosed || !isAvailable()) return
+        if (isClosed || !PredictionPrefs.isEnabled(app) || !isAvailable()) return
         val source = index ?: run { load(); return }
         val request = session.request() ?: return
         // Capture editor policy before queuing work; a later editor must not change it.
         val personalAllowed = personalizationAllowed() && PredictionPrefs.isPersonalEnabled(app)
+        val limit = PredictionPrefs.getCandidateLimit(app)
         worker.execute {
             val result = runCatching {
-                val base = source.nextCandidates(request.context)
+                val base = source.nextCandidates(request.context, limit)
                 val personal = if (personalAllowed) {
-                    runCatching { PersonalPredictionStore.candidates(app, request.context) }
+                    runCatching { PersonalPredictionStore.candidates(app, request.context, limit) }
                         .onFailure { Log.e("Aeix-Prediction", "Cannot read personal predictions", it) }
                         .getOrDefault(emptyList())
                 } else emptyList()
-                mergePredictionCandidates(personal, base)
+                mergePredictionCandidates(personal, base, limit)
             }
             main.post {
                 if (isClosed) return@post

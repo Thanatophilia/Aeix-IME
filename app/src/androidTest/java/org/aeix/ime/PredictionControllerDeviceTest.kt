@@ -1,6 +1,8 @@
 package org.aeix.ime
 
 import android.text.InputType
+import android.content.ContextWrapper
+import android.os.SystemClock
 import android.view.inputmethod.EditorInfo
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -11,12 +13,84 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
+import java.io.File
 
 @RunWith(AndroidJUnit4::class)
 class PredictionControllerDeviceTest {
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
     private val target = instrumentation.targetContext
     private lateinit var queryController: PredictionController
+
+    @Test fun disabledModelStaysUnloadedAndLiveLimitsPreserveCandidateOrder() {
+        val isolated = object : ContextWrapper(target) {
+            override fun getApplicationContext() = this
+            override fun getFilesDir() = File(target.cacheDir, "prediction-controller-test")
+            override fun getSharedPreferences(name: String, mode: Int) =
+                target.getSharedPreferences("prediction-controller-test-$name", mode)
+        }
+        val idle = CountDownLatch(1)
+        lateinit var controller: PredictionController
+        var created = false
+        PersonalPredictionStore.flush(target)
+        PersonalPredictionStore.reloadForTest(isolated)
+        try {
+            for (position in 0 until MAX_PREDICTION_CANDIDATES) {
+                PersonalPredictionStore.record(isolated, "我", "测" + ('一'.code + position).toChar())
+            }
+            PersonalPredictionStore.flush(isolated)
+            instrumentation.runOnMainSync {
+                PredictionPrefs.setEnabled(isolated, false)
+                PredictionPrefs.setCandidateLimit(isolated, 5)
+                PredictionPrefs.setActiveModelId(isolated, PredictionPrefs.BUILTIN_MODEL_ID)
+                PredictionPrefs.setPersonalEnabled(isolated, true)
+                controller = PredictionController(isolated, { true }, { true }, { controller.request() })
+                created = true
+                controller.recordCommitted("我")
+                controller.load()
+                controller.request()
+                controller.whenIdle { idle.countDown() }
+            }
+            assertTrue(idle.await(20, TimeUnit.SECONDS))
+            instrumentation.runOnMainSync {
+                assertFalse(controller.isModelLoaded)
+                assertTrue(controller.candidates.isEmpty())
+                PredictionPrefs.setEnabled(isolated, true)
+            }
+            val expected = PersonalPredictionStore.candidates(isolated, "我")
+            assertTrue(expected.isNotEmpty())
+            for (limit in PredictionPrefs.CANDIDATE_LIMITS) {
+                instrumentation.runOnMainSync { PredictionPrefs.setCandidateLimit(isolated, limit) }
+                val deadline = SystemClock.elapsedRealtime() + 20000
+                var complete = false
+                while (!complete && SystemClock.elapsedRealtime() < deadline) {
+                    instrumentation.runOnMainSync {
+                        complete = controller.resultFor == "我"
+                        if (complete) assertEquals(expected.take(limit), controller.candidates)
+                    }
+                    if (!complete) SystemClock.sleep(20)
+                }
+                assertTrue("Prediction limit $limit did not finish", complete)
+            }
+            val disabled = CountDownLatch(1)
+            instrumentation.runOnMainSync {
+                PredictionPrefs.setEnabled(isolated, false)
+                assertFalse(controller.isModelLoaded)
+                assertTrue(controller.candidates.isEmpty())
+                PredictionPrefs.setEnabled(isolated, true)
+                PredictionPrefs.setEnabled(isolated, false)
+                controller.whenIdle { disabled.countDown() }
+            }
+            assertTrue(disabled.await(20, TimeUnit.SECONDS))
+            instrumentation.runOnMainSync {
+                assertFalse(controller.isModelLoaded)
+                assertTrue(controller.candidates.isEmpty())
+            }
+        } finally {
+            PersonalPredictionStore.flush(isolated)
+            instrumentation.runOnMainSync { if (created) controller.close() }
+            PersonalPredictionStore.reloadForTest(target)
+        }
+    }
 
     @Test fun editorPolicyControlsPersonalWritesAndPreservesOfflineContext() {
         val enabled = PredictionPrefs.isEnabled(target)

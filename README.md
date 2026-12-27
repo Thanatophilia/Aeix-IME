@@ -4,7 +4,7 @@ An offline Android input method with a Canvas QWERTY keyboard, official librime 
 
 ## Release status
 
-- Development baseline: **0.9.1.1** (versionCode 86).
+- Development baseline: **0.9.2** (versionCode 87).
 - Latest published build: [GitHub Releases](https://github.com/Thanatophilia/Aeix-IME/releases/latest).
 - A tag-based workflow runs the Android 35 IME checks, then publishes signed APK and AAB artifacts.
 
@@ -27,6 +27,10 @@ Install JDK 17, Android SDK 35, NDK 28.2.13676358 and CMake 3.31.6. Run bash ci/
 CI restores the persistent PKCS#12 signing keystore from AEIX_RELEASE_KEYSTORE_BASE64 and AEIX_RELEASE_STORE_PASSWORD repository secrets, then verifies the APK certificate before publishing artifacts. The v0.8.23 APK and later CI builds use the same certificate, so they can update in place. For local builds that must replace a CI build, set AEIX_SIGNING_KEYSTORE, AEIX_SIGNING_STORE_PASSWORD, and AEIX_SIGNING_KEY_ALIAS=aeix-release to the same signing identity. gradle assembleRelease bundleRelease produces the distribution variants when those variables are configured.
 
 ## Prediction models
+
+The launcher offers 5, 10, 20 or 49 prediction candidates (49 remains the default). The cap applies to offline model decoding and merged personal suggestions, independently of pinyin conversion. Disabling prediction avoids loading the offline index and drops the controller's model reference; enabling it loads the model again.
+
+`PredictionExperienceDeviceTest` compares disabled prediction with all four caps using 32 authored continuation tasks. The Android workflow uploads `prediction-experience` before the full keyboard regression, including model loading, index-query and controller-response median/p95 timings, sampled process PSS, candidate ranks and estimated full-pinyin key savings. These are emulator measurements of a small authored sample, not held-out corpus accuracy, keyboard drawing latency, a ten-minute endurance run or physical-device results. Additional installed models can be evaluated on a dedicated test device. Keep the existing candidate default until actual typing comparisons justify changing it.
 
 The built-in LCCC + OpenSubtitles dialogue phrase model ships in the APK and works offline. The launcher's “联想模型管理” screen lists the built-in model, installed model packs, and online packs fetched from the `model-packs` GitHub release manifest (`https://github.com/Thanatophilia/Aeix-IME/releases/download/model-packs/manifest.json`). Fetching the model list and downloading a pack are the only network operations and run only after an explicit tap. A pack is a ZIP file named `*.aixmodel` containing `manifest.json` with per-file SHA-256 and size values; downloads are also verified against the manifest's pack SHA-256. The app verifies every file and the prediction index (AIXPRED1 character indexes or AIXPRED2 phrase indexes) before atomically installing the pack under app-private storage, and keeps each pack's license notice. Local `.aixmodel` files can be imported through Android's document picker without network access. Installed packs can be enabled, switched, or deleted; deleting the active pack returns to the built-in model. The manually dispatched `Publish model packs` workflow builds and packages the optional `aeix-model-dialogue-phrase-v1.aixmodel` plus the online `manifest.json`, and uploads them to the `model-packs` GitHub release.
 

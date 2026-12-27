@@ -21,7 +21,8 @@ internal class CharacterPredictionIndex private constructor(
     internal val trigramContextCount: Int get() = trigram.contextCount
     internal val mappedBytes: Long get() = bigram.fileBytes + trigram.fileBytes
 
-    override fun nextCandidates(committedText: CharSequence): List<String> = nextCharacters(committedText)
+    override fun nextCandidates(committedText: CharSequence, limit: Int): List<String> =
+        nextCharacters(committedText, limit)
 
     /**
      * Return next-character candidates after [committedText].
@@ -30,7 +31,8 @@ internal class CharacterPredictionIndex private constructor(
      * fall back to the last Han character. A trailing punctuation, Latin character, or space
      * ends the prediction context and returns no candidates.
      */
-    fun nextCharacters(committedText: CharSequence): List<String> {
+    fun nextCharacters(committedText: CharSequence, limit: Int = MAX_CANDIDATES): List<String> {
+        if (limit <= 0) return emptyList()
         val end = committedText.length
         val last = codePointBefore(committedText, end) ?: return emptyList()
         if (!isHan(last.value)) return emptyList()
@@ -39,10 +41,10 @@ internal class CharacterPredictionIndex private constructor(
             val previous = codePointBefore(committedText, last.start)
             if (previous != null && previous.end == last.start && isHan(previous.value)) {
                 val pair = committedText.subSequence(previous.start, end).toString()
-                trigram.find(pair).takeIf { it.isNotEmpty() }?.let { return it }
+                trigram.find(pair, limit).takeIf { it.isNotEmpty() }?.let { return it }
             }
         }
-        return bigram.find(committedText.subSequence(last.start, end).toString())
+        return bigram.find(committedText.subSequence(last.start, end).toString(), limit)
     }
 
     private data class PreviousCodePoint(val value: Int, val start: Int, val end: Int)
@@ -126,7 +128,7 @@ internal class CharacterPredictionIndex private constructor(
             check(expectedSize == bytes.limit().toLong()) { "Invalid AIXPRED1 file length" }
         }
 
-        fun find(context: String): List<String> {
+        fun find(context: String, limit: Int): List<String> {
             val ids = encodeContext(context) ?: return emptyList()
             var low = 0
             var high = contextCount
@@ -137,7 +139,7 @@ internal class CharacterPredictionIndex private constructor(
                 when {
                     comparison < 0 -> low = middle + 1
                     comparison > 0 -> high = middle
-                    else -> return readCandidates(recordOffset)
+                    else -> return readCandidates(recordOffset, limit)
                 }
             }
             return emptyList()
@@ -176,10 +178,10 @@ internal class CharacterPredictionIndex private constructor(
             return 0
         }
 
-        private fun readCandidates(recordOffset: Int): List<String> {
+        private fun readCandidates(recordOffset: Int, limit: Int): List<String> {
             val count = bytes.get(recordOffset + contextLength * ID_BYTES).toInt() and 0xff
             check(count in 1..maxCandidates) { "Invalid AIXPRED1 candidate count" }
-            return List(count) { index ->
+            return List(minOf(count, limit)) { index ->
                 val idOffset = recordOffset + contextLength * ID_BYTES + 1 + index * ID_BYTES
                 scalar(bytes.getShort(idOffset).toInt() and 0xffff)
             }

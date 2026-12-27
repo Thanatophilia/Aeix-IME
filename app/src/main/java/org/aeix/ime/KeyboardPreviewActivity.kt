@@ -1,6 +1,7 @@
 package org.aeix.ime
 
 import android.app.Activity
+import android.app.AlertDialog
 import android.content.Intent
 import android.content.res.Configuration
 import android.os.Build
@@ -175,6 +176,21 @@ class KeyboardPreviewActivity : Activity() {
             }
         }
         inputSettings.addView(predictionSwitch)
+        inputSettings.addView(Button(this).apply {
+            fun updateLabel() { text = "联想候选数量：${PredictionPrefs.getCandidateLimit(this@KeyboardPreviewActivity)}" }
+            updateLabel()
+            setOnClickListener {
+                val limits = PredictionPrefs.CANDIDATE_LIMITS
+                AlertDialog.Builder(this@KeyboardPreviewActivity)
+                    .setTitle("联想候选数量")
+                    .setSingleChoiceItems(limits.map { "$it 条" }.toTypedArray(),
+                        limits.indexOf(PredictionPrefs.getCandidateLimit(this@KeyboardPreviewActivity))) { dialog, position ->
+                        PredictionPrefs.setCandidateLimit(this@KeyboardPreviewActivity, limits[position])
+                        updateLabel()
+                        dialog.dismiss()
+                    }.setNegativeButton("取消", null).show()
+            }
+        })
         inputSettings.addView(Button(this).apply {
             text = "自定义短语"
             setOnClickListener { startActivity(Intent(this@KeyboardPreviewActivity, ShortcutActivity::class.java)) }

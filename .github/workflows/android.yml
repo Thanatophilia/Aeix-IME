@@ -94,6 +94,31 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
           ls -l /dev/kvm
+      - name: Compare prediction settings on Android 35
+        if: inputs.checks_only != true
+        uses: reactivecircus/android-emulator-runner@v2
+        env:
+          AEIX_TEST_CLASS: org.aeix.ime.PredictionExperienceDeviceTest
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_2
+          disable-animations: false
+          emulator-boot-timeout: 180
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none
+          script: bash ci/device-check.sh
+      - uses: actions/upload-artifact@v4
+        if: always() && inputs.checks_only != true
+        with:
+          name: prediction-experience
+          path: |
+            screenshots/gestural/prediction-experience.json
+            screenshots/threebutton/prediction-experience.json
+            screenshots/gestural/instrumentation*.txt
+            screenshots/threebutton/instrumentation*.txt
+          if-no-files-found: error
+          retention-days: 14
       - name: Exercise real IME on Android 35
         if: inputs.checks_only != true
         uses: reactivecircus/android-emulator-runner@v2

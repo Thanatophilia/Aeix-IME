@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.9.2
+
+- Avoid loading the offline model while prediction is disabled; release the controller's model reference when switching it off and reload on enable.
+- Offer 5, 10, 20 or 49 prediction candidates, applying the cap during model decoding and personal-candidate merging. Preserve the existing default of 49 and keep pinyin candidates independent.
+- Measure controller response, index queries and sampled memory across prediction settings using authored continuation tasks. Report sample hits and estimated typing savings separately from real-device measurements.
+
 ## 0.9.1.1
 
 - Apply system bar styling only after attaching the user dictionary view. Exercise the settings button, protected window and initial list load in device tests.
