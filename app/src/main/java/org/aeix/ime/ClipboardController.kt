@@ -11,7 +11,7 @@ import android.os.Looper
 /** Owns clipboard tracking, quick-paste expiry and editor-scoped capture callbacks. */
 internal class ClipboardController(
     private val context: Context,
-    private val onQuickPaste: (String?) -> Unit,
+    private val onQuickPaste: (ClipboardQuickPaste?) -> Unit,
     private val onHistoryChanged: (List<ClipboardEntry>) -> Unit
 ) {
     private val main = Handler(Looper.getMainLooper())
@@ -24,6 +24,7 @@ internal class ClipboardController(
     private var lastClipboardToken = ""
     private var offeredClipboardToken = ""
     private var latestClipboardText: String? = null
+    private var lastClipTemporary = false
     private var active = false
     private var password = false
     private var closed = false
@@ -33,6 +34,12 @@ internal class ClipboardController(
             ClipboardPrefs.AUTO_SAVE_KEY, ClipboardPrefs.QUICK_PASTE_KEY -> {
                 if (!ClipboardPrefs.quickPasteEnabled(context)) clearQuickPaste()
                 if (!password) startTracking()
+            }
+            ClipboardPrefs.SENSITIVE_MODE_KEY -> {
+                clearQuickPaste()
+                latestClipboardText = null
+                offeredClipboardToken = ""
+                if (active && !password) captureWhenReady()
             }
             ClipboardPrefs.MAX_ENTRIES_KEY -> refresh()
         }
@@ -143,15 +150,14 @@ internal class ClipboardController(
     }
 
     fun dismissQuickPaste() {
-        preferences.edit()
+        if (!lastClipTemporary) preferences.edit()
             .putString(ClipboardPrefs.DISMISSED_CLIP_KEY, lastClipboardToken).apply()
         clearQuickPaste()
     }
 
-    private fun offerQuickPaste(text: String) {
-        if (closed || password || !active || !ClipboardPrefs.quickPasteEnabled(context) || text.isBlank()) return
+    private fun offerQuickPaste(offer: ClipboardQuickPaste) {
         main.removeCallbacks(clearQuickPasteTimeout)
-        onQuickPaste(text)
+        onQuickPaste(offer)
         main.postDelayed(clearQuickPasteTimeout, QUICK_PASTE_TIMEOUT_MS)
     }
 
@@ -162,8 +168,13 @@ internal class ClipboardController(
             clearQuickPaste()
             return false
         }
-        if (Build.VERSION.SDK_INT >= 24 &&
-            clip.description.extras?.getBoolean("android.content.extra.IS_SENSITIVE", false) == true) {
+        val sensitive = Build.VERSION.SDK_INT >= 24 &&
+            clip.description.extras?.getBoolean("android.content.extra.IS_SENSITIVE", false) == true
+        val mode = if (sensitive) ClipboardPrefs.sensitiveMode(context) else SensitiveClipMode.SAVE
+        val canOffer = active && mode.offersPaste(ClipboardPrefs.quickPasteEnabled(context))
+        val saveHistory = mode.savesHistory(ClipboardPrefs.autoSaveEnabled(context))
+        if (!canOffer && !saveHistory) {
+            latestClipboardText = null
             clearQuickPaste()
             return true
         }
@@ -177,11 +188,17 @@ internal class ClipboardController(
         if (texts.isEmpty()) { clearQuickPaste(); return true }
         val timestamp = if (Build.VERSION.SDK_INT >= 28) clip.description.timestamp else 0L
         val token = ClipboardCaptureToken.create(texts, timestamp)
-        val isNew = token != lastClipboardToken || (fromChange && Build.VERSION.SDK_INT < 28)
+        val temporary = mode == SensitiveClipMode.TEMPORARY
+        val isNew = token != lastClipboardToken || temporary != lastClipTemporary || (fromChange && Build.VERSION.SDK_INT < 28)
+        if (isNew) {
+            clearQuickPaste()
+            offeredClipboardToken = ""
+        }
         lastClipboardToken = token
-        latestClipboardText = texts.first()
+        lastClipTemporary = temporary
+        latestClipboardText = if (temporary) null else texts.first()
         val prefs = preferences
-        if (ClipboardPrefs.autoSaveEnabled(context) &&
+        if (saveHistory &&
             (token != prefs.getString(ClipboardPrefs.LAST_SAVED_CLIP_KEY, "") || (fromChange && Build.VERSION.SDK_INT < 28))) {
             texts.asReversed().forEach { text ->
                 clipboardHistory.add(text, timestamp.takeIf { it > 0 } ?: System.currentTimeMillis())
@@ -190,10 +207,10 @@ internal class ClipboardController(
         }
         val age = System.currentTimeMillis() - timestamp
         val recent = fromChange || (timestamp == 0L && isNew) || age in 0L..120_000L
-        val dismissed = prefs.getString(ClipboardPrefs.DISMISSED_CLIP_KEY, "") == token
-        if (recent && !dismissed && token != offeredClipboardToken && active && ClipboardPrefs.quickPasteEnabled(context)) {
+        val dismissed = !temporary && prefs.getString(ClipboardPrefs.DISMISSED_CLIP_KEY, "") == token
+        if (recent && !dismissed && token != offeredClipboardToken && canOffer) {
             offeredClipboardToken = token
-            offerQuickPaste(texts.first())
+            offerQuickPaste(ClipboardQuickPaste(texts.first(), temporary))
         }
         return true
     }
