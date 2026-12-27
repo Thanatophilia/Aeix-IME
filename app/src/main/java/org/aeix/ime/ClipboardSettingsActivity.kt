@@ -10,6 +10,8 @@ import android.widget.AdapterView
 import android.widget.ArrayAdapter
 import android.widget.Button
 import android.widget.LinearLayout
+import android.widget.RadioButton
+import android.widget.RadioGroup
 import android.widget.ScrollView
 import android.widget.Spinner
 import android.widget.Switch
@@ -47,6 +49,30 @@ class ClipboardSettingsActivity : Activity() {
             isChecked = ClipboardPrefs.quickPasteEnabled(this@ClipboardSettingsActivity)
             setOnCheckedChangeListener { _, checked -> ClipboardPrefs.setQuickPasteEnabled(this@ClipboardSettingsActivity, checked) }
         })
+        column.addView(TextView(this).apply {
+            text = "应用标记为敏感的内容"
+            textSize = 16f
+            setTextColor(AeixUi.TEXT)
+            setPadding(0, AeixUi.dp(this@ClipboardSettingsActivity, 18), 0, AeixUi.dp(this@ClipboardSettingsActivity, 6))
+        })
+        val selectedMode = ClipboardPrefs.sensitiveMode(this)
+        column.addView(RadioGroup(this).apply {
+            SensitiveClipMode.entries.forEach { mode ->
+                val option = RadioButton(this@ClipboardSettingsActivity).apply {
+                    id = View.generateViewId()
+                    text = when (mode) {
+                        SensitiveClipMode.IGNORE -> "忽略：不提示、不保存"
+                        SensitiveClipMode.TEMPORARY -> "临时使用：隐藏原文，不保存（默认）"
+                        SensitiveClipMode.SAVE -> "正常保存：按普通文本处理"
+                    }
+                    setTextColor(AeixUi.TEXT)
+                    setOnClickListener { ClipboardPrefs.setSensitiveMode(this@ClipboardSettingsActivity, mode) }
+                }
+                addView(option)
+                if (mode == selectedMode) check(option.id)
+            }
+        })
+        column.addView(description("临时使用需要开启快捷上屏。正常保存会按上方开关显示原文、保存历史，已保存的内容可被导出。"))
         column.addView(TextView(this).apply {
             text = "历史记录最多保留"
             textSize = 16f
