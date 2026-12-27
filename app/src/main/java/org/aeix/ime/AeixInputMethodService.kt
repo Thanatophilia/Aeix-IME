@@ -191,6 +191,7 @@ class AeixInputMethodService : InputMethodService() {
             it.onCandidate = { displayed, index -> enqueue(Command.Select(displayed, index)) }
             it.onPrediction = { context, candidate -> enqueue(Command.SelectPrediction(context, candidate)) }
             it.onExpandCandidates = {
+                CrashDiagnostics.mark(CrashStage.EXPAND_CANDIDATES)
                 val hasRimeCandidates = state?.input?.isNotEmpty() == true && state?.candidates?.isNotEmpty() == true
                 val hasPredictions = state?.input.isNullOrEmpty() && chineseMode &&
                     predictions.resultFor == predictions.context && predictions.candidates.isNotEmpty()
@@ -681,9 +682,11 @@ class AeixInputMethodService : InputMethodService() {
             engineError
         )
         if (candidatePageExpanded && rimePageAvailable && composingState != null) {
+            CrashDiagnostics.mark(CrashStage.RENDER_PINYIN)
             expandedCandidates?.render(composingState)
             requestPinyinChoices(composingState)
         } else if (candidatePageExpanded && predictionPageAvailable) {
+            CrashDiagnostics.mark(CrashStage.RENDER_PREDICTIONS)
             pinyinOptionsRequestedFor = null
             expandedCandidates?.renderPredictions(predictions.context, availablePredictions)
         } else {

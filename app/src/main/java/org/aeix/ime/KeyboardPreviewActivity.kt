@@ -28,6 +28,7 @@ import android.widget.ScrollView
 class KeyboardPreviewActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        CrashDiagnostics.mark(CrashStage.SETTINGS)
         window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
         val density = resources.displayMetrics.density
         val landscape = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
@@ -185,6 +186,7 @@ class KeyboardPreviewActivity : Activity() {
                     .setTitle("联想候选数量")
                     .setSingleChoiceItems(limits.map { "$it 条" }.toTypedArray(),
                         limits.indexOf(PredictionPrefs.getCandidateLimit(this@KeyboardPreviewActivity))) { dialog, position ->
+                        CrashDiagnostics.mark(CrashStage.CHANGE_CANDIDATE_LIMIT)
                         PredictionPrefs.setCandidateLimit(this@KeyboardPreviewActivity, limits[position])
                         updateLabel()
                         dialog.dismiss()
@@ -205,6 +207,10 @@ class KeyboardPreviewActivity : Activity() {
             setOnClickListener {
                 startActivity(Intent(this@KeyboardPreviewActivity, PredictionModelActivity::class.java))
             }
+        })
+        inputSettings.addView(Button(this).apply {
+            text = "崩溃诊断"
+            setOnClickListener { startActivity(Intent(this@KeyboardPreviewActivity, CrashDiagnosticsActivity::class.java)) }
         })
         settings.addView(sectionHeading("声音与触感"))
         settings.addView(KeyFeedbackSettings(this), LinearLayout.LayoutParams(

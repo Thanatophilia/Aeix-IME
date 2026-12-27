@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.9.2.2
+
+- Add local crash diagnostics to capture the unresolved physical-device candidate-page failure. Keep one private report with exception types, bounded stack frames and the current candidate setting; omit exception messages and typed text, and delegate to Android's existing crash handler.
+- Expose a manually copied diagnostic report in settings, with system crash/ANR reason fallback when available. This is a diagnostic test build; the 0.9.2.1 change did not resolve the owner's crash.
+
 ## 0.9.2.1
 
 - Reset the expanded candidate layout when replacing or clearing its contents so a shorter prediction list cannot reuse stale flex lines and scroll anchors. Keep incremental pinyin loading intact.

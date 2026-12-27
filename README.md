@@ -4,7 +4,7 @@ An offline Android input method with a Canvas QWERTY keyboard, official librime 
 
 ## Release status
 
-- Development baseline: **0.9.2.1** (versionCode 88).
+- Development baseline: **0.9.2.2** (versionCode 89), a diagnostic test build for an unresolved physical-device candidate-page crash.
 - Latest published build: [GitHub Releases](https://github.com/Thanatophilia/Aeix-IME/releases/latest).
 - A tag-based workflow runs the Android 35 IME checks, then publishes signed APK and AAB artifacts.
 
@@ -27,6 +27,8 @@ Install JDK 17, Android SDK 35, NDK 28.2.13676358 and CMake 3.31.6. Run bash ci/
 CI restores the persistent PKCS#12 signing keystore from AEIX_RELEASE_KEYSTORE_BASE64 and AEIX_RELEASE_STORE_PASSWORD repository secrets, then verifies the APK certificate before publishing artifacts. The v0.8.23 APK and later CI builds use the same certificate, so they can update in place. For local builds that must replace a CI build, set AEIX_SIGNING_KEYSTORE, AEIX_SIGNING_STORE_PASSWORD, and AEIX_SIGNING_KEY_ALIAS=aeix-release to the same signing identity. gradle assembleRelease bundleRelease produces the distribution variants when those variables are configured.
 
 ## Prediction models
+
+For the unresolved physical-device crash, reproduce it once on 0.9.2.2 and open the launcher's “崩溃诊断” button. A single private report records exception types, bounded code stack frames and candidate settings, without exception messages or typed text. “复制诊断” copies it only after an explicit tap; diagnostics do not upload anything or suppress Android's crash handler. Earlier emulator success does not establish that the owner's crash is fixed.
 
 The launcher offers 5, 10, 20 or 49 prediction candidates (49 remains the default). The cap applies to offline model decoding and merged personal suggestions, independently of pinyin conversion. Disabling prediction avoids loading the offline index and drops the controller's model reference; enabling it loads the model again.
 

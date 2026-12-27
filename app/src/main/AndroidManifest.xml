@@ -2,6 +2,7 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.VIBRATE" />
     <application
+        android:name=".AeixApplication"
         android:allowBackup="false"
         android:label="Aeix IME"
         android:supportsRtl="true"
@@ -42,6 +43,10 @@
             android:name=".PredictionModelActivity"
             android:exported="false"
             android:label="联想模型" />
+        <activity
+            android:name=".CrashDiagnosticsActivity"
+            android:exported="false"
+            android:label="崩溃诊断" />
         <service
             android:name=".AeixInputMethodService"
             android:exported="true"
