@@ -94,11 +94,11 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
           ls -l /dev/kvm
-      - name: Compare prediction settings on Android 35
+      - name: Verify prediction settings and expanded pages on Android 35
         if: inputs.checks_only != true
         uses: reactivecircus/android-emulator-runner@v2
         env:
-          AEIX_TEST_CLASS: org.aeix.ime.PredictionExperienceDeviceTest
+          AEIX_TEST_CLASS: org.aeix.ime.PredictionExperienceDeviceTest,org.aeix.ime.ExpandedPredictionDeviceTest,org.aeix.ime.PredictionDeviceTest#candidateLimitChangesPreserveExpandedPredictionsAndSelection
         with:
           api-level: 35
           target: google_apis

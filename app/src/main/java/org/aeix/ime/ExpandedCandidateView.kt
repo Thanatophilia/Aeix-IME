@@ -56,10 +56,11 @@ internal class ExpandedCandidateView(context: Context) : LinearLayout(context) {
     private var advanceAfterLoad = false
     private var inputEnabled = true
     private val rowHeight = dp(40)
-    private val flowLayout = FlexboxLayoutManager(context).apply {
+    private fun createFlowLayout() = FlexboxLayoutManager(context).apply {
         flexDirection = FlexDirection.ROW
         flexWrap = FlexWrap.WRAP
     }
+    private val flowLayout get() = list.layoutManager as FlexboxLayoutManager
     internal val list = object : RecyclerView(context) {
         override fun computeVerticalScrollOffset(): Int {
             val reported = super.computeVerticalScrollOffset()
@@ -72,7 +73,7 @@ internal class ExpandedCandidateView(context: Context) : LinearLayout(context) {
         }
     }.apply {
         contentDescription = "Aeix expanded candidates"
-        layoutManager = flowLayout
+        layoutManager = createFlowLayout()
         itemAnimator = null
         isFocusable = false
         isVerticalScrollBarEnabled = true
@@ -339,9 +340,7 @@ internal class ExpandedCandidateView(context: Context) : LinearLayout(context) {
         loading = false
         advanceAfterLoad = false
         hasMore = state != null
-        candidateAdapter.notifyDataSetChanged()
-        list.stopScroll()
-        list.scrollToPosition(0)
+        resetCandidateLayout()
         if (state == null) backspace.stopRepeat()
         updateControls()
         post { requestMoreIfNeeded() }
@@ -371,9 +370,7 @@ internal class ExpandedCandidateView(context: Context) : LinearLayout(context) {
         loading = false
         advanceAfterLoad = false
         hasMore = false
-        candidateAdapter.notifyDataSetChanged()
-        list.stopScroll()
-        list.scrollToPosition(0)
+        resetCandidateLayout()
         updateControls()
     }
 
@@ -435,9 +432,16 @@ internal class ExpandedCandidateView(context: Context) : LinearLayout(context) {
             val inserted = visibleCandidates.size - previousCount
             if (inserted > 0) candidateAdapter.notifyItemRangeInserted(previousCount, inserted)
         } else {
-            candidateAdapter.notifyDataSetChanged()
+            resetCandidateLayout()
         }
         updateControls()
+    }
+
+    private fun resetCandidateLayout() {
+        list.stopScroll()
+        list.layoutManager = createFlowLayout()
+        candidateAdapter.notifyDataSetChanged()
+        list.scrollToPosition(0)
     }
 
     private fun page(direction: Int) {

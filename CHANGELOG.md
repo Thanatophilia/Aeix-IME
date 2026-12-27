@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.9.2.1
+
+- Reset the expanded candidate layout when replacing or clearing its contents so a shorter prediction list cannot reuse stale flex lines and scroll anchors. Keep incremental pinyin loading intact.
+- Exercise scrolled list shrinkage, reopening and actual IME prediction selection with 5, 10, 20 and 49 candidate limits in both navigation modes.
+
 ## 0.9.2
 
 - Avoid loading the offline model while prediction is disabled; release the controller's model reference when switching it off and reload on enable.

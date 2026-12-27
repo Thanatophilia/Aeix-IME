@@ -45,7 +45,7 @@ class PredictionExperienceDeviceTest {
         }
         val report = JSONObject().apply {
             put("format", 1)
-            put("app_version", "0.9.2")
+            put("app_version", target.packageManager.getPackageInfo(target.packageName, 0).versionName)
             put("device", Build.MODEL)
             put("sdk", Build.VERSION.SDK_INT)
             put("tasks", TASKS.size)

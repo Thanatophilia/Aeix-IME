@@ -165,6 +165,70 @@ class PredictionDeviceTest {
         device.takeScreenshot(File(root, name + ".png"))
     }
 
+    @Test fun candidateLimitChangesPreserveExpandedPredictionsAndSelection() {
+        EmulatorUi.prepare(device)
+        val previousEnabled = PredictionPrefs.isEnabled(target)
+        val previousPersonal = PredictionPrefs.isPersonalEnabled(target)
+        val previousLimit = PredictionPrefs.getCandidateLimit(target)
+        val previousSchema = InputModePrefs.getSchema(target)
+        val previousModel = PredictionPrefs.getActiveModelId(target)
+        try {
+            device.setOrientationNatural()
+            instrumentation.runOnMainSync {
+                PredictionPrefs.setEnabled(target, true)
+                PredictionPrefs.setPersonalEnabled(target, false)
+                PredictionPrefs.setCandidateLimit(target, 49)
+                PredictionPrefs.setActiveModelId(target, PredictionPrefs.BUILTIN_MODEL_ID)
+                InputModePrefs.setSchema(target, InputModePrefs.FULL_PINYIN_SCHEMA)
+                target.getSharedPreferences("input-language", Context.MODE_PRIVATE).edit()
+                    .putBoolean("chinese", true).commit()
+            }
+            device.executeShellCommand("ime enable org.aeix.ime/.AeixInputMethodService")
+            device.executeShellCommand("ime set org.aeix.ime/.AeixInputMethodService")
+            device.executeShellCommand("am start -W -n org.aeix.ime/.KeyboardPreviewActivity")
+            assertNotNull(device.wait(Until.findObject(By.desc("Aeix test editor")), 15000))
+            focusEditor()
+            setText("")
+            type("wo")
+            chooseFirst("我")
+            awaitText("我")
+            assertNotNull(prediction("们"))
+            val expectedCount = PredictionModelStore.openIndex(target).nextCandidates("我").size
+            for (limit in listOf(49, 5, 10, 20, 49, 5)) {
+                instrumentation.runOnMainSync { PredictionPrefs.setCandidateLimit(target, limit) }
+                assertNotNull(prediction("们"))
+                checkNotNull(device.wait(Until.findObject(By.desc("展开候选页")), 5000)).click()
+                assertNotNull(device.wait(Until.findObject(By.desc("展开联想候选 1 们")), 5000))
+                var ready = false
+                await("Expanded page must contain $limit predictions") {
+                    instrumentation.runOnMainSync {
+                        val page = WindowInspector.getGlobalWindowViews().firstNotNullOfOrNull {
+                            find(it) { view -> view is ExpandedCandidateView && view.isShown }
+                        } as? ExpandedCandidateView
+                        ready = page?.list?.adapter?.itemCount == minOf(limit, expectedCount)
+                    }
+                    ready
+                }
+                checkNotNull(device.wait(Until.findObject(By.desc("收起候选页")), 5000)).click()
+                assertTrue(device.wait(Until.gone(By.desc("Aeix candidate page")), 5000))
+            }
+            checkNotNull(device.wait(Until.findObject(By.desc("展开候选页")), 5000)).click()
+            checkNotNull(device.wait(Until.findObject(By.desc("展开联想候选 1 们")), 5000)).click()
+            awaitText("我们")
+            assertTrue(device.wait(Until.gone(By.desc("Aeix candidate page")), 5000))
+            assertNotNull(prediction("的"))
+        } finally {
+            instrumentation.runOnMainSync {
+                PredictionPrefs.setEnabled(target, previousEnabled)
+                PredictionPrefs.setPersonalEnabled(target, previousPersonal)
+                PredictionPrefs.setCandidateLimit(target, previousLimit)
+                PredictionPrefs.setActiveModelId(target, previousModel)
+                InputModePrefs.setSchema(target, previousSchema)
+            }
+            device.unfreezeRotation()
+        }
+    }
+
     @Test fun postCommitPredictionsPreserveGeometryAndFollowEditorState() {
         EmulatorUi.prepare(device)
         assumeTrue("This suite requires the application prediction assets", PredictionPrefs.isIndexAvailable(target))
