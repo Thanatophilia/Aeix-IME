@@ -165,11 +165,12 @@ class PredictionDeviceTest {
         device.takeScreenshot(File(root, name + ".png"))
     }
 
-    @Test fun candidateLimitChangesPreserveExpandedPredictionsAndSelection() {
+    @Test fun legacyCandidateLimitsPreserveExpandedPredictionsAndSelection() {
         EmulatorUi.prepare(device)
         val previousEnabled = PredictionPrefs.isEnabled(target)
         val previousPersonal = PredictionPrefs.isPersonalEnabled(target)
-        val previousLimit = PredictionPrefs.getCandidateLimit(target)
+        val preferences = target.getSharedPreferences(PredictionPrefs.FILE, Context.MODE_PRIVATE)
+        val previousLimit = preferences.all["candidate_limit"] as? Int
         val previousSchema = InputModePrefs.getSchema(target)
         val previousModel = PredictionPrefs.getActiveModelId(target)
         try {
@@ -177,7 +178,7 @@ class PredictionDeviceTest {
             instrumentation.runOnMainSync {
                 PredictionPrefs.setEnabled(target, true)
                 PredictionPrefs.setPersonalEnabled(target, false)
-                PredictionPrefs.setCandidateLimit(target, 49)
+                preferences.edit().putInt("candidate_limit", 5).commit()
                 PredictionPrefs.setActiveModelId(target, PredictionPrefs.BUILTIN_MODEL_ID)
                 InputModePrefs.setSchema(target, InputModePrefs.FULL_PINYIN_SCHEMA)
                 target.getSharedPreferences("input-language", Context.MODE_PRIVATE).edit()
@@ -187,6 +188,12 @@ class PredictionDeviceTest {
             device.executeShellCommand("ime set org.aeix.ime/.AeixInputMethodService")
             device.executeShellCommand("am start -W -n org.aeix.ime/.KeyboardPreviewActivity")
             assertNotNull(device.wait(Until.findObject(By.desc("Aeix test editor")), 15000))
+            instrumentation.runOnMainSync {
+                assertFalse(WindowInspector.getGlobalWindowViews().any { root ->
+                    find(root) { view -> view is android.widget.Button &&
+                        view.text.toString().startsWith("联想候选数量") } != null
+                })
+            }
             focusEditor()
             setText("")
             type("wo")
@@ -194,18 +201,18 @@ class PredictionDeviceTest {
             awaitText("我")
             assertNotNull(prediction("们"))
             val expectedCount = PredictionModelStore.openIndex(target).nextCandidates("我").size
-            for (limit in listOf(49, 5, 10, 20, 49, 5)) {
-                instrumentation.runOnMainSync { PredictionPrefs.setCandidateLimit(target, limit) }
+            for (legacyLimit in listOf(49, 5, 10, 20, 49, 5)) {
+                instrumentation.runOnMainSync { preferences.edit().putInt("candidate_limit", legacyLimit).commit() }
                 assertNotNull(prediction("们"))
                 checkNotNull(device.wait(Until.findObject(By.desc("展开候选页")), 5000)).click()
                 assertNotNull(device.wait(Until.findObject(By.desc("展开联想候选 1 们")), 5000))
                 var ready = false
-                await("Expanded page must contain $limit predictions") {
+                await("Legacy limit $legacyLimit must not truncate expanded predictions") {
                     instrumentation.runOnMainSync {
                         val page = WindowInspector.getGlobalWindowViews().firstNotNullOfOrNull {
                             find(it) { view -> view is ExpandedCandidateView && view.isShown }
                         } as? ExpandedCandidateView
-                        ready = page?.list?.adapter?.itemCount == minOf(limit, expectedCount)
+                        ready = page?.list?.adapter?.itemCount == minOf(MAX_PREDICTION_CANDIDATES, expectedCount)
                     }
                     ready
                 }
@@ -221,7 +228,9 @@ class PredictionDeviceTest {
             instrumentation.runOnMainSync {
                 PredictionPrefs.setEnabled(target, previousEnabled)
                 PredictionPrefs.setPersonalEnabled(target, previousPersonal)
-                PredictionPrefs.setCandidateLimit(target, previousLimit)
+                val editor = preferences.edit()
+                if (previousLimit == null) editor.remove("candidate_limit") else editor.putInt("candidate_limit", previousLimit)
+                editor.commit()
                 PredictionPrefs.setActiveModelId(target, previousModel)
                 InputModePrefs.setSchema(target, previousSchema)
             }

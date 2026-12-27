@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.9.2.3
+
+- Remove prediction candidate-count settings after the owner confirmed that smaller counts still crash the expanded post-commit prediction page. Restore complete model decoding and the fixed 49-candidate merge; ignore earlier count preferences on upgrade.
+- Keep the prediction on/off switch, disabled-model loading protection and local crash diagnostics. Verify that old 5/10/20 preferences cannot truncate compact or expanded predictions and selection still commits the word.
+
 ## 0.9.2.2
 
 - Add local crash diagnostics to capture the unresolved physical-device candidate-page failure. Keep one private report with exception types, bounded stack frames and the current candidate setting; omit exception messages and typed text, and delegate to Android's existing crash handler.

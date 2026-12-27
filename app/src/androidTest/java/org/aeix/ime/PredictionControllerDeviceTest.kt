@@ -21,7 +21,7 @@ class PredictionControllerDeviceTest {
     private val target = instrumentation.targetContext
     private lateinit var queryController: PredictionController
 
-    @Test fun disabledModelStaysUnloadedAndLiveLimitsPreserveCandidateOrder() {
+    @Test fun disabledModelStaysUnloadedAndLegacyLimitsCannotTruncateCandidates() {
         val isolated = object : ContextWrapper(target) {
             override fun getApplicationContext() = this
             override fun getFilesDir() = File(target.cacheDir, "prediction-controller-test")
@@ -40,7 +40,8 @@ class PredictionControllerDeviceTest {
             PersonalPredictionStore.flush(isolated)
             instrumentation.runOnMainSync {
                 PredictionPrefs.setEnabled(isolated, false)
-                PredictionPrefs.setCandidateLimit(isolated, 5)
+                isolated.getSharedPreferences(PredictionPrefs.FILE, 0).edit()
+                    .putInt("candidate_limit", 5).commit()
                 PredictionPrefs.setActiveModelId(isolated, PredictionPrefs.BUILTIN_MODEL_ID)
                 PredictionPrefs.setPersonalEnabled(isolated, true)
                 controller = PredictionController(isolated, { true }, { true }, { controller.request() })
@@ -57,19 +58,22 @@ class PredictionControllerDeviceTest {
                 PredictionPrefs.setEnabled(isolated, true)
             }
             val expected = PersonalPredictionStore.candidates(isolated, "我")
-            assertTrue(expected.isNotEmpty())
-            for (limit in PredictionPrefs.CANDIDATE_LIMITS) {
-                instrumentation.runOnMainSync { PredictionPrefs.setCandidateLimit(isolated, limit) }
+            assertEquals(MAX_PREDICTION_CANDIDATES, expected.size)
+            for (legacyLimit in listOf(5, 10, 20)) {
+                instrumentation.runOnMainSync {
+                    isolated.getSharedPreferences(PredictionPrefs.FILE, 0).edit()
+                        .putInt("candidate_limit", legacyLimit).commit()
+                }
                 val deadline = SystemClock.elapsedRealtime() + 20000
                 var complete = false
                 while (!complete && SystemClock.elapsedRealtime() < deadline) {
                     instrumentation.runOnMainSync {
                         complete = controller.resultFor == "我"
-                        if (complete) assertEquals(expected.take(limit), controller.candidates)
+                        if (complete) assertEquals(expected, controller.candidates)
                     }
                     if (!complete) SystemClock.sleep(20)
                 }
-                assertTrue("Prediction limit $limit did not finish", complete)
+                assertTrue("Legacy limit $legacyLimit must not truncate predictions", complete)
             }
             val disabled = CountDownLatch(1)
             instrumentation.runOnMainSync {

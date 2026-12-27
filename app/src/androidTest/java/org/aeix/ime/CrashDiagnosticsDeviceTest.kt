@@ -29,14 +29,13 @@ class CrashDiagnosticsDeviceTest {
             assertSame(error, receivedError)
             calls++
         }
-        PredictionPrefs.setCandidateLimit(isolated, 10)
         CrashDiagnostics.mark(CrashStage.RENDER_PREDICTIONS)
         CrashDiagnostics.handler(isolated, delegate).uncaughtException(thread, error)
         val restored = object : ContextWrapper(isolated) {
             override fun getFilesDir() = isolated.filesDir
         }
         val report = CrashDiagnostics.latest(restored)
-        assertTrue(report.contains("candidate_limit: 10"))
+        assertTrue(report.contains("candidate_limit: 49"))
         assertTrue(report.contains("stage: RENDER_PREDICTIONS"))
         assertTrue(report.contains("Page.kt:42"))
         assertFalse(report.contains("私人词条"))

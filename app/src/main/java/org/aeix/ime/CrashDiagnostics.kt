@@ -17,7 +17,7 @@ class AeixApplication : Application() {
 }
 
 internal enum class CrashStage {
-    STARTUP, SETTINGS, CHANGE_CANDIDATE_LIMIT, EXPAND_CANDIDATES, RENDER_PREDICTIONS, RENDER_PINYIN
+    STARTUP, SETTINGS, EXPAND_CANDIDATES, RENDER_PREDICTIONS, RENDER_PINYIN
 }
 
 internal object CrashDiagnostics {
@@ -43,14 +43,13 @@ internal object CrashDiagnostics {
 
     fun record(context: Context, mainThread: Boolean, error: Throwable) {
         val version = context.packageManager.getPackageInfo(context.packageName, 0).versionName
-        val limit = runCatching { PredictionPrefs.getCandidateLimit(context) }.getOrNull()
         val report = buildString {
             append("Aeix IME crash\n")
             append("version: ").append(version).append('\n')
             append("time_ms: ").append(System.currentTimeMillis()).append('\n')
             append("android_sdk: ").append(Build.VERSION.SDK_INT).append('\n')
             append("stage: ").append(stage.name).append('\n')
-            append("candidate_limit: ").append(limit ?: "unknown").append('\n')
+            append("candidate_limit: ").append(MAX_PREDICTION_CANDIDATES).append('\n')
             append("thread: ").append(if (mainThread) "main" else "worker").append('\n')
             append(CrashReport.trace(error))
         }

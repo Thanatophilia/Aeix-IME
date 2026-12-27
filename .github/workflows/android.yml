@@ -98,7 +98,7 @@ jobs:
         if: inputs.checks_only != true
         uses: reactivecircus/android-emulator-runner@v2
         env:
-          AEIX_TEST_CLASS: org.aeix.ime.PredictionExperienceDeviceTest,org.aeix.ime.ExpandedPredictionDeviceTest,org.aeix.ime.PredictionDeviceTest#candidateLimitChangesPreserveExpandedPredictionsAndSelection,org.aeix.ime.CrashDiagnosticsDeviceTest
+          AEIX_TEST_CLASS: org.aeix.ime.PredictionExperienceDeviceTest,org.aeix.ime.ExpandedPredictionDeviceTest,org.aeix.ime.PredictionDeviceTest#legacyCandidateLimitsPreserveExpandedPredictionsAndSelection,org.aeix.ime.CrashDiagnosticsDeviceTest
         with:
           api-level: 35
           target: google_apis

@@ -25,7 +25,7 @@ internal class PredictionController(
     private val preferenceListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
         if (!isClosed) when (key) {
             PredictionPrefs.MODEL_KEY, PredictionPrefs.ENABLED_KEY -> reload()
-            PredictionPrefs.PERSONAL_ENABLED_KEY, PredictionPrefs.CANDIDATE_LIMIT_KEY -> {
+            PredictionPrefs.PERSONAL_ENABLED_KEY -> {
                 invalidate()
                 onChanged()
             }
@@ -75,16 +75,15 @@ internal class PredictionController(
         val request = session.request() ?: return
         // Capture editor policy before queuing work; a later editor must not change it.
         val personalAllowed = personalizationAllowed() && PredictionPrefs.isPersonalEnabled(app)
-        val limit = PredictionPrefs.getCandidateLimit(app)
         worker.execute {
             val result = runCatching {
-                val base = source.nextCandidates(request.context, limit)
+                val base = source.nextCandidates(request.context)
                 val personal = if (personalAllowed) {
-                    runCatching { PersonalPredictionStore.candidates(app, request.context, limit) }
+                    runCatching { PersonalPredictionStore.candidates(app, request.context) }
                         .onFailure { Log.e("Aeix-Prediction", "Cannot read personal predictions", it) }
                         .getOrDefault(emptyList())
                 } else emptyList()
-                mergePredictionCandidates(personal, base, limit)
+                mergePredictionCandidates(personal, base)
             }
             main.post {
                 if (isClosed) return@post

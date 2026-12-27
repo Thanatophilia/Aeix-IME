@@ -32,16 +32,14 @@ class PredictionExperienceDeviceTest {
     private var completedAt = 0L
     private lateinit var controller: PredictionController
 
-    @Test fun compareDisabledPredictionModelsAndCandidateLimits() {
+    @Test fun compareDisabledPredictionAndModels() {
         assertTrue("Built-in model is required", PredictionPrefs.hasBuiltinIndex(isolated))
         val configurations = JSONArray()
-        configurations.put(measure(false, PredictionPrefs.BUILTIN_MODEL_ID, MAX_PREDICTION_CANDIDATES))
+        configurations.put(measure(false, PredictionPrefs.BUILTIN_MODEL_ID))
         val models = listOfNotNull(PredictionModelStore.builtinModel(isolated)) +
             PredictionModelStore.installedModels(target)
         for (model in models) {
-            for (limit in PredictionPrefs.CANDIDATE_LIMITS) {
-                configurations.put(measure(true, model.id, limit))
-            }
+            configurations.put(measure(true, model.id))
         }
         val report = JSONObject().apply {
             put("format", 1)
@@ -56,10 +54,10 @@ class PredictionExperienceDeviceTest {
             parentFile?.mkdirs()
             writeText(report.toString(2))
         }
-        assertEquals(1 + models.size * PredictionPrefs.CANDIDATE_LIMITS.size, configurations.length())
+        assertEquals(1 + models.size, configurations.length())
     }
 
-    private fun measure(enabled: Boolean, modelId: String, limit: Int): JSONObject {
+    private fun measure(enabled: Boolean, modelId: String): JSONObject {
         val baselinePss = pssKb()
         var peakPss = baselinePss
         val ready = CountDownLatch(1)
@@ -68,7 +66,6 @@ class PredictionExperienceDeviceTest {
             instrumentation.runOnMainSync {
                 PredictionPrefs.setEnabled(isolated, enabled)
                 PredictionPrefs.setPersonalEnabled(isolated, false)
-                PredictionPrefs.setCandidateLimit(isolated, limit)
                 PredictionPrefs.setActiveModelId(isolated, modelId)
                 modelReady = if (enabled) ready else null
                 controller = PredictionController(isolated, { true }, { false }, {
@@ -113,7 +110,7 @@ class PredictionExperienceDeviceTest {
                     if (pass == 0) {
                         instrumentation.runOnMainSync {
                             val candidates = controller.candidates
-                            assertTrue(candidates.size <= limit)
+                            assertTrue(candidates.size <= MAX_PREDICTION_CANDIDATES)
                             val rank = candidates.indexOf(task.expected)
                             if (rank >= 0) totalHits++
                             if (rank in 0..4) {
@@ -137,13 +134,10 @@ class PredictionExperienceDeviceTest {
                 val index = PredictionModelStore.openIndex(isolated, model)
                 for (pass in 0 until PASSES) {
                     for ((position, task) in TASKS.withIndex()) {
-                        val expected = index.nextCandidates(task.context)
                         val started = SystemClock.elapsedRealtimeNanos()
-                        val candidates = index.nextCandidates(task.context, limit)
+                        val candidates = index.nextCandidates(task.context)
                         query[pass * TASKS.size + position] = SystemClock.elapsedRealtimeNanos() - started
-                        assertEquals(expected.take(limit), candidates)
-                        assertTrue(index.nextCandidates(task.context, 0).isEmpty())
-                        assertTrue(index.nextCandidates(task.context, -1).isEmpty())
+                        assertTrue(candidates.size <= MAX_PREDICTION_CANDIDATES)
                     }
                 }
             }
@@ -151,7 +145,7 @@ class PredictionExperienceDeviceTest {
                 put("enabled", enabled)
                 put("model_id", model?.id ?: JSONObject.NULL)
                 put("model_bytes", model?.sizeBytes ?: 0L)
-                put("candidate_limit", limit)
+                put("candidate_limit", MAX_PREDICTION_CANDIDATES)
                 put("controller_setup_ms", loadNanos / 1_000_000.0)
                 put("model_load_ms", if (enabled) loadNanos / 1_000_000.0 else JSONObject.NULL)
                 put("controller_response_us", timings(response))
