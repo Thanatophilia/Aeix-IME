@@ -1,7 +1,17 @@
 #!/usr/bin/env bash
 set -u
 mkdir -p screenshots
-adb shell settings put global animator_duration_scale 1 || exit 1
+original_scale=$(adb shell settings get global animator_duration_scale | tr -d '\r')
+restore_scale() {
+    if [ "$original_scale" = null ]; then
+        adb shell settings delete global animator_duration_scale
+    else
+        adb shell settings put global animator_duration_scale "$original_scale"
+    fi
+}
+test -n "$original_scale" || exit 1
+trap restore_scale EXIT
+adb shell settings put global animator_duration_scale 2 || exit 1
 adb shell settings get global animator_duration_scale > screenshots/animation-scale.txt
 adb shell settings put secure show_ime_with_hard_keyboard 1
 apk_path="${AEIX_APK_PATH:-app/build/outputs/apk/debug/app-debug.apk}"

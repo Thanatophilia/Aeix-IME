@@ -1,13 +1,17 @@
 package org.aeix.ime
 
+import android.content.Intent
 import android.media.AudioManager
 import android.view.View
 import android.view.ViewGroup
+import android.view.ViewTreeObserver
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.Assert.assertEquals
 import org.junit.Test
 import org.junit.runner.RunWith
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 
 @RunWith(AndroidJUnit4::class)
 class CandidateFeedbackDeviceTest {
@@ -21,22 +25,40 @@ class CandidateFeedbackDeviceTest {
 
     @Test fun candidatesAndPredictionsShareLiveSwitchesAndEmitOneFeedbackPerSelection() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
-        instrumentation.runOnMainSync {
-            val context = instrumentation.targetContext
-            val prefs = KeyFeedbackPrefs(context)
-            val previous = Triple(prefs.haptics, prefs.sounds, prefs.followSystem)
-            try {
+        val context = instrumentation.startActivitySync(Intent(instrumentation.targetContext,
+            KeyboardPreviewActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        val prefs = KeyFeedbackPrefs(context)
+        val previous = Triple(prefs.haptics, prefs.sounds, prefs.followSystem)
+        val state = RimeState(true, "", "ni", "ni", 0, true, listOf("你"), "ni")
+        var pulses = 0
+        var selections = 0
+        val effects = mutableListOf<Int>()
+        lateinit var expanded: ExpandedCandidateView
+        fun awaitLayout(update: () -> Unit) {
+            val ready = CountDownLatch(1)
+            instrumentation.runOnMainSync {
+                update()
+                check(expanded.isAttachedToWindow)
+                expanded.viewTreeObserver.addOnPreDrawListener(object : ViewTreeObserver.OnPreDrawListener {
+                    override fun onPreDraw(): Boolean {
+                        expanded.viewTreeObserver.removeOnPreDrawListener(this)
+                        ready.countDown()
+                        return true
+                    }
+                })
+                expanded.invalidate()
+            }
+            check(ready.await(5, TimeUnit.SECONDS)) { "Expanded candidates did not complete layout" }
+        }
+        try {
+            instrumentation.runOnMainSync {
                 prefs.haptics = true
                 prefs.sounds = true
                 prefs.followSystem = false
-                var pulses = 0
-                var selections = 0
-                val effects = mutableListOf<Int>()
                 val feedback = KeyFeedback({ true }, { true }, { pulses++ }, { effect, volume ->
                     assertEquals(-1f, volume, 0f)
                     effects.add(effect)
                 })
-                val state = RimeState(true, "", "ni", "ni", 0, true, listOf("你"), "ni")
                 val bar = KeyboardTopBar(context).apply {
                     keyFeedback = feedback
                     onCandidate = { _, _ -> selections++ }
@@ -46,22 +68,24 @@ class CandidateFeedbackDeviceTest {
                 checkNotNull(find(bar, "候选 1 你")).performClick()
                 bar.render(null, false, listOf("好"), "你")
                 checkNotNull(find(bar, "联想候选 1 好")).performClick()
-                val expanded = ExpandedCandidateView(context).apply {
+                expanded = ExpandedCandidateView(context).apply {
                     keyFeedback = feedback
                     onSelect = { _, _ -> selections++ }
                     onSelectPrediction = { _, _ -> selections++ }
                 }
-                fun layout() {
-                    expanded.measure(View.MeasureSpec.makeMeasureSpec(1000, View.MeasureSpec.EXACTLY),
-                        View.MeasureSpec.makeMeasureSpec(400, View.MeasureSpec.EXACTLY))
-                    expanded.layout(0, 0, 1000, 400)
-                }
+            }
+            awaitLayout {
+                context.setContentView(expanded)
                 expanded.render(state)
+            }
+            awaitLayout {
                 expanded.append(state, 0, RimeCandidateBatch(listOf(RimeCandidate("你")), false))
-                layout()
+            }
+            awaitLayout {
                 checkNotNull(find(expanded, "展开候选 1 你")).performClick()
                 expanded.renderPredictions("你", listOf("好"))
-                layout()
+            }
+            instrumentation.runOnMainSync {
                 val prediction = checkNotNull(find(expanded, "展开联想候选 1 好"))
                 prediction.performClick()
                 assertEquals(4, selections)
@@ -73,10 +97,13 @@ class CandidateFeedbackDeviceTest {
                 assertEquals(5, selections)
                 assertEquals(4, pulses)
                 assertEquals(4, effects.size)
-            } finally {
+            }
+        } finally {
+            instrumentation.runOnMainSync {
                 prefs.haptics = previous.first
                 prefs.sounds = previous.second
                 prefs.followSystem = previous.third
+                context.finish()
             }
         }
     }
