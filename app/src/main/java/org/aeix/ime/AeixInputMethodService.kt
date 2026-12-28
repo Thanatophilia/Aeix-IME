@@ -5,6 +5,7 @@ import android.os.Build
 import android.view.KeyEvent
 import android.view.KeyCharacterMap
 import android.view.View
+import android.view.ContextThemeWrapper
 import android.view.ViewGroup
 import android.view.ViewTreeObserver
 import android.view.WindowManager
@@ -93,7 +94,6 @@ class AeixInputMethodService : InputMethodService() {
     override fun onCreate() {
         val dark = ThemePrefs.isDark(this)
         AeixUi.setDark(dark)
-        setTheme(ThemePrefs.style(dark))
         super.onCreate()
         appearancePreferences = getSharedPreferences(ThemePrefs.FILE, MODE_PRIVATE)
         appearanceListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
@@ -165,9 +165,6 @@ class AeixInputMethodService : InputMethodService() {
     private fun applyTheme(configuration: Configuration = resources.configuration): Boolean {
         val dark = ThemePrefs.isDark(this, configuration)
         AeixUi.setDark(dark)
-        val style = ThemePrefs.style(dark)
-        theme.applyStyle(style, true)
-        window?.context?.theme?.applyStyle(style, true)
         return dark
     }
 
@@ -190,12 +187,14 @@ class AeixInputMethodService : InputMethodService() {
     }
 
     override fun onCreateInputView(): View {
-        inputThemeDark = applyTheme()
+        val dark = applyTheme()
+        inputThemeDark = dark
+        val viewContext = ContextThemeWrapper(this, ThemePrefs.style(dark))
         window?.window?.let(AeixUi::window)
         preeditPopup?.close()
         inputArea?.closeKeyPreviewPopup()
         candidatePageExpanded = false
-        val view = AeixKeyboardView(this).also {
+        val view = AeixKeyboardView(viewContext).also {
             keyboard = it
             it.setKeyHintMode(InputModePrefs.getSchema(this), InputModePrefs.getFlypyHintsEnabled(this))
             it.onKey = ::handleKey
@@ -213,7 +212,7 @@ class AeixInputMethodService : InputMethodService() {
                 pending.removeAll { command -> command is Command.Key && command.action == KeyAction.DELETE && command.text == "repeat" }
             }
         }
-        val candidates = ExpandedCandidateView(this).also {
+        val candidates = ExpandedCandidateView(viewContext).also {
             expandedCandidates = it
             it.onSelect = { displayed, index -> enqueue(Command.SelectExpanded(displayed, index)) }
             it.onSelectPrediction = { context, candidate -> enqueue(Command.SelectPrediction(context, candidate)) }
@@ -225,8 +224,8 @@ class AeixInputMethodService : InputMethodService() {
                 pending.removeAll { command -> command is Command.Key && command.action == KeyAction.DELETE && command.text == "repeat" }
             }
         }
-        val tools = KeyboardToolsPanel(this)
-        val bar = KeyboardTopBar(this).also {
+        val tools = KeyboardToolsPanel(viewContext)
+        val bar = KeyboardTopBar(viewContext).also {
             topBar = it
             it.onCandidate = { displayed, index -> enqueue(Command.Select(displayed, index)) }
             it.onPrediction = { context, candidate -> enqueue(Command.SelectPrediction(context, candidate)) }
@@ -256,7 +255,7 @@ class AeixInputMethodService : InputMethodService() {
                 requestHideSelf(0)
             }
         }
-        val inputArea = InputAreaView(this, view, bar, candidates, tools).also { this.inputArea = it }
+        val inputArea = InputAreaView(viewContext, view, bar, candidates, tools).also { this.inputArea = it }
         tools.onClose = { inputArea.hideTools(); renderComposition() }
         tools.onOpenPage = ::showToolPage
         tools.onSettings = { inputArea.hideTools(); openSettings(KeyboardPreviewActivity::class.java) }
@@ -282,7 +281,7 @@ class AeixInputMethodService : InputMethodService() {
             it.setActive(inputViewActive)
         }
         renderComposition()
-        val spacing = View(this).apply {
+        val spacing = View(viewContext).apply {
             isClickable = true
             contentDescription = "Keyboard bottom spacing"
             setOnTouchListener { _, _ -> true }
@@ -307,7 +306,7 @@ class AeixInputMethodService : InputMethodService() {
             }
         }.also(prefs::registerOnSharedPreferenceChangeListener)
 
-        return LinearLayout(this).apply {
+        return LinearLayout(viewContext).apply {
             layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
             orientation = LinearLayout.VERTICAL
             setBackgroundColor(AeixUi.color(0xFFE5E9EF.toInt()))

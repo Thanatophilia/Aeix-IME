@@ -220,6 +220,24 @@ class ThemeDeviceTest {
             focusEditor()
             checkPalette(false)
             assertEquals(bounds, device.findObject(By.desc("Aeix keyboard")).visibleBounds)
+            device.setOrientationLeft()
+            assertNotNull(device.wait(Until.findObject(By.desc("Aeix test editor")), 15000))
+            focusEditor()
+            checkPalette(false)
+            instrumentation.runOnMainSync {
+                val area = checkNotNull(visible { it is InputAreaView })
+                val location = IntArray(2)
+                area.getLocationOnScreen(location)
+                assertTrue("Native IME window must leave space for the landscape editor", location[1] > 0)
+                assertTrue("Landscape editor must retain focus", checkNotNull(editor()).hasFocus())
+                val bounds = Rect()
+                assertTrue("Landscape editor must remain visible", checkNotNull(editor()).getGlobalVisibleRect(bounds))
+                assertTrue(bounds.height() > 0)
+            }
+            screenshot("light-landscape")
+            device.setOrientationNatural()
+            focusEditor()
+            checkPalette(false)
             File(target.getExternalFilesDir(null), "aeix-tests/theme-check.json").writeText(
                 "{\"modes\":[\"light\",\"dark\",\"system\"],\"predictionSelections\":3," +
                     "\"geometryUnchanged\":true,\"followSystemChecked\":true,\"explicitLightChecked\":true}")
