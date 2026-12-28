@@ -20,8 +20,8 @@ jobs:
       (github.ref == 'refs/heads/main' && github.event.head_commit.message == 'Release Aeix IME 0.9.3')
     runs-on: ubuntu-latest
     env:
-      AEIX_VERIFIED_SHA: '940d6c58814646942667594018d5fca2d7f47ab5'
-      AEIX_VERIFIED_RUN: '52209017530'
+      AEIX_VERIFIED_SHA: '1fb907cf2e2d9b37366cc22ba1e738ac3be1e1ca'
+      AEIX_VERIFIED_RUN: '52236016428'
     steps:
       - uses: actions/checkout@v4
 
