@@ -135,6 +135,63 @@ class PredictionControllerDeviceTest {
         }
     }
 
+    @Test fun replacingQueriesKeepsTheLastResultAndAllLearningWrites() {
+        val isolated = object : ContextWrapper(target) {
+            override fun getApplicationContext() = this
+            override fun getFilesDir() = File(target.cacheDir, "prediction-query-burst")
+            override fun getSharedPreferences(name: String, mode: Int) =
+                target.getSharedPreferences("prediction-query-burst-$name", mode)
+        }
+        PersonalPredictionStore.flush(target)
+        PersonalPredictionStore.clear(isolated)
+        val loaded = CountDownLatch(1)
+        val complete = CountDownLatch(1)
+        val results = mutableListOf<String>()
+        try {
+            instrumentation.runOnMainSync {
+                PredictionPrefs.setEnabled(isolated, true)
+                PredictionPrefs.setPersonalEnabled(isolated, true)
+                queryController = PredictionController(isolated, { true }, { true }, {
+                    if (queryController.isModelLoaded) loaded.countDown()
+                    if (queryController.resultFor.isNotEmpty()) {
+                        results += queryController.resultFor
+                        complete.countDown()
+                    }
+                })
+                queryController.load()
+            }
+            assertTrue(loaded.await(30, TimeUnit.SECONDS))
+            instrumentation.runOnMainSync {
+                repeat(40) {
+                    queryController.reset()
+                    queryController.recordCommitted("今天")
+                    queryController.request()
+                    queryController.recordCommitted("天气")
+                    queryController.request()
+                }
+                queryController.reset()
+                queryController.recordCommitted("我")
+                queryController.request()
+            }
+            assertTrue(complete.await(20, TimeUnit.SECONDS))
+            instrumentation.runOnMainSync {
+                assertEquals(listOf("我"), results)
+                assertTrue(queryController.candidates.isNotEmpty())
+            }
+            assertTrue("天气" in PersonalPredictionStore.candidates(isolated, "今天"))
+            PersonalPredictionStore.flush(isolated)
+            val saved = File(isolated.filesDir, "prediction-personal/personal.json").readText()
+            val counts = org.json.JSONObject(saved).getJSONObject("counts")
+            assertEquals(40, counts.getJSONObject("2").getJSONObject("今天").getInt("天气"))
+        } finally {
+            instrumentation.runOnMainSync {
+                if (::queryController.isInitialized) queryController.close()
+            }
+            PersonalPredictionStore.clear(isolated)
+            PersonalPredictionStore.reloadForTest(target)
+        }
+    }
+
     @Test fun noLearningEditorQueriesOnlyTheOfflineModel() {
         val enabled = PredictionPrefs.isEnabled(target)
         val personalEnabled = PredictionPrefs.isPersonalEnabled(target)

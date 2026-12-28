@@ -16,6 +16,7 @@ import android.view.View
 import android.view.ViewTreeObserver
 import android.view.WindowManager
 import android.view.animation.AccelerateDecelerateInterpolator
+import android.widget.FrameLayout
 import android.widget.PopupWindow
 import kotlin.math.ceil
 import kotlin.math.abs
@@ -41,8 +42,15 @@ internal data class KeyPreviewGeometry(
 /** A touch-through IME popup so the preview can extend above the keyboard window. */
 internal class KeyPreviewPopup(private val anchor: View) {
     private val bubble = KeyPreviewBubbleView(anchor.context)
+    // Keep one non-interactive surface for a burst of typing. Only the child moves
+    // between rows, so the window manager never animates the pointer to a new key.
+    private val host = FrameLayout(anchor.context).apply {
+        addView(bubble, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, bubble.popupHeight))
+    }
+    private var hostBounds: Rect? = null
+    private val release = Runnable { dismiss() }
     private val popup = PopupWindow(anchor.context).apply {
-        contentView = bubble
+        contentView = host
         isFocusable = false
         isTouchable = false
         isOutsideTouchable = false
@@ -88,6 +96,8 @@ internal class KeyPreviewPopup(private val anchor: View) {
         if (anchor.isAttachedToWindow) anchor.viewTreeObserver.addOnGlobalLayoutListener(globalLayout)
     }
 
+    internal var windowShows = 0
+        private set
     internal val screenGeometry: KeyPreviewGeometry? get() = if (popup.isShowing) geometry else null
 
     fun show(keyboard: View, preview: KeyPreviewAnchor) {
@@ -104,12 +114,14 @@ internal class KeyPreviewPopup(private val anchor: View) {
         val tipY = keyboardScreenLocation[1] + preview.tipY.toInt()
         val top = (tipY - bubble.tipLocalY).coerceAtLeast(0)
         val bounds = Rect(margin, top, margin + windowWidth, top + bubble.popupHeight)
-        val previous = latestPreview
-        val anchorChanged = previous?.let { it.centerX != preview.centerX || it.tipY != preview.tipY } ?: true
-        if (popup.isShowing && (geometry?.bounds != bounds || anchorChanged)) {
-            // A new anchor/layout starts a fresh window, never a system move animation.
-            dismiss()
-        }
+        val surface = Rect(margin, (keyboardScreenLocation[1] - bubble.tipLocalY).coerceAtLeast(0),
+            margin + windowWidth, maxOf(keyboardScreenLocation[1] + keyboard.height, bounds.bottom))
+        if (popup.isShowing && hostBounds != surface) dismiss()
+        anchor.removeCallbacks(release)
+        if (popup.isShowing && latestPreview == preview && geometry?.bounds == bounds && geometry?.tipX == tipX) return
+        if (latestPreview?.centerX != preview.centerX || latestPreview?.tipY != preview.tipY) bubble.reset()
+        bubble.translationY = (top - surface.top).toFloat()
+        bubble.visibility = View.VISIBLE
         latestKeyboard = keyboard
         latestPreview = preview
         // Both the small preview and full menu are painted inside the same transparent
@@ -127,20 +139,36 @@ internal class KeyPreviewPopup(private val anchor: View) {
             }
             val x = if (Build.VERSION.SDK_INT >= 29) margin else
                 margin - anchorScreenLocation[0] + anchorWindowLocation[0]
-            val y = if (Build.VERSION.SDK_INT >= 29) top else
-                top - anchorScreenLocation[1] + anchorWindowLocation[1]
-            popup.width = bounds.width()
-            popup.height = bounds.height()
+            val y = if (Build.VERSION.SDK_INT >= 29) surface.top else
+                surface.top - anchorScreenLocation[1] + anchorWindowLocation[1]
+            hostBounds = surface
+            popup.width = surface.width()
+            popup.height = surface.height()
             popup.showAtLocation(anchor, Gravity.TOP or Gravity.LEFT, x, y)
+            windowShows++
         }
     }
 
-    fun dismiss() {
+    fun hidePreview() {
+        if (latestPreview == null) return
+        clearPreview()
+        // A short idle timeout bounds the lifetime of the transparent surface.
+        anchor.postDelayed(release, 1000L)
+    }
+
+    private fun clearPreview() {
         latestKeyboard = null
         latestPreview = null
         geometry = null
         anchor.removeCallbacks(update)
+        bubble.visibility = View.INVISIBLE
         bubble.reset()
+    }
+
+    fun dismiss() {
+        anchor.removeCallbacks(release)
+        clearPreview()
+        hostBounds = null
         popup.dismiss()
     }
 
@@ -321,6 +349,10 @@ internal class KeyPreviewBubbleView(context: Context) : View(context) {
         cancelReveal()
         menuVisible = false
         regularLabel = ""
+        label = ""
+        choices = emptyList()
+        choiceOrder = emptyList()
+        choiceCellBounds = emptyList()
     }
 
     override fun onDetachedFromWindow() {

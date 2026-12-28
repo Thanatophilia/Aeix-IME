@@ -27,6 +27,7 @@ internal object PersonalPredictionStore {
     private data class Record(val length: Int, val context: String, val token: String, val count: Int)
 
     private var counts: Array<MutableMap<String, MutableMap<String, Int>>> = newMaps()
+    private var entryCount = 0
     private var loaded = false
     private var dirty = false
     private var lastSavedAt = 0L
@@ -38,6 +39,7 @@ internal object PersonalPredictionStore {
 
     private fun resetMaps() {
         counts = newMaps()
+        entryCount = 0
     }
 
     private fun storeFile(context: Context): File = File(File(context.filesDir, DIRECTORY), FILE_NAME)
@@ -69,6 +71,7 @@ internal object PersonalPredictionStore {
                             tokens[token] = count
                         }
                         if (tokens.isNotEmpty()) table[context] = tokens
+                        entryCount += tokens.size
                     }
                 }
             }.onFailure {
@@ -96,7 +99,9 @@ internal object PersonalPredictionStore {
                 for (length in 1..minOf(MAX_CONTEXT_LENGTH, runningContext.length)) {
                     val contextKey = runningContext.takeLast(length)
                     val tokens = counts[length].getOrPut(contextKey) { HashMap() }
-                    tokens[token] = (tokens[token] ?: 0) + 1
+                    val old = tokens[token]
+                    if (old == null) entryCount++
+                    tokens[token] = (old ?: 0) + 1
                     changed = true
                 }
             }
@@ -186,12 +191,8 @@ internal object PersonalPredictionStore {
     }
 
     private fun pruneIfNeeded() {
-        var total = 0
-        for (length in 1..MAX_CONTEXT_LENGTH) {
-            for (tokens in counts[length].values) total += tokens.size
-        }
-        if (total <= MAX_ENTRIES) return
-        val records = ArrayList<Record>(total)
+        if (entryCount <= MAX_ENTRIES) return
+        val records = ArrayList<Record>(entryCount)
         for (length in 1..MAX_CONTEXT_LENGTH) {
             for ((contextKey, tokens) in counts[length]) {
                 for ((token, count) in tokens) records.add(Record(length, contextKey, token, count))
@@ -200,6 +201,7 @@ internal object PersonalPredictionStore {
         records.sortWith(compareByDescending<Record> { it.count }.thenBy { it.context }.thenBy { it.token })
         val kept = records.take(MAX_ENTRIES)
         resetMaps()
+        entryCount = kept.size
         for (record in kept) {
             counts[record.length].getOrPut(record.context) { HashMap() }[record.token] = record.count
         }

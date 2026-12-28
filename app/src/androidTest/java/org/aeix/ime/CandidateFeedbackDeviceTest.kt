@@ -24,6 +24,33 @@ class CandidateFeedbackDeviceTest {
         return null
     }
 
+    @Test fun compactRowReusesViewsAndBindsOnlyCurrentCandidates() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        instrumentation.runOnMainSync {
+            val bar = KeyboardTopBar(instrumentation.targetContext)
+            var selected = ""
+            bar.keyFeedback = KeyFeedback({ false }, { false }, {}, { _, _ -> })
+            bar.onPrediction = { context, word -> selected = context + word }
+            bar.onCandidate = { state, index -> selected = state.input + state.candidates[index] }
+            val first = RimeState(true, "", "n", "n", 0, true, listOf("你", "呢"), "n")
+            bar.render(first, false)
+            val view = checkNotNull(find(bar, "候选 1 你"))
+            bar.render(first.copy(input = "ni", candidates = listOf("泥")), false)
+            assertSame(view, find(bar, "候选 1 泥"))
+            view.performClick()
+            assertEquals("ni泥", selected)
+            bar.render(null, false)
+            bar.render(null, false, List(49) { (it + 1).toString() }, "词")
+            assertSame(view, find(bar, "联想候选 1 1"))
+            checkNotNull(find(bar, "联想候选 49 49")).performClick()
+            assertEquals("词49", selected)
+            bar.render(null, false, listOf("们"), "我")
+            check(find(bar, "联想候选 49 49") == null)
+            view.performClick()
+            assertEquals("我们", selected)
+        }
+    }
+
     @Test fun candidatesAndPredictionsShareLiveSwitchesAndEmitOneFeedbackPerSelection() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val context = instrumentation.startActivitySync(Intent(instrumentation.targetContext,

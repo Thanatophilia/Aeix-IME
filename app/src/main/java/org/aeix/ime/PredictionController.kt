@@ -5,7 +5,9 @@ import android.content.SharedPreferences
 import android.os.Handler
 import android.os.Looper
 import android.util.Log
-import java.util.concurrent.Executors
+import java.util.concurrent.LinkedBlockingQueue
+import java.util.concurrent.ThreadPoolExecutor
+import java.util.concurrent.TimeUnit
 
 /** Owns model loading, prediction requests, preferences and personal-data writes. */
 internal class PredictionController(
@@ -16,11 +18,13 @@ internal class PredictionController(
 ) {
     private val app = context.applicationContext
     private val main = Handler(Looper.getMainLooper())
-    private val worker = Executors.newSingleThreadExecutor { task -> Thread(task, "Aeix-Prediction") }
+    private val worker = ThreadPoolExecutor(1, 1, 0L, TimeUnit.MILLISECONDS, LinkedBlockingQueue<Runnable>(),
+        java.util.concurrent.ThreadFactory { task -> Thread(task, "Aeix-Prediction") })
+    @Volatile private var latestQuery: Runnable? = null
     private val session = PredictionSession()
     private val preferences = app.getSharedPreferences(PredictionPrefs.FILE, Context.MODE_PRIVATE)
     private var index: PredictionSource? = null
-    private var loadGeneration = 0L
+    @Volatile private var loadGeneration = 0L
     private var loadStarted = false
     private val preferenceListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
         if (!isClosed) when (key) {
@@ -40,15 +44,22 @@ internal class PredictionController(
 
     init { preferences.registerOnSharedPreferenceChangeListener(preferenceListener) }
 
-    fun reset() = session.reset()
-    fun invalidate() = session.invalidate()
+    // Only queries are replaceable. Never drop learning, flush or lifecycle work.
+    private fun cancelQuery() {
+        val stale = latestQuery ?: return
+        latestQuery = null
+        worker.remove(stale)
+    }
+
+    fun reset() { cancelQuery(); session.reset() }
+    fun invalidate() { cancelQuery(); session.invalidate() }
 
     fun load() {
         if (isClosed || loadStarted || !PredictionPrefs.isEnabled(app)) return
         loadStarted = true
-        if (!PredictionPrefs.isIndexAvailable(app)) return
         val generation = ++loadGeneration
         worker.execute {
+            if (generation != loadGeneration) return@execute
             val result = runCatching { PredictionModelStore.openIndex(app) }
             main.post {
                 if (isClosed || generation != loadGeneration) return@post
@@ -75,9 +86,12 @@ internal class PredictionController(
         val request = session.request() ?: return
         // Capture editor policy before queuing work; a later editor must not change it.
         val personalAllowed = personalizationAllowed() && PredictionPrefs.isPersonalEnabled(app)
-        worker.execute {
+        lateinit var query: Runnable
+        query = Runnable {
+            if (latestQuery !== query) return@Runnable
             val result = runCatching {
                 val base = source.nextCandidates(request.context)
+                if (latestQuery !== query) return@Runnable
                 val personal = if (personalAllowed) {
                     runCatching { PersonalPredictionStore.candidates(app, request.context) }
                         .onFailure { Log.e("Aeix-Prediction", "Cannot read personal predictions", it) }
@@ -85,8 +99,10 @@ internal class PredictionController(
                 } else emptyList()
                 mergePredictionCandidates(personal, base)
             }
+            if (latestQuery !== query) return@Runnable
             main.post {
-                if (isClosed) return@post
+                if (isClosed || latestQuery !== query) return@post
+                latestQuery = null
                 if (!isAvailable()) { invalidate(); return@post }
                 val candidates = result.getOrElse {
                     Log.e("Aeix-Prediction", "Cannot query offline predictions", it)
@@ -95,12 +111,16 @@ internal class PredictionController(
                 if (session.complete(request, candidates)) onChanged()
             }
         }
+        latestQuery = query
+        worker.execute(query)
     }
 
     fun recordCommitted(text: CharSequence) {
         if (isClosed || text.isEmpty()) return
+        cancelQuery()
         val previousContext = session.context
-        if (personalizationAllowed() && PredictionPrefs.isEnabled(app) && PredictionPrefs.isPersonalEnabled(app)) {
+        val canLearn = text.length > 1 || (previousContext.isNotEmpty() && text[0] in '\u3400'..'\u9fff')
+        if (canLearn && personalizationAllowed() && PredictionPrefs.isEnabled(app) && PredictionPrefs.isPersonalEnabled(app)) {
             val committed = text.toString()
             worker.execute {
                 runCatching { PersonalPredictionStore.record(app, previousContext, committed) }
@@ -112,6 +132,7 @@ internal class PredictionController(
 
     fun close() {
         if (isClosed) return
+        cancelQuery()
         session.close()
         loadGeneration++
         index = null

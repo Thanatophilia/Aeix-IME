@@ -51,8 +51,8 @@ internal class KeyboardToolsPanel(context: Context) : FrameLayout(context) {
     private var textEditing: TextEditingPanel? = null
     private var selectionMode = false
     private var selectionActive = false
-    private val emoji = loadEmoji(context)
-    private val emojiCategories = listOf("最近使用") + emoji.map { it.category }.distinct()
+    private var waitingForEmoji = false
+    private val emoji get() = EmojiCatalog.entries
 
     init {
         contentDescription = "Aeix tools panel"
@@ -304,6 +304,18 @@ internal class KeyboardToolsPanel(context: Context) : FrameLayout(context) {
     }
 
     private fun renderEmoji() {
+        if (!EmojiCatalog.ready) {
+            body.addView(TextView(context).apply { text = "正在加载表情…"; gravity = Gravity.CENTER })
+            if (!waitingForEmoji) {
+                waitingForEmoji = true
+                EmojiCatalog.load(context.applicationContext) {
+                    waitingForEmoji = false
+                    if (isAttachedToWindow && isShowing(KeyboardToolPage.EMOJI)) render()
+                }
+            }
+            return
+        }
+        val emojiCategories = EmojiCatalog.categories
         val categories = HorizontalScrollView(context).apply {
             isHorizontalScrollBarEnabled = false
         }
@@ -436,20 +448,6 @@ internal class KeyboardToolsPanel(context: Context) : FrameLayout(context) {
 
     private fun dp(value: Int) = (value * resources.displayMetrics.density + .5f).toInt()
 
-    private fun loadEmoji(context: Context): List<KeyboardEmoji> = runCatching {
-        context.assets.open("emoji/emoji-15.1.tsv").bufferedReader().useLines { lines ->
-            lines.mapNotNull { line ->
-                val fields = line.split('\t', limit = 3)
-                if (fields.size != 3) null else {
-                    val emoji = fields[1].split(' ').map { it.toInt(16) }.fold(StringBuilder()) { out, code ->
-                        out.appendCodePoint(code)
-                    }.toString()
-                    KeyboardEmoji(fields[0], emoji, fields[2])
-                }
-            }.toList()
-        }
-    }.getOrDefault(emptyList())
-
     private fun loadRecent(context: Context): List<String> = runCatching {
         val json = JSONArray(context.getSharedPreferences(EMOJI_PREFS, Context.MODE_PRIVATE).getString(EMOJI_RECENT, "[]"))
         (0 until json.length()).mapNotNull { json.optString(it).takeIf(String::isNotEmpty) }
@@ -466,4 +464,50 @@ internal class KeyboardToolsPanel(context: Context) : FrameLayout(context) {
         const val EMOJI_RECENT = "recent_emoji"
         const val MAX_RECENT = 40
     }
+}
+
+/** Process-wide immutable asset data. Keep recent emoji in the existing user preferences. */
+private object EmojiCatalog {
+    var entries: List<KeyboardEmoji> = emptyList()
+        private set
+    var categories: List<String> = emptyList()
+        private set
+    var ready = false
+        private set
+    private val waiting = mutableListOf<() -> Unit>()
+
+    // Requests, publication and callbacks run on the main thread. Only the first
+    // request starts a worker, which exits after decoding the packaged file.
+    fun load(app: Context, callback: () -> Unit) {
+        if (ready) { callback(); return }
+        waiting.add(callback)
+        if (waiting.size > 1) return
+        val main = android.os.Handler(android.os.Looper.getMainLooper())
+        kotlin.concurrent.thread(name = "Aeix-Emoji") {
+            val items = loadEmoji(app)
+            val groups = listOf("最近使用") + items.map { it.category }.distinct()
+            main.post {
+                entries = items
+                categories = groups
+                ready = true
+                val callbacks = waiting.toList()
+                waiting.clear()
+                callbacks.forEach { it() }
+            }
+        }
+    }
+
+    private fun loadEmoji(context: Context): List<KeyboardEmoji> = runCatching {
+        context.assets.open("emoji/emoji-15.1.tsv").bufferedReader().useLines { lines ->
+            lines.mapNotNull { line ->
+                val fields = line.split('\t', limit = 3)
+                if (fields.size != 3) null else {
+                    val emoji = fields[1].split(' ').map { it.toInt(16) }.fold(StringBuilder()) { out, code ->
+                        out.appendCodePoint(code)
+                    }.toString()
+                    KeyboardEmoji(fields[0], emoji, fields[2])
+                }
+            }.toList()
+        }
+    }.getOrDefault(emptyList())
 }

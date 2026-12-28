@@ -26,6 +26,23 @@ class PredictionContextTest {
         assertEquals("𠀀我好吗", PredictionContext.append("你𠀀我", "好吗"))
     }
 
+    @Test fun longPastesOnlyReadTheSuffix() {
+        val text = object : CharSequence {
+            override val length = 100_000
+            override fun get(index: Int): Char {
+                check(index >= length - 4)
+                return '我'
+            }
+            override fun subSequence(startIndex: Int, endIndex: Int): CharSequence {
+                check(startIndex == length - 4 && endIndex == length)
+                return "我我我我"
+            }
+        }
+        assertEquals("我我我我", PredictionContext.append("旧", text))
+        assertEquals("𠀀好吗", PredictionContext.append("旧", "123𠀀好吗"))
+        assertEquals("新", PredictionContext.append("旧", "\ud800新"))
+    }
+
     @Test fun malformedSurrogatesClearContext() {
         assertEquals("", PredictionContext.append("你好", "\ud800"))
         assertEquals("", PredictionContext.append("", "\udc00"))

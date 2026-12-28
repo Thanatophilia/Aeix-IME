@@ -53,7 +53,10 @@ internal class PreeditPopup(private val anchor: View) {
     }
 
     fun render(encoding: String, status: String, retryable: Boolean) {
-        textView.text = status.ifEmpty { encoding }
+        val label = status.ifEmpty { encoding }
+        if (android.text.TextUtils.equals(textView.text, label) && popup.isTouchable == retryable &&
+            (label.isEmpty() || popup.isShowing)) return
+        textView.text = label
         popup.isTouchable = retryable
         if (textView.text.isNullOrEmpty()) popup.dismiss() else scheduleUpdate()
     }

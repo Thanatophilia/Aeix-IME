@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.9.3.1 (development)
+
+- Reduce repeated rendering and editor reads during typing. Reuse candidate views and the key preview window, and defer emoji decoding until the panel opens.
+- Keep input commands in order ahead of queued candidate page loads. Discard superseded prediction queries while preserving personal learning and saves.
+- Add Android tests for rapid input in a long editor, candidate reuse and prediction bursts. Include aggregate timing and memory measurements in the device evidence.
+
 ## 0.9.3
 
 - Add persistent system-following, light and dark appearance modes. Apply matching colors to the keyboard, expanded candidates, previews, editing tools, clipboard panels, settings and system bars; retain existing light colors and key geometry.

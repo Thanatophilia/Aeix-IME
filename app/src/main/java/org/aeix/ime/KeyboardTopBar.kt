@@ -41,6 +41,7 @@ internal class KeyboardTopBar(context: Context) : FrameLayout(context) {
     }
     var onDismissQuickPaste: () -> Unit = {}
     var onHideKeyboard: () -> Unit = {}
+    private val spareWords = java.util.ArrayDeque<TextView>()
     private val words = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL }
     private val scroller = HorizontalScrollView(context).apply {
         isHorizontalScrollBarEnabled = false
@@ -288,18 +289,34 @@ internal class KeyboardTopBar(context: Context) : FrameLayout(context) {
         updateRowVisibility()
         candidateRow.contentDescription = if (showingPredictions) "Aeix next-character predictions" else "Aeix candidates"
         val visibleValues = if (composing) state!!.candidates else if (showingPredictions) predictions else emptyList()
+        val visibleContext = if (showingPredictions) predictionContext else ""
         val contentChanged = if (composing) {
             displayedState !== state || displayedPredictions.isNotEmpty()
         } else {
-            displayedState !== state || displayedPredictions != visibleValues || this.predictionContext != predictionContext
+            displayedState !== state || displayedPredictions != visibleValues || this.predictionContext != visibleContext
         }
         if (contentChanged) {
             displayedState = state
             displayedPredictions = if (showingPredictions) visibleValues.toList() else emptyList()
-            this.predictionContext = if (showingPredictions) predictionContext else ""
-            words.removeAllViews()
+            this.predictionContext = visibleContext
+            while (words.childCount > visibleValues.size) {
+                val index = words.childCount - 1
+                val view = words.getChildAt(index) as TextView
+                words.removeViewAt(index)
+                view.setOnClickListener(null)
+                view.text = null
+                view.contentDescription = null
+                if (spareWords.size < MAX_PREDICTION_CANDIDATES) spareWords.addLast(view)
+            }
             visibleValues.forEachIndexed { index, candidate ->
-                words.addView(word(candidate).apply {
+                val item = words.getChildAt(index) as? TextView ?: (spareWords.pollLast() ?: word()).also {
+                    words.addView(it, LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.MATCH_PARENT))
+                }
+                item.apply {
+                    // Do not let a press on an old row select the replacement at this index.
+                    cancelPendingInputEvents()
+                    isPressed = false
+                    if (!android.text.TextUtils.equals(text, candidate)) text = candidate
                     contentDescription = if (showingPredictions) {
                         "联想候选 ${index + 1} $candidate"
                     } else {
@@ -312,7 +329,7 @@ internal class KeyboardTopBar(context: Context) : FrameLayout(context) {
                     } else if (state != null) {
                         setOnClickListener { keyFeedback.click(feedbackPrefs); onCandidate(state, index) }
                     }
-                }, LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.MATCH_PARENT))
+                }
             }
             scroller.scrollTo(0, 0)
         }
@@ -342,10 +359,9 @@ internal class KeyboardTopBar(context: Context) : FrameLayout(context) {
         super.onMeasure(widthMeasureSpec, heightMeasureSpec)
     }
 
-    private fun word(label: String) = TextView(context).apply {
+    private fun word() = TextView(context).apply {
         isSoundEffectsEnabled = false
         isHapticFeedbackEnabled = false
-        text = label
         textSize = 18f
         gravity = Gravity.CENTER
         setPadding(dp(12), 0, dp(12), 0)

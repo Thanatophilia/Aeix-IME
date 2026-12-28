@@ -47,37 +47,19 @@ internal object PredictionContext {
     private const val MAX_CONTEXT_CHARS = 4
 
     fun append(previous: String, committed: CharSequence): String {
-        var context = previous
-        var offset = 0
-        while (offset < committed.length) {
-            val first = committed[offset]
-            val codePoint: Int
-            val end: Int
-            if (Character.isHighSurrogate(first)) {
-                if (offset + 1 >= committed.length || !Character.isLowSurrogate(committed[offset + 1])) {
-                    context = ""
-                    offset++
-                    continue
-                }
-                codePoint = Character.toCodePoint(first, committed[offset + 1])
-                end = offset + 2
-            } else if (Character.isLowSurrogate(first)) {
-                context = ""
-                offset++
-                continue
-            } else {
-                codePoint = first.code
-                end = offset + 1
-            }
-            if (isHan(codePoint)) {
-                context += committed.subSequence(offset, end)
-                context = trimContext(context)
-            } else {
-                context = ""
-            }
-            offset = end
+        // Only the trailing Han run can survive. Bound UI-thread work even on long pastes.
+        if (committed.isEmpty()) return previous
+        var start = committed.length
+        var count = 0
+        while (start > 0 && count < MAX_CONTEXT_CHARS) {
+            val codePoint = Character.codePointBefore(committed, start)
+            if (!isHan(codePoint)) break
+            start -= Character.charCount(codePoint)
+            count++
         }
-        return context
+        if (count == 0) return ""
+        val suffix = committed.subSequence(start, committed.length).toString()
+        return if (start > 0 || count == MAX_CONTEXT_CHARS) suffix else trimContext(previous + suffix)
     }
 
     fun fromBeforeCursor(text: CharSequence?): String =

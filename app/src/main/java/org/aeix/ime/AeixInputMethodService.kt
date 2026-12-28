@@ -3,7 +3,6 @@ package org.aeix.ime
 import android.inputmethodservice.InputMethodService
 import android.os.Build
 import android.view.KeyEvent
-import android.view.KeyCharacterMap
 import android.view.View
 import android.view.ContextThemeWrapper
 import android.view.ViewGroup
@@ -72,11 +71,15 @@ class AeixInputMethodService : InputMethodService() {
         data class EditText(val action: String, val repeat: Boolean = false) : Command
     }
     private val pending = ArrayDeque<Command>()
+    private val resumeCommands = Runnable { drain() }
+    // Optional in-process instrumentation. No key, editor or candidate data leaves this service.
+    internal var timingObserver: InputTimingObserver? = null
     private var passwordEditor = false
     private var editorHasSelection = false
     private var editorSelectionMode = false
     private var editorSelectionEnd = -1
     private var deleteSelection: DeleteSelection? = null
+    private val editorActions by lazy { EditorActions(PairedPunctuationPrefs(this)) }
 
     private var predictionKnownSelection: Int? = null
     private var expectedPredictionSelection: Int? = null
@@ -367,6 +370,7 @@ class AeixInputMethodService : InputMethodService() {
     override fun onFinishInputView(finishingInput: Boolean) {
         candidateMenuBackTracking = false
         inputViewActive = false
+        inputArea?.dismissKeyPreview()
         editorHasSelection = false
         editorSelectionMode = false
         editorSelectionEnd = -1
@@ -409,6 +413,7 @@ class AeixInputMethodService : InputMethodService() {
     }
 
     override fun onWindowHidden() {
+        inputArea?.dismissKeyPreview()
         inputArea?.hideTools(animate = false)
         clipboard.onViewHidden()
         candidatePageExpanded = false
@@ -469,7 +474,7 @@ class AeixInputMethodService : InputMethodService() {
             if (expected != null && (newSelStart != expected || newSelEnd != expected)) {
                 // Batch-edit notifications can arrive after a newer commit. Compare the editor's
                 // current caret before treating an older callback as an actual cursor move.
-                if (currentCaret(currentInputConnection) != expected) {
+                if (!PredictionPrefs.isEnabled(this) || currentCaret(currentInputConnection) != expected) {
                     predictions.reset()
                     renderComposition()
                 }
@@ -502,6 +507,8 @@ class AeixInputMethodService : InputMethodService() {
         appearancePreferences = null
         appearanceListener = null
         inputThemeDark = null
+        main.removeCallbacks(resumeCommands)
+        timingObserver = null
         clipboard.close()
         inputArea?.showCandidates(false, animate = false) { expandedCandidates?.render(null) }
         spacingPreferences?.let { prefs -> spacingListener?.let(prefs::unregisterOnSharedPreferenceChangeListener) }
@@ -556,7 +563,7 @@ class AeixInputMethodService : InputMethodService() {
             renderComposition()
         }
         val keyCode = if (steps < 0) KeyEvent.KEYCODE_DPAD_LEFT else KeyEvent.KEYCODE_DPAD_RIGHT
-        repeat(kotlin.math.abs(steps)) { sendEditorKey(connection, keyCode, extendSelection = false) }
+        repeat(kotlin.math.abs(steps)) { editorActions.sendKey(connection, keyCode, extendSelection = false) }
     }
 
     private fun selectFromDeleteDrag(characters: Int) {
@@ -682,23 +689,28 @@ class AeixInputMethodService : InputMethodService() {
                 }
             } else applyInputMode()
         }
-        renderComposition()
     }
 
     private fun enqueue(command: Command) {
         finishDeleteDrag(false)
+        val clearVisiblePredictions = command is Command.Key && command.action != KeyAction.SHIFT &&
+            !command.dismissPredictions && predictions.candidates.isNotEmpty()
         if (command is Command.InsertText || command is Command.EditText || command is Command.SelectInputMode) {
             predictions.reset()
         }
         if (command is Command.Key && command.action != KeyAction.SHIFT) {
-            val dismissPredictions = command.action == KeyAction.DELETE && command.dismissPredictions
-            if (!dismissPredictions) predictions.invalidate()
-            if (command.action in setOf(KeyAction.ENTER, KeyAction.SYMBOLS, KeyAction.ALPHABET, KeyAction.LANGUAGE)) {
-                predictions.reset()
+            when (command.action) {
+                KeyAction.ENTER, KeyAction.SYMBOLS, KeyAction.ALPHABET, KeyAction.LANGUAGE -> predictions.reset()
+                else -> if (!command.dismissPredictions) predictions.invalidate()
             }
         }
+        // Only speculative page loads may yield. Typing and selections always stay FIFO.
+        val page = if (command !is Command.LoadCandidates && pending.peekLast() is Command.LoadCandidates)
+            pending.removeLast() else null
         pending.addLast(command)
-        if (command is Command.Key && command.action != KeyAction.SHIFT) renderComposition()
+        if (page != null) pending.addLast(page)
+        timingObserver?.queued(pending.size)
+        if (clearVisiblePredictions) renderComposition()
         drain()
     }
 
@@ -707,6 +719,7 @@ class AeixInputMethodService : InputMethodService() {
             chineseMode && supportsPredictions && PredictionPrefs.isEnabled(this) && state?.input.isNullOrEmpty()
 
     private fun renderComposition(animateCandidatePage: Boolean = true) {
+        timingObserver?.rendering()
         keyboard?.setChineseMode(chineseMode)
         val status = when {
             !chineseMode -> ""
@@ -757,15 +770,20 @@ class AeixInputMethodService : InputMethodService() {
     }
 
     private fun recordCommittedText(text: CharSequence) {
-        if (text.isEmpty() || !supportsPredictions) return
+        if (text.isEmpty() || !supportsPredictions || !chineseMode) return
         predictions.recordCommitted(text)
-        val caret = currentCaret(currentInputConnection)
+        // Latin input and punctuation end the Han chain. A caret read would only
+        // make the keyboard wait for a remote editor without a result to protect.
+        val caret = if (predictions.context.isNotEmpty() && PredictionPrefs.isEnabled(this)) {
+            currentCaret(currentInputConnection)
+        } else null
         predictionKnownSelection = caret
         expectedPredictionSelection = caret
     }
 
     private fun currentCaret(connection: InputConnection?): Int? {
-        val text = connection?.getExtractedText(ExtractedTextRequest(), 0) ?: return null
+        timingObserver?.caretRead()
+        val text = connection?.getExtractedText(ExtractedTextRequest().apply { hintMaxChars = 32 }, 0) ?: return null
         if (text.selectionStart < 0 || text.selectionStart != text.selectionEnd) return null
         return text.startOffset + text.selectionStart
     }
@@ -795,13 +813,18 @@ class AeixInputMethodService : InputMethodService() {
         }
         val connection = currentInputConnection ?: run { pending.clear(); return }
         pending.removeFirst()
+        timingObserver?.started()
         processing = true
         val generation = inputGeneration
         fun complete() {
             if (generation != inputGeneration) return
             processing = false
             renderComposition()
-            main.post { drain() }
+            timingObserver?.completed()
+            if (pending.isNotEmpty()) {
+                main.removeCallbacks(resumeCommands)
+                main.post(resumeCommands)
+            }
         }
         fun accept(result: Result<RimeState>, after: (RimeState) -> Unit = {}) {
             if (generation != inputGeneration) return
@@ -816,7 +839,6 @@ class AeixInputMethodService : InputMethodService() {
                 engineError = true
                 pending.clear()
                 predictions.reset()
-                renderComposition()
             })
             complete()
         }
@@ -830,11 +852,10 @@ class AeixInputMethodService : InputMethodService() {
             }
             if (chineseMode && state?.input?.isNotEmpty() == true) {
                 engine!!.finish(true) { result -> accept(result) {
-                    if (commitLiteral(connection, text)) committed()
+                    if (editorActions.commitLiteral(connection, text, !passwordEditor && !terminalEditor)) committed()
                 } }
             } else {
-                if (commitLiteral(connection, text)) committed()
-                renderComposition()
+                if (editorActions.commitLiteral(connection, text, !passwordEditor && !terminalEditor)) committed()
                 complete()
             }
         }
@@ -867,13 +888,12 @@ class AeixInputMethodService : InputMethodService() {
                             connection.performContextMenuAction(android.R.id.paste)
                         }
                         "selection_toggle" -> {
-                            val currentSelection = connection.getSelectedText(0)
                             val extracted = connection.getExtractedText(ExtractedTextRequest(), 0)
                             val currentSelectionStart = extracted?.selectionStart ?: -1
                             val currentSelectionEnd = extracted?.selectionEnd ?: -1
                             val hasSelectionNow = if (currentSelectionStart >= 0 && currentSelectionEnd >= 0) {
                                 currentSelectionStart != currentSelectionEnd
-                            } else currentSelection?.isNotEmpty() ?: editorHasSelection
+                            } else connection.getSelectedText(0)?.isNotEmpty() ?: editorHasSelection
                             editorHasSelection = hasSelectionNow
                             if (hasSelectionNow) {
                                 editorSelectionMode = false
@@ -882,17 +902,17 @@ class AeixInputMethodService : InputMethodService() {
                                 editorSelectionMode = !editorSelectionMode
                             }
                         }
-                        "cursor_up" -> sendEditorKey(connection, KeyEvent.KEYCODE_DPAD_UP, editorSelectionMode)
-                        "cursor_down" -> sendEditorKey(connection, KeyEvent.KEYCODE_DPAD_DOWN, editorSelectionMode)
-                        "cursor_left" -> sendEditorKey(connection, KeyEvent.KEYCODE_DPAD_LEFT, editorSelectionMode)
-                        "cursor_right" -> sendEditorKey(connection, KeyEvent.KEYCODE_DPAD_RIGHT, editorSelectionMode)
-                        "cursor_home" -> sendEditorKey(connection, KeyEvent.KEYCODE_MOVE_HOME, editorSelectionMode, control = true)
-                        "cursor_end" -> sendEditorKey(connection, KeyEvent.KEYCODE_MOVE_END, editorSelectionMode, control = true)
-                        "cursor_line_home" -> sendEditorKey(connection, KeyEvent.KEYCODE_MOVE_HOME, editorSelectionMode)
-                        "cursor_line_end" -> sendEditorKey(connection, KeyEvent.KEYCODE_MOVE_END, editorSelectionMode)
-                        "delete_backward" -> deleteCommittedText(connection)
+                        "cursor_up" -> editorActions.sendKey(connection, KeyEvent.KEYCODE_DPAD_UP, editorSelectionMode)
+                        "cursor_down" -> editorActions.sendKey(connection, KeyEvent.KEYCODE_DPAD_DOWN, editorSelectionMode)
+                        "cursor_left" -> editorActions.sendKey(connection, KeyEvent.KEYCODE_DPAD_LEFT, editorSelectionMode)
+                        "cursor_right" -> editorActions.sendKey(connection, KeyEvent.KEYCODE_DPAD_RIGHT, editorSelectionMode)
+                        "cursor_home" -> editorActions.sendKey(connection, KeyEvent.KEYCODE_MOVE_HOME, editorSelectionMode, control = true)
+                        "cursor_end" -> editorActions.sendKey(connection, KeyEvent.KEYCODE_MOVE_END, editorSelectionMode, control = true)
+                        "cursor_line_home" -> editorActions.sendKey(connection, KeyEvent.KEYCODE_MOVE_HOME, editorSelectionMode)
+                        "cursor_line_end" -> editorActions.sendKey(connection, KeyEvent.KEYCODE_MOVE_END, editorSelectionMode)
+                        "delete_backward" -> editorActions.deleteCommittedText(connection, passwordEditor, terminalEditor)
                         "delete_forward" -> {
-                            if (terminalEditor) sendEditorKey(connection, KeyEvent.KEYCODE_FORWARD_DEL, extendSelection = false)
+                            if (terminalEditor) editorActions.sendKey(connection, KeyEvent.KEYCODE_FORWARD_DEL, extendSelection = false)
                             else if (!connection.getSelectedText(0).isNullOrEmpty()) connection.commitText("", 1)
                             else if (Build.VERSION.SDK_INT >= 24) connection.deleteSurroundingTextInCodePoints(0, 1)
                             else sendDownUpKeyEvents(KeyEvent.KEYCODE_FORWARD_DEL)
@@ -914,7 +934,9 @@ class AeixInputMethodService : InputMethodService() {
                 } else { edit(); complete() }
             }
             is Command.InsertText -> {
-                fun insert() = if (command.pairPunctuation) commitLiteral(connection, command.text) else connection.commitText(command.text, 1)
+                fun insert() = if (command.pairPunctuation) {
+                    editorActions.commitLiteral(connection, command.text, !passwordEditor && !terminalEditor)
+                } else connection.commitText(command.text, 1)
                 if (command.text.isEmpty()) complete()
                 else if (chineseMode && state?.input?.isNotEmpty() == true) {
                     engine!!.finish(true) { result ->
@@ -948,7 +970,6 @@ class AeixInputMethodService : InputMethodService() {
                 } else {
                     if (connection.commitText(command.candidate, 1)) recordCommittedText(command.candidate)
                     candidatePageExpanded = false
-                    renderComposition()
                     complete()
                 }
             }
@@ -1008,7 +1029,7 @@ class AeixInputMethodService : InputMethodService() {
                             complete()
                         } else {
                             predictions.reset()
-                            deleteCommittedText(connection)
+                            editorActions.deleteCommittedText(connection, passwordEditor, terminalEditor)
                             complete()
                         }
                     }
@@ -1036,7 +1057,6 @@ class AeixInputMethodService : InputMethodService() {
         candidatePageExpanded = false
         predictions.reset()
         InputLanguagePrefs.setChinese(this, chineseMode)
-        renderComposition()
     }
 
     private fun applyState(connection: InputConnection, updated: RimeState) {
@@ -1068,68 +1088,14 @@ class AeixInputMethodService : InputMethodService() {
                 predictions.reset()
             }
         }
-        renderComposition()
     }
+}
 
-    private fun commitLiteral(connection: InputConnection, text: String): Boolean {
-        if (!PairedPunctuationPrefs(this).enabled || passwordEditor || terminalEditor) return connection.commitText(text, 1)
-        val extracted = connection.getExtractedText(ExtractedTextRequest(), 0) ?: return connection.commitText(text, 1)
-        if (extracted.partialStartOffset >= 0) return connection.commitText(text, 1)
-        val contents = extracted.text?.toString() ?: return connection.commitText(text, 1)
-        val start = minOf(extracted.selectionStart, extracted.selectionEnd)
-        val end = maxOf(extracted.selectionStart, extracted.selectionEnd)
-        if (start !in 0..contents.length || end !in start..contents.length) return connection.commitText(text, 1)
-        val edit = PairedPunctuation.plan(text, contents.substring(start, end), contents.substring(end).take(2))
-            ?: return connection.commitText(text, 1)
-        val cursor = extracted.startOffset + start + edit.cursor
-        connection.beginBatchEdit()
-        try {
-            if (edit.skip) return connection.setSelection(cursor, cursor)
-            if (!connection.commitText(edit.text, 1)) return false
-            connection.setSelection(cursor, cursor)
-            return true
-        } finally { connection.endBatchEdit() }
-    }
-
-    private fun deleteCommittedText(connection: InputConnection) {
-        if (terminalEditor) {
-            sendEditorKey(connection, KeyEvent.KEYCODE_DEL, extendSelection = false)
-            return
-        }
-        if (!connection.getSelectedText(0).isNullOrEmpty()) {
-            connection.commitText("", 1)
-        } else if (!passwordEditor && PairedPunctuationPrefs(this).enabled &&
-            PairedPunctuation.isEmptyPair(connection.getTextBeforeCursor(2, 0)?.toString().orEmpty(),
-                connection.getTextAfterCursor(2, 0)?.toString().orEmpty())) {
-            connection.deleteSurroundingText(1, 1)
-        } else if (Build.VERSION.SDK_INT >= 24) {
-            connection.deleteSurroundingTextInCodePoints(1, 0)
-        } else {
-            val before = connection.getTextBeforeCursor(2, 0)
-            val count = if (before != null && before.length == 2 && Character.isSurrogatePair(before[0], before[1])) 2 else 1
-            connection.deleteSurroundingText(count, 0)
-        }
-    }
-
-    private fun sendEditorKey(connection: InputConnection, keyCode: Int, extendSelection: Boolean, control: Boolean = false) {
-        val downTime = android.os.SystemClock.uptimeMillis()
-        val modifiers = (if (extendSelection) KeyEvent.META_SHIFT_ON or KeyEvent.META_SHIFT_LEFT_ON else 0) or
-            (if (control) KeyEvent.META_CTRL_ON or KeyEvent.META_CTRL_LEFT_ON else 0)
-        fun send(action: Int, code: Int, meta: Int = 0) {
-            connection.sendKeyEvent(KeyEvent(downTime, android.os.SystemClock.uptimeMillis(), action,
-                code, 0, meta, KeyCharacterMap.VIRTUAL_KEYBOARD, 0,
-                KeyEvent.FLAG_SOFT_KEYBOARD or KeyEvent.FLAG_KEEP_TOUCH_MODE))
-        }
-        // Android's text movement reads Shift from the editor's meta-key state.
-        // The flag on an arrow event alone cannot enable selection in EditText.
-        if (control) send(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_CTRL_LEFT)
-        if (extendSelection) send(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_SHIFT_LEFT)
-        try {
-            send(KeyEvent.ACTION_DOWN, keyCode, modifiers)
-            send(KeyEvent.ACTION_UP, keyCode, modifiers)
-        } finally {
-            if (extendSelection) send(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_SHIFT_LEFT)
-            if (control) send(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_CTRL_LEFT)
-        }
-    }
+/** Installed only by device tests. All callbacks are on the IME main thread. */
+internal interface InputTimingObserver {
+    fun queued(depth: Int)
+    fun started()
+    fun completed()
+    fun rendering()
+    fun caretRead()
 }

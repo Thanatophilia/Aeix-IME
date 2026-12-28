@@ -22,6 +22,7 @@ internal class InputAreaView(context: Context, private val keyboard: AeixKeyboar
     private var candidatePageExpanded = false
     private val candidateActions = CandidateActionMenu(context)
     private val keyPreviewPopup = KeyPreviewPopup(this)
+    internal val previewWindowShows get() = keyPreviewPopup.windowShows
     internal val keyPreviewGeometry get() = keyPreviewPopup.screenGeometry
     internal val isCandidateMenuShown get() = candidateActions.visibility == View.VISIBLE
     internal val isToolPanelShown get() = tools.visibility == View.VISIBLE
@@ -35,6 +36,7 @@ internal class InputAreaView(context: Context, private val keyboard: AeixKeyboar
     internal val toolPanelTranslationY get() = tools.translationY
     internal var onToolDrawerTranslation: ((Float) -> Unit)? = null
 
+    internal fun dismissKeyPreview() = keyPreviewPopup.dismiss()
     internal fun closeKeyPreviewPopup() = keyPreviewPopup.close()
 
     internal val headerArea = LinearLayout(context).apply {
@@ -228,7 +230,7 @@ internal class InputAreaView(context: Context, private val keyboard: AeixKeyboar
         orientation = VERTICAL
         contentDescription = "Aeix input area"
         keyboard.onKeyPreviewChanged = {
-            keyboard.keyPreviewAnchor()?.let { keyPreviewPopup.show(keyboard, it) } ?: keyPreviewPopup.dismiss()
+            keyboard.keyPreviewAnchor()?.let { keyPreviewPopup.show(keyboard, it) } ?: keyPreviewPopup.hidePreview()
         }
         keyboard.onAlternateSelectionAt = { localX ->
             val location = IntArray(2)

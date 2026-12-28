@@ -79,12 +79,20 @@ for navigation in gestural threebutton; do
         adb shell am force-stop org.aeix.ime
         adb shell pm clear org.aeix.ime || return 1
         adb shell ime enable org.aeix.ime/.AeixInputMethodService || return 1
+        local soak_args=()
+        # Opt into one extended run. Keep focused checks and the second navigation short.
+        if [ "$navigation" = gestural ] && [ -z "${AEIX_TEST_CLASS:-}" ] && git log -1 --format=%B | grep -Fq '[ime-soak]'; then
+            soak_args=(-e soak_seconds 600)
+        fi
         # Direct instrumentation preserves the app and its screenshots after the test.
-        adb shell am instrument -w -r "${instrumentation_args[@]}" org.aeix.ime.test/androidx.test.runner.AndroidJUnitRunner | tee "$log"
+        adb shell am instrument -w -r "${instrumentation_args[@]}" "${soak_args[@]}" org.aeix.ime.test/androidx.test.runner.AndroidJUnitRunner | tee "$log"
         local instrument_code="${PIPESTATUS[0]}"
         if [ "$instrument_code" -eq 0 ] && grep -Eq '^OK \([0-9]+ tests?\)' "$log"; then
             cp "$log" "$output/instrumentation.txt"
             return 0
+        fi
+        if grep -Eqi 'keyDispatchingTimedOut|Input dispatching timed out' "$log"; then
+            echo "::warning::$navigation attempt $attempt reported an input dispatch timeout"
         fi
         if [ "$attempt" -eq 1 ]; then
             report_failures warning "$log"

@@ -10,6 +10,8 @@ class PairedPunctuationTest {
         for (pair in pairs) {
             val opening = pair.take(1)
             val closing = pair.takeLast(1)
+            assertTrue(PairedPunctuation.needsEditorContext(opening))
+            assertTrue(PairedPunctuation.needsEditorContext(closing))
             assertEquals(pair, PunctuationEdit(pair, 1), PairedPunctuation.plan(opening, "", ""))
             assertEquals(pair, PunctuationEdit(opening + "你好" + closing, 3),
                 PairedPunctuation.plan(opening, "你好", ""))
@@ -18,6 +20,13 @@ class PairedPunctuationTest {
             assertTrue(pair, PairedPunctuation.isEmptyPair("prefix" + opening, closing + "suffix"))
             assertFalse(pair, PairedPunctuation.isEmptyPair("prefix" + opening, "x" + closing))
         }
+    }
+
+    @Test fun ordinaryTypingDoesNotNeedEditorContext() {
+        for (input in listOf("a", "Z", " ", "'", "3", "，", "。", "你好", "()", "🙂")) {
+            assertFalse(input, PairedPunctuation.needsEditorContext(input))
+        }
+        for (input in listOf("(", ")", "“", "”", "\"")) assertTrue(input, PairedPunctuation.needsEditorContext(input))
     }
 
     @Test fun openersInsertThePairAndPreserveSelectedText() {
