@@ -207,6 +207,8 @@ class ThemeDeviceTest {
                 "{\"modes\":[\"light\",\"dark\",\"system\"],\"predictionSelections\":3," +
                     "\"geometryUnchanged\":true,\"followSystemChecked\":true,\"explicitLightChecked\":true}")
         } finally {
+            instrumentation.runOnMainSync { (editor()?.context as? android.app.Activity)?.finish() }
+            device.waitForIdle()
             device.executeShellCommand("cmd uimode night $originalNight")
             instrumentation.runOnMainSync {
                 val edit = preferences.edit()
