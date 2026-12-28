@@ -54,27 +54,18 @@ report_failures() {
 }
 
 for navigation in gestural threebutton; do
-    if [ "$navigation" = threebutton ]; then
-        adb reboot || exit 1
-        adb wait-for-device || exit 1
-        boot_completed=0
-        for boot_attempt in {1..90}; do
-            boot_completed=$(adb shell getprop sys.boot_completed | tr -d '\r')
-            if [ "$boot_completed" = 1 ]; then break; fi
-            sleep 2
-        done
-        if [ "$boot_completed" != 1 ]; then exit 1; fi
-        adb shell input keyevent KEYCODE_WAKEUP || exit 1
-        adb shell input keyevent KEYCODE_MENU || exit 1
-        adb shell settings put secure show_ime_with_hard_keyboard 1 || exit 1
-    fi
     output="screenshots/$navigation"
     mkdir -p "$output"
     adb shell cmd overlay enable-exclusive --category "com.android.internal.systemui.navbar.$navigation" || exit 1
     sleep 3
     expected_mode=2
     if [ "$navigation" = threebutton ]; then expected_mode=0; fi
-    actual_mode=$(adb shell settings get secure navigation_mode | tr -d '\r')
+    actual_mode=
+    for navigation_attempt in {1..15}; do
+        actual_mode=$(adb shell settings get secure navigation_mode | tr -d '\r')
+        if [ "$actual_mode" = "$expected_mode" ]; then break; fi
+        sleep 2
+    done
     echo "navigation=$navigation expected=$expected_mode actual=$actual_mode" | tee "$output/navigation.txt"
     if [ "$actual_mode" != "$expected_mode" ]; then exit 1; fi
     run_instrumentation() {
