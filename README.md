@@ -4,7 +4,7 @@ An offline Android input method with a Canvas QWERTY keyboard, official librime 
 
 ## Release status
 
-- Development baseline: **0.9.3.1** (versionCode 92). This update reduces redundant work during typing. Choose system, light or dark appearance in “外观”; the keyboard, expanded candidates, tool panels and settings share the same palette without changing key geometry. Prediction counts remain fixed at at most 49; previous smaller-count preferences are ignored.
+- Development baseline: **0.9.3.2** (versionCode 93). Rapid pinyin input shares intermediate editor and candidate updates. The preedit window can be reused between words. Choose system, light or dark appearance in “外观”; the keyboard, expanded candidates, tool panels and settings share the same palette without changing key geometry. Prediction counts remain fixed at at most 49; previous smaller-count preferences are ignored.
 - Latest published build: [GitHub Releases](https://github.com/Thanatophilia/Aeix-IME/releases/latest).
 - A tag-based workflow runs the Android 35 IME checks, then publishes signed APK and AAB artifacts.
 

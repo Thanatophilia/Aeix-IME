@@ -165,7 +165,19 @@ class AeixKeyboardView(context: Context) : View(context) {
         cancelTouches()
         rebuildCells(refreshSavedLayout = true)
     }
-    fun resetForEditor(actionLabel: String, editorInputType: Int = InputType.TYPE_CLASS_TEXT) {
+    // A redundant restart can arrive after DOWN but before UP. Preserve only a
+    // single ordinary press on an unchanged, unshifted Latin keyboard.
+    private fun canKeepLetter(editorInputType: Int): Boolean {
+        if (inputType != editorInputType || page != KeyboardPage.LETTERS || chineseMode || caps ||
+            touches.size != 1 || letterPresses.size != 1) return false
+        val touch = letterPresses.first()
+        return !touch.consumed && !touch.alternateShown && touch.releasedAt == null &&
+            touches.values.first() === touch && touch.cell.key.label.singleOrNull()?.let { it in 'a'..'z' } == true
+    }
+
+    fun resetForEditor(actionLabel: String, editorInputType: Int = InputType.TYPE_CLASS_TEXT,
+                       keepLetter: Boolean = false) {
+        if (keepLetter && enterLabel == actionLabel && canKeepLetter(editorInputType)) return
         stopScrollAnimations()
         cancelTouches()
         caps = false
@@ -184,7 +196,8 @@ class AeixKeyboardView(context: Context) : View(context) {
         onDisplayPageChanged(page, symbolCategory)
         invalidate()
     }
-    internal fun setEditorInputType(editorInputType: Int, resetPage: Boolean = true) {
+    internal fun setEditorInputType(editorInputType: Int, resetPage: Boolean = true, keepLetter: Boolean = false) {
+        if (keepLetter && !resetPage && canKeepLetter(editorInputType)) return
         stopScrollAnimations()
         cancelTouches()
         val nextPage = KeyboardLayout.pageForInputType(editorInputType)
@@ -217,6 +230,7 @@ class AeixKeyboardView(context: Context) : View(context) {
         return if (flypyMode && showFlypyHints) key.flypyHint else key.symbolHint
     }
     internal fun currentPage() = page
+    internal fun currentEditorClass() = inputType and InputType.TYPE_MASK_CLASS
     internal fun currentSymbolCategory() = symbolCategory
     internal fun refreshRecentSymbols() {
         recentSymbols = KeyboardPagePrefs.recentSymbols(context)

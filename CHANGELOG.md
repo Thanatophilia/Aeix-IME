@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.9.3.2 (development)
+
+- Keep each Rime key in order and publish fewer intermediate composing edits and candidate rows during bursts. Limit each batch to eight matching keys.
+- Skip short-lived dictionary loading indicators, reuse the non-interactive preedit window between words and avoid redundant window updates.
+- Preserve a single Latin press across a redundant restart of the same ordinary text field. Test editor transitions, cancellation, mixed typing and deletion, and collect aggregate input timings during device tests.
+
 ## 0.9.3.1 (development)
 
 - Reduce repeated rendering and editor reads during typing. Reuse candidate views and the key preview window, and defer emoji decoding until the panel opens.

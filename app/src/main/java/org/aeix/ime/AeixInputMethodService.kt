@@ -19,8 +19,11 @@ import android.view.inputmethod.InputConnection
 import android.view.inputmethod.ExtractedTextRequest
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.util.Log
 import java.util.ArrayDeque
+
+private const val MAX_COMPOSITION_BATCH = 8
 
 class AeixInputMethodService : InputMethodService() {
     private var keyboard: AeixKeyboardView? = null
@@ -49,6 +52,7 @@ class AeixInputMethodService : InputMethodService() {
     private var allowsRimeUserDictionary = false
     private var terminalEditor = false
     private var languageManuallyOverridden = false
+    private var keepLetterOnRestart = false
     private var activeEditorIdentity: Pair<String?, Int>? = null
     private var state: RimeState? = null
     private var pinyinOptionsRequestedFor: RimeState? = null
@@ -74,6 +78,7 @@ class AeixInputMethodService : InputMethodService() {
     private val resumeCommands = Runnable { drain() }
     // Optional in-process instrumentation. No key, editor or candidate data leaves this service.
     internal var timingObserver: InputTimingObserver? = null
+    internal val preeditWindowShows get() = preeditPopup?.windowShows ?: 0
     private var passwordEditor = false
     private var editorHasSelection = false
     private var editorSelectionMode = false
@@ -177,7 +182,7 @@ class AeixInputMethodService : InputMethodService() {
             keyboard?.cancelPendingInputEvents()
             expandedCandidates?.cancelPendingInputEvents()
             setInputView(onCreateInputView())
-            currentInputEditorInfo?.let(::configureKeyboardForEditor)
+            currentInputEditorInfo?.let { configureKeyboardForEditor(it) }
             renderComposition(animateCandidatePage = false)
         }
         window?.window?.let(AeixUi::window)
@@ -319,9 +324,15 @@ class AeixInputMethodService : InputMethodService() {
             // above the system navigation controls, independently from user spacing.
             var requestedBottom = 0
             var horizontalInsets = BottomSpacingPrefs.Insets(0, 0, 0)
-            fun applyNavigationSpacing(root: View) {
-                val location = IntArray(2)
+            val location = IntArray(2)
+            var lastBottom = Int.MIN_VALUE
+            var lastInsets: BottomSpacingPrefs.Insets? = null
+            fun applyNavigationSpacing(root: View, force: Boolean = false) {
                 root.getLocationOnScreen(location)
+                val contentBottom = location[1] + root.height
+                if (!force && lastBottom == contentBottom && lastInsets == horizontalInsets) return
+                lastBottom = contentBottom
+                lastInsets = horizontalInsets
                 val windowManager = getSystemService(WINDOW_SERVICE) as WindowManager
                 val displayBottom = if (Build.VERSION.SDK_INT >= 30) {
                     windowManager.currentWindowMetrics.bounds.bottom
@@ -329,7 +340,7 @@ class AeixInputMethodService : InputMethodService() {
                     @Suppress("DEPRECATION")
                     Point().also { windowManager.defaultDisplay.getRealSize(it) }.y
                 }
-                val windowGap = (displayBottom - (location[1] + root.height)).coerceAtLeast(0)
+                val windowGap = (displayBottom - contentBottom).coerceAtLeast(0)
                 val bottom = BottomSpacingPrefs.remainingSystemInset(requestedBottom, windowGap, requestedBottom)
                 val params = spacing.layoutParams as? LinearLayout.LayoutParams ?: return
                 if (params.bottomMargin != bottom) {
@@ -351,6 +362,7 @@ class AeixInputMethodService : InputMethodService() {
             }
             addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
                 override fun onViewAttachedToWindow(v: View) {
+                    lastInsets = null
                     v.viewTreeObserver.addOnGlobalLayoutListener(globalLayoutListener)
                     v.requestApplyInsets()
                 }
@@ -361,7 +373,7 @@ class AeixInputMethodService : InputMethodService() {
             setOnApplyWindowInsetsListener { root, insets ->
                 horizontalInsets = BottomSpacingPrefs.navigationInsets(insets, this@AeixInputMethodService)
                 requestedBottom = horizontalInsets.bottom
-                if (root.isLaidOut) applyNavigationSpacing(root)
+                if (root.isLaidOut) applyNavigationSpacing(root, force = true)
                 insets
             }
         }
@@ -427,8 +439,11 @@ class AeixInputMethodService : InputMethodService() {
         super.onStartInput(attribute, restarting)
         val editorIdentity = attribute.packageName to attribute.fieldId
         val sameRestartedEditor = restarting && activeEditorIdentity == editorIdentity
-        keyboard?.setEditorInputType(attribute.inputType, resetPage = !sameRestartedEditor)
         val policy = EditorInputPolicy.from(attribute)
+        keepLetterOnRestart = sameRestartedEditor && inputViewActive && !chineseMode &&
+            supportsPersonalPredictions && policy.supportsPersonalPredictions && policy.kind == EditorInputPolicy.Kind.TEXT
+        keyboard?.setEditorInputType(attribute.inputType, resetPage = !sameRestartedEditor,
+            keepLetter = keepLetterOnRestart)
         supportsPredictions = policy.supportsPredictions
         supportsPersonalPredictions = policy.supportsPersonalPredictions
         allowsRimeUserDictionary = policy.allowsRimeUserDictionary
@@ -458,6 +473,7 @@ class AeixInputMethodService : InputMethodService() {
         allowsRimeUserDictionary = false
         resetComposition()
         activeEditorIdentity = null
+        keepLetterOnRestart = false
         languageManuallyOverridden = false
         super.onFinishInput()
     }
@@ -537,12 +553,13 @@ class AeixInputMethodService : InputMethodService() {
         inputViewActive = true
         clipboard.onViewStarted()
         preeditPopup?.setActive(true)
-        configureKeyboardForEditor(info)
+        configureKeyboardForEditor(info, keepLetter = restarting && keepLetterOnRestart)
+        keepLetterOnRestart = false
         window?.window?.let(AeixUi::window)
         renderComposition()
     }
 
-    private fun configureKeyboardForEditor(info: EditorInfo) {
+    private fun configureKeyboardForEditor(info: EditorInfo, keepLetter: Boolean = false) {
         val label = if (info.imeOptions and EditorInfo.IME_FLAG_NO_ENTER_ACTION != 0) "↵" else when (info.imeOptions and EditorInfo.IME_MASK_ACTION) {
             EditorInfo.IME_ACTION_SEARCH -> "搜索"
             EditorInfo.IME_ACTION_GO -> "前往"
@@ -551,7 +568,7 @@ class AeixInputMethodService : InputMethodService() {
             EditorInfo.IME_ACTION_DONE -> "完成"
             else -> "↵"
         }
-        keyboard?.resetForEditor(label, info.inputType)
+        keyboard?.resetForEditor(label, info.inputType, keepLetter)
     }
 
     private fun moveCursorFromSpace(steps: Int) {
@@ -719,7 +736,8 @@ class AeixInputMethodService : InputMethodService() {
             chineseMode && supportsPredictions && PredictionPrefs.isEnabled(this) && state?.input.isNullOrEmpty()
 
     private fun renderComposition(animateCandidatePage: Boolean = true) {
-        timingObserver?.rendering()
+        val probe = timingObserver
+        val started = if (probe != null) SystemClock.elapsedRealtimeNanos() else 0L
         keyboard?.setChineseMode(chineseMode)
         val status = when {
             !chineseMode -> ""
@@ -767,6 +785,7 @@ class AeixInputMethodService : InputMethodService() {
             predictions.context,
             sensitiveToolsAllowed = !passwordEditor
         )
+        probe?.rendered(SystemClock.elapsedRealtimeNanos() - started)
     }
 
     private fun recordCommittedText(text: CharSequence) {
@@ -801,8 +820,20 @@ class AeixInputMethodService : InputMethodService() {
         }
     }
 
-    /** Process one command at a time; stale callbacks cannot write into a new editor. */
-    private fun drain() {
+    // Only intermediate, uncommitted states within a run of like keys can be skipped.
+    // Held Delete can be cancelled on release, so it always publishes its own result.
+    private fun Command.Key.canFollow(previous: Command.Key): Boolean {
+        if (action != previous.action || dismissPredictions || previous.dismissPredictions) return false
+        return when (action) {
+            KeyAction.TEXT -> text.length == 1 && text[0] in 'a'..'z' &&
+                previous.text.length == 1 && previous.text[0] in 'a'..'z'
+            KeyAction.DELETE -> text != "repeat" && previous.text != "repeat"
+            else -> false
+        }
+    }
+
+    /** Process one command at a time. Stale callbacks cannot write into a new editor. */
+    private fun drain(batchSize: Int = 1, lastGoodState: RimeState? = null) {
         if (processing || pending.isEmpty()) return
         val command = pending.peekFirst()
         if (chineseMode && !engineReady && !(command is Command.Key && command.action == KeyAction.LANGUAGE) &&
@@ -828,11 +859,25 @@ class AeixInputMethodService : InputMethodService() {
         }
         fun accept(result: Result<RimeState>, after: (RimeState) -> Unit = {}) {
             if (generation != inputGeneration) return
+            val intermediate = result.getOrNull()
+            val next = pending.peekFirst()
+            if (batchSize < MAX_COMPOSITION_BATCH && inputViewActive && engineReady && chineseMode && !candidatePageExpanded &&
+                command is Command.Key && next is Command.Key && next.canFollow(command) &&
+                intermediate != null && intermediate.consumed && intermediate.commit.isEmpty() &&
+                intermediate.input.isNotEmpty() && currentInputConnection === connection) {
+                // The next operation is asynchronous. Keep state equal to the last text the
+                // editor actually saw, including for a final Backspace that clears the span.
+                processing = false
+                timingObserver?.completed()
+                drain(batchSize + 1, intermediate)
+                return
+            }
             result.fold(onSuccess = { updated ->
                 applyState(connection, updated)
                 after(updated)
             }, onFailure = { error ->
                 Log.e("Aeix-Rime", "Input processing failed", error)
+                if (lastGoodState != null && currentInputConnection === connection) applyState(connection, lastGoodState)
                 connection.finishComposingText()
                 state = null
                 engineReady = false
@@ -997,7 +1042,7 @@ class AeixInputMethodService : InputMethodService() {
                 }
                 KeyAction.TEXT -> {
                     if (chineseMode && command.text.length == 1 && (command.text[0] in 'a'..'z' || command.text == "'")) {
-                        engine!!.key(command.text[0].code) { result ->
+                        engine!!.timedKey(command.text[0].code, timingObserver) { result ->
                             accept(result) { updated ->
                                 if (!updated.consumed && connection.commitText(command.text, 1)) {
                                     recordCommittedText(command.text)
@@ -1023,7 +1068,7 @@ class AeixInputMethodService : InputMethodService() {
                     } else {
                         if (command.dismissPredictions) dismissingPredictionsOnDeletePress = false
                         if (chineseMode && state?.input?.isNotEmpty() == true) {
-                            engine!!.key(RimeEngine.BACKSPACE) { accept(it) }
+                            engine!!.timedKey(RimeEngine.BACKSPACE, timingObserver) { accept(it) }
                         } else if (!candidatePageExpanded && predictions.candidates.isNotEmpty()) {
                             predictions.reset()
                             complete()
@@ -1060,6 +1105,8 @@ class AeixInputMethodService : InputMethodService() {
     }
 
     private fun applyState(connection: InputConnection, updated: RimeState) {
+        val probe = timingObserver
+        val started = if (probe != null) SystemClock.elapsedRealtimeNanos() else 0L
         val wasComposing = state?.input?.isNotEmpty() == true
         state = updated
         var committed = false
@@ -1082,6 +1129,7 @@ class AeixInputMethodService : InputMethodService() {
                 }
             }
         } finally { connection.endBatchEdit() }
+        probe?.editorWrite(SystemClock.elapsedRealtimeNanos() - started)
         if (updated.commit.isNotEmpty()) {
             if (committed) recordCommittedText(updated.commit)
             else {
@@ -1096,6 +1144,8 @@ internal interface InputTimingObserver {
     fun queued(depth: Int)
     fun started()
     fun completed()
-    fun rendering()
+    fun engine(waitNanos: Long, workNanos: Long, callbackNanos: Long)
+    fun editorWrite(nanos: Long)
+    fun rendered(nanos: Long)
     fun caretRead()
 }

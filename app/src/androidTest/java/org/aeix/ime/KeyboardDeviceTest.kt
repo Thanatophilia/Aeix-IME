@@ -170,8 +170,8 @@ class KeyboardDeviceTest {
         }
         return hint
     }
-    private fun keyboardPage(): KeyboardPage {
-        var page = KeyboardPage.LETTERS
+    private fun keyboardPage(): KeyboardPage? {
+        var page: KeyboardPage? = null
         instrumentation.runOnMainSync {
             val view = WindowInspector.getGlobalWindowViews().firstNotNullOfOrNull { root ->
                 findView(root) { it is AeixKeyboardView && it.isShown }
@@ -212,6 +212,21 @@ class KeyboardDeviceTest {
             val manager = editor.context.getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
             manager.restartInput(editor)
         }
+        // The phone keyboard can already be on ABC when the editor itself is still a phone field.
+        val deadline = android.os.SystemClock.uptimeMillis() + 5000
+        val expectedClass = inputType and InputType.TYPE_MASK_CLASS
+        do {
+            var ready = false
+            instrumentation.runOnMainSync {
+                val keyboard = WindowInspector.getGlobalWindowViews().firstNotNullOfOrNull { root ->
+                    findView(root) { it is AeixKeyboardView && it.isShown }
+                } as? AeixKeyboardView
+                ready = keyboard?.currentEditorClass() == expectedClass && testEditor().hasFocus()
+            }
+            if (ready) return
+            android.os.SystemClock.sleep(25)
+        } while (android.os.SystemClock.uptimeMillis() < deadline)
+        fail("The keyboard did not receive editor class $expectedClass")
     }
     private fun awaitKeyboardPage(expected: KeyboardPage) {
         val deadline = android.os.SystemClock.uptimeMillis() + 5000
@@ -2126,6 +2141,18 @@ class KeyboardDeviceTest {
             setEditorText("20#")
             tap(.05f, 0)
             awaitEditorTextForTest("20#q")
+            repeat(3) {
+                setEditorText("20#")
+                setEditorInputType(InputType.TYPE_CLASS_PHONE)
+                awaitKeyboardPage(KeyboardPage.PHONE)
+                tap(.5f / 7, 3)
+                awaitKeyboardPage(KeyboardPage.LETTERS)
+                setEditorInputType(InputType.TYPE_CLASS_TEXT)
+                awaitKeyboardPage(KeyboardPage.LETTERS)
+                setEditorText("20#")
+                tap(.05f, 0)
+                awaitEditorTextForTest("20#q")
+            }
         } finally {
             runCatching {
                 instrumentation.runOnMainSync {

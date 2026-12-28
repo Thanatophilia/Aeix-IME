@@ -19,6 +19,43 @@ import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 class KeyboardTouchOrderDeviceTest {
+    @Test fun firstLetterSurvivesOnlyAnUnchangedEditorRestart() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        instrumentation.runOnMainSync {
+            val keyboard = AeixKeyboardView(instrumentation.targetContext)
+            keyboard.layout(0, 0, 1000, 400)
+            val output = mutableListOf<String>()
+            keyboard.onKey = { _, text -> output.add(text) }
+            val text = android.text.InputType.TYPE_CLASS_TEXT
+            val phone = android.text.InputType.TYPE_CLASS_PHONE
+            fun press(restart: Boolean, type: Int, cancel: Boolean = false) {
+                keyboard.resetForEditor("↵", text)
+                val q = keyboard.visibleKeyCells().first { it.key.label == "q" }
+                val down = SystemClock.uptimeMillis()
+                fun send(action: Int) {
+                    val event = MotionEvent.obtain(down, SystemClock.uptimeMillis(), action,
+                        (q.left + q.right) / 2f, (q.top + q.bottom) / 2f, 0)
+                    try { keyboard.onTouchEvent(event) } finally { event.recycle() }
+                }
+                send(MotionEvent.ACTION_DOWN)
+                keyboard.setEditorInputType(type, resetPage = !restart, keepLetter = restart)
+                keyboard.resetForEditor("↵", type, keepLetter = restart)
+                if (cancel) send(MotionEvent.ACTION_CANCEL)
+                send(MotionEvent.ACTION_UP)
+            }
+            press(true, text)
+            assertEquals(listOf("q"), output)
+            press(false, text)
+            press(true, phone)
+            press(true, text or android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD)
+            press(true, text, cancel = true)
+            keyboard.setChineseMode(true)
+            press(true, text)
+            assertEquals("A changed editor, cancellation or Chinese composition must cancel the touch",
+                listOf("q"), output)
+        }
+    }
+
     @Test fun anotherPointerStopsDeleteSelectionBeforeAndAfterTheDragStarts() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         instrumentation.runOnMainSync {

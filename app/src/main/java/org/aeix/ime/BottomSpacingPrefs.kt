@@ -69,6 +69,8 @@ internal object BottomSpacingPrefs {
                 gestures = 0
             }
         }
+        val primary = maxOf(navBottom, mandatory)
+        if (primary > 0 || gestures <= 0) return Insets(navLeft, maxOf(primary, 0), navRight)
         val frameId = context.resources.getIdentifier("navigation_bar_frame_height", "dimen", "android")
         val fallbackFrame = (48 * context.resources.displayMetrics.density + .5f).toInt()
         val navFrame = if (frameId > 0) runCatching { context.resources.getDimensionPixelSize(frameId) }.getOrDefault(fallbackFrame) else fallbackFrame

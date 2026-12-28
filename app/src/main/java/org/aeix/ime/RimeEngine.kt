@@ -3,6 +3,7 @@ package org.aeix.ime
 import android.content.Context
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import java.io.File
 import java.util.concurrent.Executors
 
@@ -111,7 +112,9 @@ internal class RimeEngine(
         return NativeRime.clear(session)
     }
 
-    fun key(key: Int, callback: (Result<RimeState>) -> Unit) = submit(callback) {
+    fun key(key: Int, callback: (Result<RimeState>) -> Unit) = timedKey(key, null, callback)
+
+    fun timedKey(key: Int, timing: InputTimingObserver?, callback: (Result<RimeState>) -> Unit) = submit(callback, timing) {
         if (key == ' '.code && shortcut != null) commitShortcut() else NativeRime.key(session, key)
     }
     fun selectSchema(schema: String, callback: (Result<RimeState>) -> Unit) =
@@ -171,10 +174,13 @@ internal class RimeEngine(
         }
     }
 
-    private fun submit(callback: (Result<RimeState>) -> Unit, operation: () -> Array<String>) {
+    private fun submit(callback: (Result<RimeState>) -> Unit, timing: InputTimingObserver? = null,
+                       operation: () -> Array<String>) {
         val allowed = userDictionaryAllowed()
+        val queued = if (timing != null) SystemClock.elapsedRealtimeNanos() else 0L
         worker.execute {
             if (closed) return@execute
+            val started = if (timing != null) SystemClock.elapsedRealtimeNanos() else 0L
             val result = runCatching {
                 check(session != 0L) { "Rime is not ready" }
                 if (appliedUserDictionary != allowed) {
@@ -195,7 +201,12 @@ internal class RimeEngine(
                 formatted.copy(commit = shortcutCommit ?: formatted.commit,
                     candidates = if (match == null) formatted.candidates else listOf(match) + formatted.candidates)
             }
-            main.post { if (!closed) callback(result) }
+            val finished = if (timing != null) SystemClock.elapsedRealtimeNanos() else 0L
+            main.post {
+                if (closed) return@post
+                timing?.engine(started - queued, finished - started, SystemClock.elapsedRealtimeNanos() - finished)
+                callback(result)
+            }
         }
     }
 

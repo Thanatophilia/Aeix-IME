@@ -38,15 +38,29 @@ class InputPerformanceDeviceTest {
         val waits = ArrayList<Long>()
         var peak = 0
         var finished = 0
-        var renders = 0
+        val engineQueue = ArrayList<Long>()
+        val engineWork = ArrayList<Long>()
+        val mainQueue = ArrayList<Long>()
+        val editorWrites = ArrayList<Long>()
+        val renderTimes = ArrayList<Long>()
+        var completedAt = 0L
         var reads = 0
         override fun queued(depth: Int) {
             peak = maxOf(peak, depth)
             arrived.addLast(SystemClock.elapsedRealtimeNanos())
         }
         override fun started() { waits.add(SystemClock.elapsedRealtimeNanos() - arrived.removeFirst()) }
-        override fun completed() { finished++ }
-        override fun rendering() { renders++ }
+        override fun completed() {
+            completedAt = SystemClock.elapsedRealtimeNanos()
+            finished++
+        }
+        override fun engine(waitNanos: Long, workNanos: Long, callbackNanos: Long) {
+            engineQueue.add(waitNanos)
+            engineWork.add(workNanos)
+            mainQueue.add(callbackNanos)
+        }
+        override fun editorWrite(nanos: Long) { editorWrites.add(nanos) }
+        override fun rendered(nanos: Long) { renderTimes.add(nanos) }
         override fun caretRead() { reads++ }
     }
 
@@ -86,6 +100,39 @@ class InputPerformanceDeviceTest {
             val event = MotionEvent.obtain(down, SystemClock.uptimeMillis(), action,
                 (key.left + key.right) / 2f, (key.top + key.bottom) / 2f, 0)
             try { check(keyboard.dispatchTouchEvent(event)) } finally { event.recycle() }
+        }
+    }
+
+    private fun verifyPreeditReuse(area: InputAreaView) {
+        lateinit var popup: PreeditPopup
+        instrumentation.runOnMainSync {
+            popup = PreeditPopup(area)
+            popup.setActive(true)
+            popup.render("", "loading", false)
+            popup.render("", "", false)
+        }
+        try {
+            SystemClock.sleep(350)
+            instrumentation.runOnMainSync {
+                assertEquals("A quick schema switch must not create a progress window", 0, popup.windowShows)
+                popup.render("n", "", false)
+            }
+            await("Preedit should appear without a loading delay") { popup.windowShows == 1 }
+            instrumentation.runOnMainSync {
+                popup.render("", "", false)
+                assertNull(visible { it is PreeditView })
+                popup.render("ni", "", false)
+            }
+            await("Window reuse must update the displayed encoding") {
+                visible { it is PreeditView && it.text.toString() == "ni" } != null
+            }
+            instrumentation.runOnMainSync {
+                assertEquals(1, popup.windowShows)
+                popup.setActive(false)
+            }
+            await("Deactivation must remove preedit") { visible { it is PreeditView } == null }
+        } finally {
+            instrumentation.runOnMainSync { popup.close() }
         }
     }
 
@@ -163,6 +210,9 @@ class InputPerformanceDeviceTest {
             }
             await("Expected Chinese input") { InputLanguagePrefs.isChinese(target) }
             val samples = ArrayList<Long>()
+            val drawWait = ArrayList<Long>()
+            var preeditStart = 0
+            instrumentation.runOnMainSync { preeditStart = service!!.preeditWindowShows }
             val pssStart = Debug.getPss()
             var peakPss = pssStart
             val start = SystemClock.elapsedRealtime()
@@ -177,7 +227,9 @@ class InputPerformanceDeviceTest {
                     listener = ViewTreeObserver.OnDrawListener {
                         if (drawn.count != 0L && probe.finished >= targetCount &&
                             find(area) { it.isShown && it.contentDescription == "候选 1 你好" } != null) {
-                            latency = SystemClock.elapsedRealtimeNanos() - releaseAt
+                            val now = SystemClock.elapsedRealtimeNanos()
+                            latency = now - releaseAt
+                            drawWait.add(now - probe.completedAt)
                             drawn.countDown()
                         }
                     }
@@ -205,13 +257,33 @@ class InputPerformanceDeviceTest {
                 assertEquals(letters.length + 1 + 2 * word.length * samples.size, probe.finished)
                 assertEquals(probe.finished, probe.waits.size)
                 assertTrue(probe.peak >= 2)
+                assertEquals("Every key must still reach Rime", 2 * word.length * samples.size, probe.engineWork.size)
+                assertEquals("Publish one composing edit per run of letters or deletes", 2 * samples.size, probe.editorWrites.size)
+                assertTrue("Intermediate candidate rows should be skipped", probe.renderTimes.size < probe.finished)
+                report.put("preedit_window_shows", service!!.preeditWindowShows - preeditStart)
             }
             report.put("duration_ms", SystemClock.elapsedRealtime() - start)
                 .put("pss_start_kb", pssStart).put("pss_end_kb", endPss).put("sampled_peak_kb", maxOf(peakPss, endPss))
-                .put("commands", probe.finished).put("queue_peak", probe.peak).put("renders", probe.renders)
+                .put("commands", probe.finished).put("queue_peak", probe.peak).put("renders", probe.renderTimes.size)
+                .put("engine_queue", stats(probe.engineQueue)).put("engine_work", stats(probe.engineWork))
+                .put("engine_to_main", stats(probe.mainQueue)).put("editor_write", stats(probe.editorWrites))
+                .put("render", stats(probe.renderTimes)).put("final_command_to_draw", stats(drawWait))
                 .put("queue_wait", stats(probe.waits)).put("last_tap_to_candidate_draw", stats(samples))
             val dir = File(target.getExternalFilesDir(null), "aeix-tests").apply { mkdirs() }
             File(dir, "input-performance.json").writeText(report.toString(2))
+
+            // Cross delete, text and raw commit boundaries without waiting between keys.
+            instrumentation.runOnMainSync {
+                for (letter in "ni") tap(keyboard, letter.toString())
+                keyboard.onKey(KeyAction.DELETE, "")
+                for (letter in "ihao") tap(keyboard, letter.toString())
+                keyboard.onKey(KeyAction.ENTER, "")
+            }
+            await("A mixed burst must commit the edited raw code exactly once") {
+                editor.text.toString() == base + word &&
+                    android.view.inputmethod.BaseInputConnection.getComposingSpanStart(editor.text) == -1
+            }
+            verifyPreeditReuse(area)
         } finally {
             instrumentation.runOnMainSync {
                 service?.timingObserver = null
