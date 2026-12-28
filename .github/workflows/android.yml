@@ -87,6 +87,33 @@ jobs:
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 14
+      - name: Check release APK and AAB without publishing
+        id: release_check
+        if: github.event_name == 'push' && contains(github.event.head_commit.message, '[release-check]')
+        shell: bash
+        run: |
+          version="$(awk '/^## / { if (NF == 2) print $2; exit }' CHANGELOG.md)"
+          bash ci/verify-release-version.sh "v$version"
+          gradle testReleaseUnitTest assembleRelease bundleRelease
+          mkdir -p release-check
+          apk="release-check/Aeix-IME-$version.apk"
+          bundle="release-check/Aeix-IME-$version.aab"
+          cp app/build/outputs/apk/release/app-release.apk "$apk"
+          cp app/build/outputs/bundle/release/app-release.aab "$bundle"
+          apksigner="$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -n 1)"
+          apk_cert="$("$apksigner" verify --print-certs "$apk" | sed -n 's/.*certificate SHA-256 digest: //p' | head -n 1)"
+          jarsigner -verify "$bundle"
+          bundle_cert="$(keytool -printcert -jarfile "$bundle" | sed -n 's/.*SHA256: //p' | head -n 1 | tr -d ':' | tr '[:upper:]' '[:lower:]')"
+          test "$apk_cert" = "e14ee2070ac2b357821c6fba7a1228b6e65470b976e8c65e65c51ef47562486d"
+          test "$bundle_cert" = "$apk_cert"
+          (cd release-check && sha256sum ./*.aab ./*.apk > SHA256SUMS.txt && sha256sum -c SHA256SUMS.txt)
+      - uses: actions/upload-artifact@v4
+        if: steps.release_check.outcome == 'success'
+        with:
+          name: aeix-ime-release-check
+          path: release-check/
+          if-no-files-found: error
+          retention-days: 14
       - name: Enable emulator hardware acceleration
         if: inputs.checks_only != true
         run: |

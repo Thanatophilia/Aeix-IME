@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.9.4
+
+- Show the final pinyin candidates sooner when typing or deleting quickly in long text. Aeix still sends every key to Rime in order and combines intermediate updates for up to eight consecutive letters or backspaces.
+- Prioritize typing over loading more candidates. Skip outdated prediction searches while preserving personal learning and saves.
+- Reuse key previews and the floating pinyin window between taps. Brief dictionary loads no longer flash a progress message. Emoji data loads when you open the panel.
+- Keep a held lowercase letter when Android restarts the same standard text field during a tap. Changing fields or cancelling the tap still discards the pending press.
+
 ## 0.9.3.2 (development)
 
 - Keep each Rime key in order and publish fewer intermediate composing edits and candidate rows during bursts. Limit each batch to eight matching keys.

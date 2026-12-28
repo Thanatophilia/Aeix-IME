@@ -4,13 +4,13 @@ An offline Android input method with a Canvas QWERTY keyboard, official librime 
 
 ## Release status
 
-- Development baseline: **0.9.3.2** (versionCode 93). Rapid pinyin input shares intermediate editor and candidate updates. The preedit window can be reused between words. Choose system, light or dark appearance in “外观”; the keyboard, expanded candidates, tool panels and settings share the same palette without changing key geometry. Prediction counts remain fixed at at most 49; previous smaller-count preferences are ignored.
+- **0.9.4** (versionCode 94) carries forward the input changes tested in 0.9.3.2. Rapid typing and deletion produce fewer intermediate edits and candidate redraws. The keyboard reuses the floating pinyin window between words.
 - Latest published build: [GitHub Releases](https://github.com/Thanatophilia/Aeix-IME/releases/latest).
-- A tag-based workflow runs the Android 35 IME checks, then publishes signed APK and AAB artifacts.
+- A matching release tag triggers Android 35 IME checks and publication of the signed APK and AAB. To check a release before tagging, include `[release-check]` in the commit message on `main`. The Android workflow builds and verifies both files and stores them with `SHA256SUMS.txt` in the `aeix-ime-release-check` artifact without publishing a release.
 
 ## Input performance checks
 
-The Android 35 device suite exercises rapid typing and backspace in an 8,192-character editor. Each navigation mode writes aggregate queue waits, time from the last synthetic tap to candidate drawing, render counts and process memory samples to `input-performance.json` in the `keyboard-device-evidence` artifact. Include `[ime-soak]` in the commit message to extend the gesture-navigation run to ten minutes. The test dispatches touches directly to the keyboard view and does not measure system input delivery or display presentation.
+The Android 35 device suite exercises rapid typing and backspace in an 8,192-character editor. Each navigation mode writes aggregate queue waits, engine timings, editor write times, time from the last synthetic tap to candidate drawing, render and window counts, and process memory samples to `input-performance.json` in the `keyboard-device-evidence` artifact. Include `[ime-soak]` in the commit message to extend the gesture-navigation run to ten minutes. The test dispatches touches directly to the keyboard view and does not measure system input delivery or display presentation.
 
 ## Appearance
 

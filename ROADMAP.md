@@ -16,10 +16,13 @@ Build an Android input method with an independent, customizable keyboard fronten
 - Keep the idle toolbar and active candidate row in the same permanent top-bar slot. The preedit remains a separate floating popup above that area.
 - Validate behavior on real Android IME windows, in portrait and landscape, with gesture and three-button navigation.
 
-## Current baseline: v0.9.0
+## Current baseline for 0.9.4
 
-The v0.9.0 development build (versionCode 84) adds a reproducible offline pinyin evaluation and refreshes bundled schemas during upgrades. The owner accepted the 16 added punctuation pairs in v0.8.37.1 and confirmed vibration, audio and candidate feedback work in v0.8.36.3 on the realme GT Neo6 running Android 16. See [GitHub Releases](https://github.com/Thanatophilia/Aeix-IME/releases/latest) for the latest published build.
+Version 0.9.4 (versionCode 94) keeps the input behavior of the device-tested 0.9.3.2 build. See [GitHub Releases](https://github.com/Thanatophilia/Aeix-IME/releases/latest) for the published version.
 
+- Preserve key order and the boundaries between typing, deletion and commits. Measure queue waits and candidate drawing during rapid input in a long editor. See [Input performance checks](README.md#input-performance-checks).
+- Keep system, light and dark themes on the custom views while retaining Android's native IME window. Preserve editor focus in landscape with both gesture and three-button navigation.
+- Keep up to 49 post-commit predictions. Ignore retired count settings when upgrading.
 - Android IME frontend with a Canvas QWERTY keyboard: letters, Shift, Backspace, symbols, comma, language switch, Space, period, and Enter.
 - Shift supports one-shot uppercase and double-tap caps lock. Backspace repeats while held and stops on release, slide-off, cancellation, or keyboard dismissal.
 - Tap the language key to switch English/Chinese; long-press it to open Android's input-method picker.
@@ -37,7 +40,7 @@ The v0.9.0 development build (versionCode 84) adds a reproducible offline pinyin
 ## v0.9.1: local shortcuts and learned vocabulary
 
 - Support shared exact-code shortcuts, per-word pinyin edits, separate backups and independent clearing of learned vocabulary and personal predictions.
-- Check upgrade, ranking changes in both schemas, restricted editors and backup recovery on ARM64 before moving to v0.9.2 prediction usefulness and resource measurements.
+- On ARM64, check upgrades, ranking changes in both schemas, restricted editors and backup recovery.
 
 ## v0.9.0: measured offline pinyin corrections
 
