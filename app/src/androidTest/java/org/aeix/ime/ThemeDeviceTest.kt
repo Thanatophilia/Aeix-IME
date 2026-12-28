@@ -98,6 +98,23 @@ class ThemeDeviceTest {
         }
         instrumentation.runOnMainSync {
             val flags = android.view.WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS
+            val keyboard = checkNotNull(visible { it is AeixKeyboardView })
+            val bitmap = android.graphics.Bitmap.createBitmap(keyboard.width, keyboard.height,
+                android.graphics.Bitmap.Config.ARGB_8888)
+            keyboard.draw(android.graphics.Canvas(bitmap))
+            val ink = (if (dark) ThemePalette.DARK else ThemePalette.LIGHT).color(0xFF20242A.toInt())
+            fun visibleIcon(left: Float, top: Float, right: Float, bottom: Float): Boolean {
+                var pixels = 0
+                for (row in (bitmap.height * top).toInt() until (bitmap.height * bottom).toInt()) {
+                    for (column in (bitmap.width * left).toInt() until (bitmap.width * right).toInt()) {
+                        if (bitmap.getPixel(column, row) == ink) pixels++
+                    }
+                }
+                return pixels >= 8
+            }
+            assertTrue("Shift icon must remain visible", visibleIcon(.03f, .52f, .14f, .73f))
+            assertTrue("Language icon must remain visible", visibleIcon(.24f, .78f, .34f, .98f))
+            bitmap.recycle()
             org.junit.Assert.assertFalse(checkNotNull(editor()).rootView.isForceDarkAllowed)
             org.junit.Assert.assertFalse(checkNotNull(visible { it is AeixKeyboardView }).rootView.isForceDarkAllowed)
             val controller = checkNotNull(editor()).windowInsetsController

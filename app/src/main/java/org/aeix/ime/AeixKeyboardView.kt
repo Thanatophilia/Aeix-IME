@@ -85,13 +85,17 @@ class AeixKeyboardView(context: Context) : View(context) {
     private val rect = RectF()
     private val spaceLanguageBounds = Rect()
     // Load once; draw vector paths at the key size without rasterising assets.
-    private val shiftLowercaseIcon = requireNotNull(context.getDrawable(R.drawable.ic_key_shift))
-    private val shiftUppercaseIcon = requireNotNull(context.getDrawable(R.drawable.ic_key_shift_filled))
-    private val enterIcon = requireNotNull(context.getDrawable(R.drawable.ic_key_enter))
-    private val backspaceIcon = requireNotNull(context.getDrawable(R.drawable.ic_key_backspace))
-    private val sendIcon = requireNotNull(context.getDrawable(R.drawable.ic_key_send))
-    private val languageIcon = requireNotNull(context.getDrawable(R.drawable.ic_key_language))
-    private val spaceIcon = requireNotNull(context.getDrawable(R.drawable.ic_key_space))
+    private val shiftLowercaseIcon = keyIcon(R.drawable.ic_key_shift)
+    private val shiftUppercaseIcon = keyIcon(R.drawable.ic_key_shift_filled)
+    private val enterIcon = keyIcon(R.drawable.ic_key_enter)
+    private val backspaceIcon = keyIcon(R.drawable.ic_key_backspace)
+    private val sendIcon = keyIcon(R.drawable.ic_key_send)
+    private val languageIcon = keyIcon(R.drawable.ic_key_language)
+    private val spaceIcon = keyIcon(R.drawable.ic_key_space)
+
+    private fun keyIcon(resource: Int) = requireNotNull(context.getDrawable(resource)).mutate().apply {
+        if (AeixUi.isDark) setTint(AeixUi.color(0xFF20242A.toInt()))
+    }
     private val longPress = Runnable {
         touches.values.firstOrNull { it.cell.key.action == KeyAction.LANGUAGE && !it.consumed }?.let {
             it.consumed = true
