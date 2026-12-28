@@ -4,6 +4,7 @@
 
 - Add persistent system-following, light and dark appearance modes. Apply matching colors to the keyboard, expanded candidates, previews, editing tools, clipboard panels, settings and system bars; retain existing light colors and key geometry.
 - Keep the native input-method window theme intact and apply appearance to custom view contexts, preserving editor visibility and focus in three-button landscape mode. Rebuild only the input view on appearance changes without resetting the engine or learning stores; exercise modes, icons, geometry and prediction selection on Android 35.
+- Preserve sensitive one-time clipboard paste through themed keyboard view contexts, without recording clipboard history or sending the text through engine learning.
 - Retain the accepted 0.9.2.3 prediction-count removal and fixed 49-candidate behavior.
 
 ## 0.9.2.3

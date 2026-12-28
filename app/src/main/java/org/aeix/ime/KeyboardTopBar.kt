@@ -1,6 +1,7 @@
 package org.aeix.ime
 
 import android.content.Context
+import android.content.ContextWrapper
 import android.content.res.ColorStateList
 import android.graphics.Color
 import android.graphics.drawable.ColorDrawable
@@ -28,7 +29,11 @@ internal class KeyboardTopBar(context: Context) : FrameLayout(context) {
     var onSymbolCategory: (Int) -> Unit = {}
     var onQuickPaste: (String) -> Unit = {}
     var onTemporaryPaste: (String) -> Unit = { text ->
-        val ime = context as? android.inputmethodservice.InputMethodService
+        var editorContext = context
+        while (editorContext is ContextWrapper && editorContext !is android.inputmethodservice.InputMethodService) {
+            editorContext = editorContext.baseContext
+        }
+        val ime = editorContext as? android.inputmethodservice.InputMethodService
         val editor = ime?.currentInputEditorInfo
         if (ime != null && editor != null && !EditorInputPolicy.from(editor).isPassword) {
             ime.currentInputConnection?.commitText(text, 1)

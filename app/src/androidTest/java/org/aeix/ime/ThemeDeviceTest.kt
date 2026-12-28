@@ -238,6 +238,17 @@ class ThemeDeviceTest {
             device.setOrientationNatural()
             focusEditor()
             checkPalette(false)
+            var expectedPaste = ""
+            instrumentation.runOnMainSync {
+                val view = checkNotNull(editor())
+                view.setSelection(view.text.length)
+                expectedPaste = view.text.toString() + "临时粘贴测试"
+                val bar = checkNotNull(visible { it is KeyboardTopBar }) as KeyboardTopBar
+                bar.onTemporaryPaste("临时粘贴测试")
+            }
+            await("Temporary private paste must work through a themed IME context") {
+                editor()?.text?.toString() == expectedPaste
+            }
             File(target.getExternalFilesDir(null), "aeix-tests/theme-check.json").writeText(
                 "{\"modes\":[\"light\",\"dark\",\"system\"],\"predictionSelections\":3," +
                     "\"geometryUnchanged\":true,\"followSystemChecked\":true,\"explicitLightChecked\":true}")
