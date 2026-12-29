@@ -65,6 +65,7 @@ android {
 }
 
 dependencies {
+    implementation("androidx.customview:customview:1.1.0")
     implementation("androidx.recyclerview:recyclerview:1.4.0")
     implementation("com.google.android.flexbox:flexbox:3.0.0")
     testImplementation("junit:junit:4.13.2")

@@ -98,6 +98,7 @@ internal class ExpandedCandidateView(context: Context) : LinearLayout(context) {
         setTextColor(AeixUi.color(0xFF20242A.toInt()))
         background = ripple()
         setOnClickListener {
+            if (!inputEnabled) return@setOnClickListener
             keyFeedback.click(feedbackPrefs)
             singleCharacterOnly = !singleCharacterOnly
             renderVisibleCandidates()
@@ -139,7 +140,11 @@ internal class ExpandedCandidateView(context: Context) : LinearLayout(context) {
             holder.label.setTextColor(if (choice.selected) AeixUi.color(0xFF24578C.toInt()) else AeixUi.color(0xFF20242A.toInt()))
             holder.label.isSelected = choice.selected
             holder.label.background = if (choice.selected) ColorDrawable(AeixUi.color(0xFFC5DAF5.toInt())) else ripple()
-            holder.label.setOnClickListener { keyFeedback.click(feedbackPrefs); onSelectPinyin(state, choice) }
+            holder.label.setOnClickListener {
+                if (!inputEnabled || displayedState !== state) return@setOnClickListener
+                keyFeedback.click(feedbackPrefs)
+                onSelectPinyin(state, choice)
+            }
         }
     }
     private val previous = actionButton(R.drawable.ic_candidate_up, "候选列表向上翻屏") { page(-1) }
@@ -149,7 +154,7 @@ internal class ExpandedCandidateView(context: Context) : LinearLayout(context) {
         private var finishingTouch = false
         private val repeatAction = object : Runnable {
             override fun run() {
-                if (!repeating || !isShown) return
+                if (!repeating || !isShown || !inputEnabled) return
                 onKey(KeyAction.DELETE, "repeat")
                 postDelayed(this, 60)
             }
@@ -187,6 +192,7 @@ internal class ExpandedCandidateView(context: Context) : LinearLayout(context) {
         }
 
         override fun performClick(): Boolean {
+            if (!inputEnabled) return false
             if (!finishingTouch) {
                 keyFeedback.click(feedbackPrefs, KeyAction.DELETE)
                 onKey(KeyAction.DELETE, "candidate-accessibility")
@@ -265,11 +271,13 @@ internal class ExpandedCandidateView(context: Context) : LinearLayout(context) {
                 "展开候选 ${indexed.globalIndex + 1} ${candidate.text}"
             }
             holder.label.setOnClickListener {
+                if (!inputEnabled) return@setOnClickListener
                 keyFeedback.click(feedbackPrefs)
                 if (predicting) onSelectPrediction(boundContext, candidate.text)
                 else if (state != null) onSelect(state, indexed.globalIndex)
             }
             holder.label.setOnLongClickListener { anchor ->
+                if (!inputEnabled) return@setOnLongClickListener false
                 keyFeedback.click(feedbackPrefs)
                 onShowCandidateActions(anchor, candidate.text) {
                     val stillDisplayed = if (predicting) {
@@ -405,6 +413,11 @@ internal class ExpandedCandidateView(context: Context) : LinearLayout(context) {
 
     fun setInputEnabled(enabled: Boolean) {
         inputEnabled = enabled
+        isEnabled = enabled
+        singleCharacter.isEnabled = enabled
+        backspace.isEnabled = enabled
+        enter.isEnabled = enabled
+        updateControls()
         if (!enabled) cancelPendingInputEvents()
     }
 
@@ -455,9 +468,9 @@ internal class ExpandedCandidateView(context: Context) : LinearLayout(context) {
     }
 
     private fun updateControls() {
-        previous.isEnabled = list.canScrollVertically(-1)
-        next.isEnabled = list.canScrollVertically(1) ||
-            (hasMore && (!singleCharacterOnly || candidates.size < MAX_FILTER_SCAN))
+        previous.isEnabled = inputEnabled && list.canScrollVertically(-1)
+        next.isEnabled = inputEnabled && (list.canScrollVertically(1) ||
+            (hasMore && (!singleCharacterOnly || candidates.size < MAX_FILTER_SCAN)))
         previous.alpha = if (previous.isEnabled) 1f else .35f
         next.alpha = if (next.isEnabled) 1f else .35f
     }
@@ -477,6 +490,7 @@ internal class ExpandedCandidateView(context: Context) : LinearLayout(context) {
     private fun actionButton(icon: Int, description: String, feedbackAction: KeyAction = KeyAction.TEXT, action: () -> Unit) = ImageButton(context).apply {
         configureButton(this, icon, description)
         setOnClickListener {
+            if (!inputEnabled) return@setOnClickListener
             keyFeedback.click(feedbackPrefs, feedbackAction)
             action()
         }

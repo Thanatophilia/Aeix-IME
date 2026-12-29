@@ -2,6 +2,8 @@
 
 ## 0.9.5 (development)
 
+- Expose Canvas keys as individual accessible buttons with matching visible bounds, hover exploration, focus activation, spoken function-key labels, alternate-character actions and accessible symbol/numeric scrolling. Reuse the existing input dispatcher and keep editor focus.
+- Reject stale remapped/editor-session key nodes and block candidate actions while the candidate page is disabled. Add signed Release accessibility protocol checks with touch exploration actually enabled, without test retries; real TalkBack speech and gestures still require physical-device acceptance.
 - Add signed Release instrumentation for offline fresh installs on Android API 23 and 36, with real English, full-pinyin and Xiaohe input in portrait and landscape.
 - Exercise an in-place upgrade from the pinned 0.9.4 official APK. Check themes, settings, custom layouts and key contents, shortcuts, clipboard history, learned vocabulary and personal predictions again after a process restart.
 - Keep the existing API 35 dual-navigation regression. Compatibility runs retain first failures without automatically retrying them; ARM64 and external-app acceptance remain separate physical-device checks.

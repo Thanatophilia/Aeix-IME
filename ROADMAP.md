@@ -43,7 +43,8 @@ Version 0.9.4 (versionCode 94) keeps the input behavior of the device-tested 0.9
 - Exercise API 23 and API 36 separately from the existing API 35 dual-navigation regression. Check offline first deployment and actual IME English, full-pinyin and Xiaohe input in portrait and landscape.
 - Seed synthetic settings, layouts, shortcuts, clipboard history and both learning stores in the pinned official 0.9.4 APK. Upgrade in place without clearing data and check persistence again after a process restart.
 - Preserve original failures and report conditional skips accurately. The known API 35 long-press animation-frame sampling failure remains a test-stability follow-up; do not weaken its assertions without investigating a reproduction.
-- Complete [ARM64 and external-app acceptance](docs/compatibility/README.md) before treating the new checks as release acceptance. TalkBack and portable settings/layout backups remain later work.
+- The owner accepted the compatibility candidate's experience; retain the matching cloud evidence and continue [ARM64 and external-app acceptance](docs/compatibility/README.md) without assuming every checklist row was exercised.
+- Add per-key accessibility nodes, explore-without-typing and focus activation, alternate actions, accessible page scrolling, and native candidate-action protection. Run signed Release protocol checks with real touch-exploration state; complete [physical TalkBack acceptance](docs/accessibility/README.md) separately. Portable settings/layout backups remain later work.
 
 ## v0.9.1: local shortcuts and learned vocabulary
 

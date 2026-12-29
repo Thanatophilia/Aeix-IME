@@ -1,0 +1,12 @@
+<resources>
+    <item name="keyboard_alternate_1" type="id" />
+    <item name="keyboard_alternate_2" type="id" />
+    <item name="keyboard_alternate_3" type="id" />
+    <item name="keyboard_alternate_4" type="id" />
+    <item name="keyboard_alternate_5" type="id" />
+    <item name="keyboard_alternate_6" type="id" />
+    <item name="keyboard_alternate_7" type="id" />
+    <item name="keyboard_alternate_8" type="id" />
+    <item name="keyboard_alternate_9" type="id" />
+    <item name="keyboard_alternate_10" type="id" />
+</resources>

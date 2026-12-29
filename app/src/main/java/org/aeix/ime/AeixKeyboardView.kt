@@ -10,10 +10,13 @@ import android.widget.OverScroller
 import android.view.VelocityTracker
 import android.graphics.drawable.Drawable
 import android.media.AudioManager
+import android.os.SystemClock
 import android.text.InputType
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewConfiguration
+import androidx.core.view.ViewCompat
+import androidx.core.view.accessibility.AccessibilityNodeInfoCompat
 
 /** One Canvas, with the same geometry used by painting and touch hit testing. */
 class AeixKeyboardView(context: Context) : View(context) {
@@ -145,7 +148,20 @@ class AeixKeyboardView(context: Context) : View(context) {
             }
         }
     }
+    private val keyAccessibility = KeyboardAccessibility(this,
+        available = { inputEnabled && isEnabled && isShown && isAttachedToWindow && windowVisibility == VISIBLE },
+        description = { KeyboardAccessibilityLabels.key(it, page, caps, capsLocked, chineseMode, enterLabel) },
+        longClickDescription = { key -> when (key.action) {
+            KeyAction.SHIFT -> if (capsLocked) "关闭大写锁定" else "锁定大写"
+            KeyAction.LANGUAGE -> "选择输入法"
+            else -> null
+        } },
+        alternates = ::accessibleAlternates,
+        activate = ::activateAccessibleKey,
+        canScroll = ::canScrollAccessibly,
+        scroll = ::scrollAccessibly)
     init {
+        ViewCompat.setAccessibilityDelegate(this, keyAccessibility)
         isFocusable = false
         isSoundEffectsEnabled = false
         contentDescription = "Aeix keyboard"
@@ -192,7 +208,7 @@ class AeixKeyboardView(context: Context) : View(context) {
         if (page != KeyboardPage.LETTERS) KeyboardPagePrefs.rememberPage(context, page)
         shiftTapAt = 0
         enterLabel = actionLabel
-        rebuildCells()
+        rebuildCells(resetAccessibility = true)
         onDisplayPageChanged(page, symbolCategory)
         invalidate()
     }
@@ -202,6 +218,7 @@ class AeixKeyboardView(context: Context) : View(context) {
         cancelTouches()
         val nextPage = KeyboardLayout.pageForInputType(editorInputType)
         if (inputType == editorInputType && (!resetPage || page == nextPage)) {
+            if (resetPage) keyAccessibility.updateKeys(cells, resetIds = true)
             invalidate()
             return
         }
@@ -209,7 +226,7 @@ class AeixKeyboardView(context: Context) : View(context) {
         page = nextPage
         numberSymbolOffset = defaultNumberSymbolIndex(editorInputType, page).toFloat()
         if (nextPage != KeyboardPage.LETTERS) KeyboardPagePrefs.rememberPage(context, nextPage)
-        rebuildCells()
+        rebuildCells(resetAccessibility = resetPage)
         onDisplayPageChanged(page, symbolCategory)
         invalidate()
     }
@@ -217,6 +234,7 @@ class AeixKeyboardView(context: Context) : View(context) {
         if (chineseMode == chinese) return
         cancelTouches()
         chineseMode = chinese
+        keyAccessibility.updateKeys(cells, resetIds = true)
         invalidate()
     }
     internal fun setKeyHintMode(schema: String, flypyHintsEnabled: Boolean) {
@@ -259,16 +277,18 @@ class AeixKeyboardView(context: Context) : View(context) {
         if (inputEnabled == enabled) return
         inputEnabled = enabled
         if (!enabled) cancelTouches()
+        keyAccessibility.invalidateKeys()
     }
     private var savedPlacements: Map<String, KeyPlacement>? = null
     private var savedContents: Map<String, KeyContent>? = null
-    private fun rebuildCells(refreshSavedLayout: Boolean = false) {
+    private fun rebuildCells(refreshSavedLayout: Boolean = false, resetAccessibility: Boolean = false) {
         if (refreshSavedLayout || savedPlacements == null) savedPlacements = KeyboardLayoutPrefs.current(context)
         if (refreshSavedLayout || savedContents == null) savedContents = KeyboardLayoutPrefs.loadContents(context)
         cells = KeyboardLayout.cells(width.toFloat(), height.toFloat(), page, savedPlacements.orEmpty(),
             savedContents.orEmpty(), inputType, symbolCategory, symbolPageOffset,
             numberSymbolOffset, recentSymbols)
         conflicts = KeyConflicts.find(cells.map { it.key })
+        keyAccessibility.updateKeys(cells, resetIds = resetAccessibility)
     }
     internal fun reloadCustomLayout() {
         cancelTouches()
@@ -518,6 +538,9 @@ class AeixKeyboardView(context: Context) : View(context) {
                 y + dp(2f), dp(1f), dp(1f), paint)
         }
     }
+    override fun dispatchHoverEvent(event: MotionEvent): Boolean =
+        keyAccessibility.dispatchHoverEvent(event) || super.dispatchHoverEvent(event)
+
     override fun onTouchEvent(event: MotionEvent): Boolean {
         if (!inputEnabled) {
             if (event.actionMasked == MotionEvent.ACTION_CANCEL) cancelTouches()
@@ -692,6 +715,7 @@ class AeixKeyboardView(context: Context) : View(context) {
     }
     private fun activateTouch(touch: Touch, eventTime: Long) {
         val key = touch.cell.key
+        val previousCaps = caps
         if (key.action == KeyAction.TEXT && touch.alternateShown) {
             shiftTapAt = 0
             touch.alternateOptions.getOrNull(touch.alternateIndex)?.let { text ->
@@ -702,7 +726,66 @@ class AeixKeyboardView(context: Context) : View(context) {
         } else if (key.label.isNotEmpty() && (key.action != KeyAction.DELETE || !touch.deleteRepeated)) {
             activate(key, eventTime)
         }
+        if (caps != previousCaps) keyAccessibility.invalidateKeys()
         performClick()
+    }
+
+    private fun accessibleAlternates(key: KeySpec): List<String> =
+        if (key.action == KeyAction.TEXT &&
+            (page == KeyboardPage.LETTERS || key.longPressOptions != null)) key.longPressChoices(chineseMode)
+        else emptyList()
+
+    private fun activateAccessibleKey(key: KeySpec, action: Int, alternate: Int?): Boolean {
+        if (!inputEnabled || !isEnabled || !isShown) return false
+        val text = if (alternate != null) accessibleAlternates(key).getOrNull(alternate) ?: return false else null
+        stopScrollAnimations()
+        cancelTouches()
+        if (cells.none { it.key == key && it.visibleWidth > 0f && it.visibleHeight > 0f }) return false
+        keyFeedback.press(key, feedbackPrefs.haptics, feedbackPrefs.sounds, feedbackPrefs.followSystem)
+        when {
+            text != null -> {
+                shiftTapAt = 0
+                if (page == KeyboardPage.SYMBOLS) onKey(KeyAction.SYMBOL_TEXT, text) else onAlternateText(text)
+                if (page == KeyboardPage.LETTERS && !capsLocked && text.any { it.isLetter() }) caps = false
+            }
+            action == AccessibilityNodeInfoCompat.ACTION_LONG_CLICK -> when (key.action) {
+                KeyAction.SHIFT -> {
+                    capsLocked = !capsLocked
+                    caps = capsLocked
+                    shiftTapAt = 0
+                }
+                KeyAction.LANGUAGE -> onKey(KeyAction.LANGUAGE, "picker")
+                else -> return false
+            }
+            else -> activate(key, SystemClock.uptimeMillis())
+        }
+        keyAccessibility.invalidateKeys()
+        invalidate()
+        return true
+    }
+
+    private fun canScrollAccessibly(direction: Int): Boolean = when (page) {
+        KeyboardPage.SYMBOLS -> adjacentSymbolPage(direction) != null
+        KeyboardPage.NUMERIC, KeyboardPage.PHONE -> if (direction < 0) currentNumberSymbolOffset() > 0f
+            else currentNumberSymbolOffset() < maxNumberOffset()
+        else -> false
+    }
+
+    private fun scrollAccessibly(direction: Int): Boolean {
+        if (!inputEnabled || !isEnabled || !isShown || !canScrollAccessibly(direction)) return false
+        stopScrollAnimations()
+        cancelTouches()
+        when (page) {
+            KeyboardPage.SYMBOLS -> selectSymbolPage(adjacentSymbolPage(direction) ?: return false)
+            KeyboardPage.NUMERIC, KeyboardPage.PHONE -> {
+                numberSymbolOffset = (currentNumberSymbolOffset() + direction * KeyboardLayout.NUMBER_VISIBLE_SYMBOLS)
+                    .coerceIn(0f, maxNumberOffset())
+                rebuildCells()
+                invalidate()
+            }
+            else -> return false
+        }
+        return true
     }
     private fun stopRepeatingDelete() {
         removeCallbacks(repeatDelete)
@@ -859,6 +942,7 @@ class AeixKeyboardView(context: Context) : View(context) {
     override fun onWindowVisibilityChanged(visibility: Int) {
         super.onWindowVisibilityChanged(visibility)
         if (visibility != VISIBLE) { stopScrollAnimations(); cancelTouches() }
+        keyAccessibility.invalidateKeys()
     }
     override fun onDetachedFromWindow() {
         stopScrollAnimations()
@@ -870,6 +954,8 @@ class AeixKeyboardView(context: Context) : View(context) {
         return true
     }
     private fun activate(key: KeySpec, eventTime: Long) {
+        val previousCaps = caps
+        val previousLock = capsLocked
         if (key.action != KeyAction.SHIFT) shiftTapAt = 0
         when (key.action) {
             KeyAction.TEXT -> {
@@ -916,6 +1002,7 @@ class AeixKeyboardView(context: Context) : View(context) {
             KeyAction.LANGUAGE -> onKey(key.action, "toggle")
             else -> onKey(key.action, key.label)
         }
+        if (caps != previousCaps || capsLocked != previousLock) keyAccessibility.invalidateKeys()
     }
     private fun dp(value: Float) = value * resources.displayMetrics.density
 

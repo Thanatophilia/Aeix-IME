@@ -37,4 +37,4 @@ Use the GitHub-built signed candidate on an ARM64 phone. Record version/commit, 
 
 The current API 35 full regression may retry a failed suite. Preserve and inspect instrumentation-attempt-1.txt as well as the final report. A successful retry does not make the first failure disappear. The earlier long-press frame-sampling assertion remains recorded until its timing cause is reproduced and addressed.
 
-TalkBack operation and portable settings/layout backup are not implemented by this change. This workflow tests fresh installation and persistent upgrades, not backup import/export or arbitrary third-party editor compatibility.
+TalkBack support is being developed separately in [Accessibility checks](../accessibility/README.md). Portable settings/layout backup is not implemented. The compatibility lifecycle tests fresh installation and persistent upgrades, not backup import/export or arbitrary third-party editor compatibility.

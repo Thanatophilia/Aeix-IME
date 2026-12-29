@@ -15,9 +15,11 @@ adb shell settings put global animator_duration_scale 2 || exit 1
 adb shell settings get global animator_duration_scale > screenshots/animation-scale.txt
 adb shell settings put secure show_ime_with_hard_keyboard 1
 apk_path="${AEIX_APK_PATH:-app/build/outputs/apk/debug/app-debug.apk}"
+runner_path="${AEIX_INSTRUMENTATION_APK_PATH:-app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk}"
 test -f "$apk_path" || { echo "Missing APK: $apk_path" >&2; exit 1; }
+test -f "$runner_path" || { echo "Missing instrumentation APK: $runner_path" >&2; exit 1; }
 adb install -r "$apk_path" || exit 1
-adb install -r app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk || exit 1
+adb install -r "$runner_path" || exit 1
 # Prove first-use dictionary deployment and conversion without a network.
 adb shell cmd connectivity airplane-mode enable || exit 1
 adb shell svc wifi disable || exit 1
@@ -94,7 +96,7 @@ for navigation in gestural threebutton; do
         if grep -Eqi 'keyDispatchingTimedOut|Input dispatching timed out' "$log"; then
             echo "::warning::$navigation attempt $attempt reported an input dispatch timeout"
         fi
-        if [ "$attempt" -eq 1 ]; then
+        if [ "$attempt" -eq 1 ] && [ "${AEIX_NO_TEST_RETRY:-false}" != true ]; then
             report_failures warning "$log"
         else
             report_failures error "$log"
@@ -103,8 +105,12 @@ for navigation in gestural threebutton; do
     }
 
     if ! run_instrumentation 1; then
-        echo "Instrumentation failed for $navigation; retrying after a clean IME restart" | tee "$output/retry.txt"
-        if ! run_instrumentation 2; then check_status=1; fi
+        if [ "${AEIX_NO_TEST_RETRY:-false}" = true ]; then
+            check_status=1
+        else
+            echo "Instrumentation failed for $navigation; retrying after a clean IME restart" | tee "$output/retry.txt"
+            if ! run_instrumentation 2; then check_status=1; fi
+        fi
     fi
     adb pull /sdcard/Android/data/org.aeix.ime/files/aeix-tests/. "$output/" || true
     adb shell screencap -p /sdcard/aeix-last-screen.png
