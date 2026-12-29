@@ -191,7 +191,7 @@ class AccessibilityDeviceTest {
             val now = SystemClock.uptimeMillis()
             val event = MotionEvent.obtain(now, now, action, (cell.left + cell.right) / 2,
                 (cell.top + cell.bottom) / 2, 0).apply { source = InputDevice.SOURCE_TOUCHSCREEN }
-            try { assertTrue(view.dispatchHoverEvent(event)) } finally { event.recycle() }
+            try { assertTrue(view.dispatchGenericMotionEvent(event)) } finally { event.recycle() }
         }
     }
 
