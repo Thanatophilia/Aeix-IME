@@ -306,10 +306,12 @@ class AccessibilityDeviceTest {
         instrumentation.runOnMainSync {
             val selected = mutableListOf<Int>()
             val keys = mutableListOf<KeyAction>()
+            val state = RimeState(true, "", "ceshi", "ce shi", 0, true, listOf("测试"), "ceshi")
             val candidates = ExpandedCandidateView(app).apply {
                 onSelect = { _, index -> selected += index }
                 onKey = { action, _ -> keys += action }
-                render(RimeState(true, "", "ceshi", "ce shi", 0, true, listOf("测试"), "ceshi"))
+                render(state)
+                append(state, 0, RimeCandidateBatch(listOf(RimeCandidate("测试")), false))
                 measure(View.MeasureSpec.makeMeasureSpec(1000, View.MeasureSpec.EXACTLY),
                     View.MeasureSpec.makeMeasureSpec(400, View.MeasureSpec.EXACTLY))
                 layout(0, 0, 1000, 400)
