@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.9.5 (development)
+
+- Add signed Release instrumentation for offline fresh installs on Android API 23 and 36, with real English, full-pinyin and Xiaohe input in portrait and landscape.
+- Exercise an in-place upgrade from the pinned 0.9.4 official APK. Check themes, settings, custom layouts and key contents, shortcuts, clipboard history, learned vocabulary and personal predictions again after a process restart.
+- Keep the existing API 35 dual-navigation regression. Compatibility runs retain first failures without automatically retrying them; ARM64 and external-app acceptance remain separate physical-device checks.
+
 ## 0.9.4
 
 - Show the final pinyin candidates sooner when typing or deleting quickly in long text. Aeix still sends every key to Rime in order and combines intermediate updates for up to eight consecutive letters or backspaces.

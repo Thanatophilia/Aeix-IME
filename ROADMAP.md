@@ -37,6 +37,14 @@ Version 0.9.4 (versionCode 94) keeps the input behavior of the device-tested 0.9
 - Emoji data is bundled and offline. Recent emoji are local preferences. Clipboard text persists in an app-private history with configurable limits, quick paste, and JSON backup/restore. Password editors and Android-marked sensitive clips are not saved.
 - Tool panels occupy the existing key area and retain editor focus and geometry. Inserting text and changing input mode are serialized with active Rime composition.
 
+## v0.9.5: compatibility and upgrade validation (development)
+
+- Keep 0.9.4 as the accepted published baseline. Build compatibility APKs only in GitHub Actions, using matching signed Release instrumentation.
+- Exercise API 23 and API 36 separately from the existing API 35 dual-navigation regression. Check offline first deployment and actual IME English, full-pinyin and Xiaohe input in portrait and landscape.
+- Seed synthetic settings, layouts, shortcuts, clipboard history and both learning stores in the pinned official 0.9.4 APK. Upgrade in place without clearing data and check persistence again after a process restart.
+- Preserve original failures and report conditional skips accurately. The known API 35 long-press animation-frame sampling failure remains a test-stability follow-up; do not weaken its assertions without investigating a reproduction.
+- Complete [ARM64 and external-app acceptance](docs/compatibility/README.md) before treating the new checks as release acceptance. TalkBack and portable settings/layout backups remain later work.
+
 ## v0.9.1: local shortcuts and learned vocabulary
 
 - Support shared exact-code shortcuts, per-word pinyin edits, separate backups and independent clearing of learned vocabulary and personal predictions.

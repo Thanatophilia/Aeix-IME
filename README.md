@@ -8,6 +8,10 @@ An offline Android input method with a Canvas QWERTY keyboard, official librime 
 - Latest published build: [GitHub Releases](https://github.com/Thanatophilia/Aeix-IME/releases/latest).
 - A matching release tag triggers Android 35 IME checks and publication of the signed APK and AAB. To check a release before tagging, include `[release-check]` in the commit message on `main`. The Android workflow builds and verifies both files and stores them with `SHA256SUMS.txt` in the `aeix-ime-release-check` artifact without publishing a release.
 
+## Compatibility and upgrades
+
+The development version is 0.9.5. The Signed compatibility and upgrade workflow builds the signed Release APK, AAB and matching Release instrumentation in GitHub Actions. It checks API 23 with its legacy navigation and API 36 with gesture and three-button navigation. Tests cover offline first deployment, English/full-pinyin/Xiaohe input in the real IME, portrait/landscape focus, and a pinned official 0.9.4 APK upgraded in place without clearing its data. Settings, custom layouts, key contents, shortcuts, clipboard history, learned rankings and personal predictions are checked before and after upgrading and after a process restart. See [the compatibility method and acceptance checklist](docs/compatibility/README.md). These emulator checks do not establish ARM64 or external-app acceptance.
+
 ## Input performance checks
 
 The Android 35 device suite exercises rapid typing and backspace in an 8,192-character editor. Each navigation mode writes aggregate queue waits, engine timings, editor write times, time from the last synthetic tap to candidate drawing, render and window counts, and process memory samples to `input-performance.json` in the `keyboard-device-evidence` artifact. Include `[ime-soak]` in the commit message to extend the gesture-navigation run to ten minutes. The test dispatches touches directly to the keyboard view and does not measure system input delivery or display presentation.

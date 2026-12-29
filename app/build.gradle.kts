@@ -9,6 +9,7 @@ android {
     namespace = "org.aeix.ime"
     compileSdk = 35
     ndkVersion = "28.2.13676358"
+    testBuildType = providers.gradleProperty("aeix.testBuildType").orElse("debug").get()
 
     androidResources {
         noCompress += listOf("aixp")
@@ -18,8 +19,8 @@ android {
         applicationId = "org.aeix.ime"
         minSdk = 23
         targetSdk = 35
-        versionCode = 94
-        versionName = "0.9.4"
+        versionCode = 95
+        versionName = "0.9.5"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         ndk { abiFilters += listOf("arm64-v8a", "x86_64") }
         externalNativeBuild {
