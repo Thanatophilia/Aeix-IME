@@ -8,6 +8,36 @@ baseline=compatibility/baseline.apk
 for apk in "$candidate" "$runner" "$baseline"; do test -f "$apk"; done
 output=compatibility-evidence
 mkdir -p "$output"
+
+collect() {
+    adb logcat -d > "$output/runtime.log" || true
+    adb shell dumpsys input_method > "$output/input-method.txt" || true
+    adb shell dumpsys package org.aeix.ime > "$output/package.txt" || true
+}
+trap collect EXIT
+
+wait_for_framework() {
+    local completed decrypt progress stable=0
+    for attempt in {1..150}; do
+        completed=$(adb shell getprop sys.boot_completed | tr -d '\r')
+        decrypt=$(adb shell getprop vold.decrypt | tr -d '\r')
+        progress=$(adb shell getprop vold.encrypt_progress | tr -d '\r')
+        printf 'attempt=%s boot=%s vold.decrypt=%s encryption_progress=%s\n' \
+            "$attempt" "$completed" "$decrypt" "$progress" >> "$output/boot-readiness.txt"
+        if [ "$completed" = 1 ] && { [ -z "$decrypt" ] || [ "$decrypt" = trigger_restart_framework ]; } &&
+            adb shell service check input_method | tr -d '\r' | grep -Fxq 'Service input_method: found'; then
+            stable=$((stable + 1))
+            if [ "$stable" -ge 3 ]; then return 0; fi
+        else
+            stable=0
+        fi
+        sleep 2
+    done
+    echo '::error::Android framework did not finish startup; boot evidence is retained'
+    return 1
+}
+wait_for_framework
+
 sdk=$(adb shell getprop ro.build.version.sdk | tr -d '\r')
 adb shell getprop ro.build.fingerprint > "$output/build-fingerprint.txt"
 adb shell getprop ro.product.cpu.abilist > "$output/abis.txt"
@@ -22,13 +52,6 @@ adb shell svc wifi disable
 adb shell svc data disable
 test "$(adb shell settings get global airplane_mode_on | tr -d '\r')" = 1
 adb shell settings get global airplane_mode_on > "$output/offline-mode.txt"
-
-collect() {
-    adb logcat -d > "$output/runtime.log" || true
-    adb shell dumpsys input_method > "$output/input-method.txt" || true
-    adb shell dumpsys package org.aeix.ime > "$output/package.txt" || true
-}
-trap collect EXIT
 
 stop_target() {
     adb shell ime disable org.aeix.ime/.AeixInputMethodService || true

@@ -23,6 +23,8 @@ The baseline APK is pinned to SHA-256 d603d201bc7fa520272e0b77dc669b2753ff1bf6f2
 
 The script refuses a non-emulator target. It uses no automatic test retries. Phase logs, SDK/ABI, navigation selection, package details and aggregate JSON outcomes are saved in compatibility-evidence-api-*; the fixtures contain synthetic data only. Release unit tests and signed APK/AAB/instrumentation are stored as separate artifacts. Compatibility instrumentation is conditionally skipped by the normal device suite because it requires this isolated lifecycle.
 
+Before installing anything, the script waits for the full Android framework rather than accepting sys.boot_completed alone. It records vold.decrypt and encryption progress and requires the input-method service to remain available for three checks. The first API 23 run (52519081232) entered tests during first-boot disk encryption, which subsequently restarted the system framework and aborted instrumentation. Its failure is retained; the startup gate does not disable encryption or retry failed tests. The same run completed all eight API 36 phases, and the matching API 35 regression run (52519081118) succeeded.
+
 ## Remaining physical-device acceptance
 
 Use the GitHub-built signed candidate on an ARM64 phone. Record version/commit, model, system version, navigation mode, test case and outcome; do not record actual private editor contents.
