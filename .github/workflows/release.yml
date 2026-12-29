@@ -17,11 +17,11 @@ jobs:
   release:
     if: >-
       startsWith(github.ref, 'refs/tags/') ||
-      (github.ref == 'refs/heads/main' && github.event.head_commit.message == 'Release Aeix IME 0.9.3')
+      (github.ref == 'refs/heads/main' && github.event.head_commit.message == 'Release Aeix IME 0.9.4')
     runs-on: ubuntu-latest
     env:
-      AEIX_VERIFIED_SHA: '59aeb379e863199afbc568dfffd15874e96bda4e'
-      AEIX_VERIFIED_RUN: '52242388006'
+      AEIX_VERIFIED_SHA: '318b228c2b1b353ba6f0c24835f83a4d1867b099'
+      AEIX_VERIFIED_RUN: '52309615683'
     steps:
       - uses: actions/checkout@v4
 
@@ -58,7 +58,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          test "$AEIX_RELEASE_TAG" = v0.9.3
+          test "$AEIX_RELEASE_TAG" = v0.9.4
           run_sha="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$AEIX_VERIFIED_RUN" --jq .head_sha)"
           test "$run_sha" = "$AEIX_VERIFIED_SHA"
           run_conclusion="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$AEIX_VERIFIED_RUN" --jq '.conclusion // "pending"')"
