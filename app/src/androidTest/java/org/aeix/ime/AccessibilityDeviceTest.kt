@@ -303,33 +303,52 @@ class AccessibilityDeviceTest {
     }
 
     @Test fun disabledCandidateActionsCannotBypassTheTouchGuard() {
+        focus(chinese = true)
+        type("ceshi")
+        click("展开候选页")
+        awaitMain("Candidate actions must be checked on the attached, enabled IME page") {
+            val candidates = visible { it is ExpandedCandidateView } as? ExpandedCandidateView
+            candidates?.isEnabled == true && find(candidates) {
+                it.contentDescription?.toString()?.startsWith("展开候选 1 ") == true
+            } != null
+        }
         instrumentation.runOnMainSync {
             val selected = mutableListOf<Int>()
             val keys = mutableListOf<KeyAction>()
-            val state = RimeState(true, "", "ceshi", "ce shi", 0, true, listOf("测试"), "ceshi")
-            val candidates = ExpandedCandidateView(app).apply {
+            var actionMenus = 0
+            val candidates = checkNotNull(visible { it is ExpandedCandidateView } as? ExpandedCandidateView)
+            val originalSelect = candidates.onSelect
+            val originalKey = candidates.onKey
+            val originalActions = candidates.onShowCandidateActions
+            candidates.apply {
                 onSelect = { _, index -> selected += index }
                 onKey = { action, _ -> keys += action }
-                render(state)
-                append(state, 0, RimeCandidateBatch(listOf(RimeCandidate("测试")), false))
-                measure(View.MeasureSpec.makeMeasureSpec(1000, View.MeasureSpec.EXACTLY),
-                    View.MeasureSpec.makeMeasureSpec(400, View.MeasureSpec.EXACTLY))
-                layout(0, 0, 1000, 400)
+                onShowCandidateActions = { _, _, _ -> actionMenus++ }
             }
-            val candidate = checkNotNull(find(candidates) { it.contentDescription == "展开候选 1 测试" })
-            candidate.performClick()
-            assertEquals(listOf(0), selected)
-            candidates.setInputEnabled(false)
-            candidate.performAccessibilityAction(AccessibilityNodeInfo.ACTION_CLICK, null)
-            candidate.performLongClick()
-            checkNotNull(find(candidates) { it.contentDescription == "候选页退格" }).performClick()
-            checkNotNull(find(candidates) { it.contentDescription == "候选页回车" }).performClick()
-            assertEquals(listOf(0), selected)
-            assertTrue(keys.isEmpty())
-            candidates.setInputEnabled(true)
-            candidate.performClick()
-            assertEquals(listOf(0, 0), selected)
-            candidates.onCancelPendingInputEvents()
+            try {
+                val candidate = checkNotNull(find(candidates) {
+                    it.contentDescription?.toString()?.startsWith("展开候选 1 ") == true
+                })
+                candidate.performClick()
+                assertEquals(listOf(0), selected)
+                candidates.setInputEnabled(false)
+                candidate.performAccessibilityAction(AccessibilityNodeInfo.ACTION_CLICK, null)
+                candidate.performLongClick()
+                checkNotNull(find(candidates) { it.contentDescription == "候选页退格" }).performClick()
+                checkNotNull(find(candidates) { it.contentDescription == "候选页回车" }).performClick()
+                assertEquals(listOf(0), selected)
+                assertTrue(keys.isEmpty())
+                assertEquals(0, actionMenus)
+                candidates.setInputEnabled(true)
+                candidate.performClick()
+                assertEquals(listOf(0, 0), selected)
+            } finally {
+                candidates.setInputEnabled(true)
+                candidates.onSelect = originalSelect
+                candidates.onKey = originalKey
+                candidates.onShowCandidateActions = originalActions
+                candidates.onCancelPendingInputEvents()
+            }
         }
         passed = true
     }
