@@ -126,6 +126,7 @@ jobs:
         uses: reactivecircus/android-emulator-runner@v2
         env:
           AEIX_TEST_CLASS: org.aeix.ime.PredictionExperienceDeviceTest,org.aeix.ime.ExpandedPredictionDeviceTest,org.aeix.ime.PredictionDeviceTest#legacyCandidateLimitsPreserveExpandedPredictionsAndSelection,org.aeix.ime.CrashDiagnosticsDeviceTest,org.aeix.ime.ThemeDeviceTest
+          AEIX_NO_TEST_RETRY: 'true'
         with:
           api-level: 35
           target: google_apis
@@ -155,6 +156,7 @@ jobs:
         uses: reactivecircus/android-emulator-runner@v2
         env:
           AEIX_TEST_CLASS: ${{ inputs.test_class }}
+          AEIX_NO_TEST_RETRY: 'true'
         with:
           api-level: 35
           target: google_apis

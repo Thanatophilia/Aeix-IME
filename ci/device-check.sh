@@ -58,6 +58,7 @@ report_failures() {
 for navigation in gestural threebutton; do
     output="screenshots/$navigation"
     mkdir -p "$output"
+    rm -f "$output"/instrumentation*.txt "$output/retry.txt"
     adb shell cmd overlay enable-exclusive --category "com.android.internal.systemui.navbar.$navigation" || exit 1
     sleep 3
     expected_mode=2

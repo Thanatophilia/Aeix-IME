@@ -56,6 +56,7 @@ internal class ExpandedCandidateView(context: Context) : LinearLayout(context) {
     private var advanceAfterLoad = false
     private var inputEnabled = true
     private val rowHeight = dp(40)
+    private var candidateMaxWidth = dp(44)
     private fun createFlowLayout() = FlexboxLayoutManager(context).apply {
         flexDirection = FlexDirection.ROW
         flexWrap = FlexWrap.WRAP
@@ -256,7 +257,7 @@ internal class ExpandedCandidateView(context: Context) : LinearLayout(context) {
             val candidate = indexed.candidate
             val color = if (indexed.globalIndex == 0) AeixUi.color(0xFF24578C.toInt()) else AeixUi.color(0xFF20242A.toInt())
             holder.label.setTextColor(color)
-            holder.label.maxWidth = list.width.coerceAtLeast(dp(44))
+            holder.label.maxWidth = candidateMaxWidth
             holder.label.text = SpannableStringBuilder(candidate.text).apply {
                 if (candidate.comment.isNotBlank()) {
                     val start = length
@@ -321,8 +322,15 @@ internal class ExpandedCandidateView(context: Context) : LinearLayout(context) {
     }
 
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
-        pinyinRail.layoutParams.width = (MeasureSpec.getSize(widthMeasureSpec) * .15f).roundToInt()
-        actionRail.layoutParams.width = (MeasureSpec.getSize(widthMeasureSpec) * .15f).roundToInt()
+        val width = MeasureSpec.getSize(widthMeasureSpec)
+        val railWidth = (width * .15f).roundToInt()
+        pinyinRail.layoutParams.width = railWidth
+        actionRail.layoutParams.width = railWidth
+        val candidateWidth = (width - railWidth - if (pinyinRail.visibility == GONE) 0 else railWidth).coerceAtLeast(dp(44))
+        if (candidateMaxWidth != candidateWidth) {
+            candidateMaxWidth = candidateWidth
+            resetCandidateLayout()
+        }
         super.onMeasure(widthMeasureSpec, heightMeasureSpec)
     }
 
@@ -509,7 +517,6 @@ internal class ExpandedCandidateView(context: Context) : LinearLayout(context) {
 
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
         super.onSizeChanged(w, h, oldw, oldh)
-        if (w != oldw) candidateAdapter.notifyDataSetChanged()
         list.post { updateControls(); requestMoreIfNeeded() }
     }
 

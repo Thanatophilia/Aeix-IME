@@ -2,6 +2,7 @@
 
 ## 0.9.5 (development)
 
+- Reset expanded-candidate width and layout before measuring children, not between RecyclerView measurement and layout; exercise live width changes without invalidating measured holders. Scope the backup-entry test to the settings scroll view and retain only current-phase instrumentation logs, without automatic retries in the complete regression.
 - Add system-file-picker export and previewed restore for general settings, portrait/landscape layouts, custom key text/hints and alternates. Validate the entire bounded versioned JSON before confirmation; reject unknown fields, invalid types, out-of-range values and overlapping geometry.
 - Keep clipboard settings/history, shortcuts, dictionaries, learning/privacy switches, recent usage and model selection out of this backup. Roll back failed preference writes and recover interrupted restores from an app-private journal. Add signed dual-navigation backup checks without automatic retries.
 - Expose Canvas keys as individual accessible buttons with matching visible bounds, hover exploration, focus activation, spoken function-key labels, alternate-character actions and accessible symbol/numeric scrolling. Reuse the existing input dispatcher and keep editor focus.

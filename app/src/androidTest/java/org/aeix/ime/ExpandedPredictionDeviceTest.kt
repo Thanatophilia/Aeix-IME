@@ -79,6 +79,19 @@ class ExpandedPredictionDeviceTest {
                 }
                 layout { expanded.renderPredictions("今天", words.take(limit)) }
                 checkWords(words.take(limit))
+                for (width in listOf(280, 360, 320)) {
+                    layout {
+                        expanded.layoutParams.width = (width * activity.resources.displayMetrics.density).toInt()
+                        expanded.requestLayout()
+                    }
+                    checkWords(words.take(limit))
+                    instrumentation.runOnMainSync {
+                        for (position in 0 until expanded.list.childCount) {
+                            val child = expanded.list.getChildAt(position) as TextView
+                            assertEquals(expanded.list.width, child.maxWidth)
+                        }
+                    }
+                }
                 layout {
                     expanded.visibility = View.GONE
                     expanded.render(null)
