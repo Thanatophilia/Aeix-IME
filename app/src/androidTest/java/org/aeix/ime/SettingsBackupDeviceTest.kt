@@ -4,8 +4,12 @@ import android.content.Context
 import android.content.ContextWrapper
 import android.content.Intent
 import android.app.Activity
+import android.graphics.Rect
 import android.net.Uri
 import android.os.SystemClock
+import android.view.View
+import android.widget.Button
+import android.widget.ScrollView
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
@@ -137,15 +141,31 @@ class SettingsBackupDeviceTest {
         val device = UiDevice.getInstance(instrumentation)
         EmulatorUi.prepare(device)
         device.setOrientationNatural()
-        instrumentation.startActivitySync(Intent(target, KeyboardPreviewActivity::class.java)
+        val launcher = instrumentation.startActivitySync(Intent(target, KeyboardPreviewActivity::class.java)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK))
         assertNotNull(device.wait(Until.findObject(By.desc("Aeix test editor")), 15000))
-        val button = device.findObject(androidx.test.uiautomator.UiSelector().text("设置与布局备份"))
-        val scroll = androidx.test.uiautomator.UiScrollable(androidx.test.uiautomator.UiSelector()
-            .className(android.widget.ScrollView::class.java.name).scrollable(true))
-        assertTrue(scroll.scrollTextIntoView("设置与布局备份"))
-        assertTrue(button.click())
-        assertNotNull(device.wait(Until.findObject(By.text("导出设置与布局")), 15000))
+        device.waitForIdle()
+        val label = "设置与布局备份"
+        instrumentation.runOnMainSync {
+            val matches = ArrayList<View>()
+            launcher.window.decorView.findViewsWithText(matches, label, View.FIND_VIEWS_WITH_TEXT)
+            val entry = matches.filterIsInstance<Button>().single { it.text.toString() == label }
+            val viewport = generateSequence(entry.parent) { it.parent }.filterIsInstance<ScrollView>().first()
+            val bounds = Rect(0, 0, entry.width, entry.height)
+            viewport.offsetDescendantRectToMyCoords(entry, bounds)
+            viewport.scrollTo(0, bounds.centerY() - viewport.height / 2)
+            val visible = Rect()
+            assertTrue("Backup entry must be visible in settings", entry.getLocalVisibleRect(visible))
+            assertEquals("Backup entry must be fully visible", Rect(0, 0, entry.width, entry.height), visible)
+        }
+        instrumentation.waitForIdleSync()
+        val button = device.wait(Until.findObject(By.pkg(target.packageName).clazz(Button::class.java)
+            .text(label).enabled(true).clickable(true)), 15000)
+        assertNotNull("Expected an actionable backup entry in settings", button)
+        val center = button!!.visibleCenter
+        assertTrue("Failed to send the backup tap at $center", device.click(center.x, center.y))
+        assertNotNull("Tapping the backup entry must open the export screen",
+            device.wait(Until.findObject(By.text("导出设置与布局")), 15000))
         assertNotNull(device.findObject(By.text("从文件恢复设置与布局")))
         device.pressBack()
         assertNotNull(device.wait(Until.findObject(By.desc("Aeix test editor")), 15000))
