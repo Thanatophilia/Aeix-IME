@@ -16,7 +16,7 @@ Build an Android input method with an independent, customizable keyboard fronten
 - Keep the idle toolbar and active candidate row in the same permanent top-bar slot. The preedit remains a separate floating popup above that area.
 - Validate behavior on real Android IME windows, in portrait and landscape, with gesture and three-button navigation.
 
-## Current baseline for 0.9.4
+## Input baseline from 0.9.4
 
 Version 0.9.4 (versionCode 94) keeps the input behavior of the device-tested 0.9.3.2 build. See [GitHub Releases](https://github.com/Thanatophilia/Aeix-IME/releases/latest) for the published version.
 
@@ -37,15 +37,20 @@ Version 0.9.4 (versionCode 94) keeps the input behavior of the device-tested 0.9
 - Emoji data is bundled and offline. Recent emoji are local preferences. Clipboard text persists in an app-private history with configurable limits, quick paste, and JSON backup/restore. Password editors and Android-marked sensitive clips are not saved.
 - Tool panels occupy the existing key area and retain editor focus and geometry. Inserting text and changing input mode are serialized with active Rime composition.
 
-## v0.9.5: compatibility and upgrade validation (development)
+## v0.9.5: compatibility, accessibility and portable settings
 
-- Keep 0.9.4 as the accepted published baseline. Build compatibility APKs only in GitHub Actions, using matching signed Release instrumentation.
+- Keep 0.9.4 as the pinned upgrade baseline. Build compatibility APKs only in GitHub Actions, using matching signed Release instrumentation.
 - Exercise API 23 and API 36 separately from the existing API 35 dual-navigation regression. Check offline first deployment and actual IME English, full-pinyin and Xiaohe input in portrait and landscape.
 - Seed synthetic settings, layouts, shortcuts, clipboard history and both learning stores in the pinned official 0.9.4 APK. Upgrade in place without clearing data and check persistence again after a process restart.
 - Preserve original failures and report conditional skips accurately. The known API 35 long-press animation-frame sampling failure remains a test-stability follow-up; do not weaken its assertions without investigating a reproduction.
 - The owner accepted the compatibility candidate's experience; retain the matching cloud evidence and continue [ARM64 and external-app acceptance](docs/compatibility/README.md) without assuming every checklist row was exercised.
 - Add per-key accessibility nodes, explore-without-typing and focus activation, alternate actions, accessible page scrolling, and native candidate-action protection. The owner accepted the TalkBack candidate with “测试完成，通过”; retain the [matching evidence and acceptance boundaries](docs/accessibility/RESULT-0.9.5.md), without inventing device details or per-case results.
-- Begin [portable settings/layout backup and restore](docs/settings-backup/README.md): explicit allowlist, versioned bounded JSON, system-selected files, preview and confirmation, write-failure rollback and interrupted-restore recovery. Exclude histories, learned data, clipboard/privacy switches and model selection. Verify before requesting a separately named candidate's acceptance; do not publish automatically.
+- [Portable settings and layout backup](docs/settings-backup/README.md) uses a versioned JSON file, the system picker, preview, confirmation and rollback. It excludes histories, learned data, clipboard and privacy switches, and model selection. The owner accepted the [backup candidate](docs/settings-backup/RESULT-0.9.5.md) on a physical device.
+
+## Toward 1.0
+
+- Check keyboard behavior across chat, browser, document, password and terminal editors with synthetic text. Track focus, composition, deletion, privacy and sustained typing issues by device and OS version.
+- Extend upgrade coverage to the earlier 0.8.34 baseline. Keep physical-device results separate from emulator results and record any remaining gaps before considering a 1.0 candidate.
 
 ## v0.9.1: local shortcuts and learned vocabulary
 

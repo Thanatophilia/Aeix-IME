@@ -1,6 +1,6 @@
-# Settings and layout backup (0.9.5 development)
+# Settings and layout backup (0.9.5)
 
-The owner authorized this stage after accepting the TalkBack candidate. This feature is not a formal release. APKs are built only in GitHub Actions; the old local checkout and accepted shared APKs remain unchanged.
+The owner accepted the 0.9.5 backup candidate on a physical device. See [candidate identity, test results and coverage limits](RESULT-0.9.5.md). The checklist below tracks individual results separately.
 
 ## User flow
 

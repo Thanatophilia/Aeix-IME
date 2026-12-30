@@ -1,6 +1,6 @@
 # Compatibility and upgrade validation
 
-0.9.4 is the accepted published baseline. 0.9.5 is a development build that adds compatibility evidence; results must be read from the matching GitHub Actions run before marking a row complete.
+The 0.9.5 upgrade checks use the official 0.9.4 APK as their baseline. See [the accepted 0.9.5 backup candidate and matching cloud results](../settings-backup/RESULT-0.9.5.md). Record individual device checks only when their results are known.
 
 ## Cloud checks
 
@@ -35,6 +35,6 @@ Use the GitHub-built signed candidate on an ARM64 phone. Record version/commit, 
 - [ ] Check long-press reveal and cancellation, candidate expansion, sensitive one-time paste, and actual vibration/sound.
 - [ ] Confirm no reproducible crash, lost keys, reordered input, unexpected commits or deletion of unrelated editor text.
 
-The current API 35 full regression may retry a failed suite. Preserve and inspect instrumentation-attempt-1.txt as well as the final report. A successful retry does not make the first failure disappear. The earlier long-press frame-sampling assertion remains recorded until its timing cause is reproduced and addressed.
+The Android APK workflow disables automatic test retries in the focused and complete API 35 checks. Inspect instrumentation-attempt-1.txt and the summary for each navigation mode. Keep the earlier long-press frame-sampling failure on record until its timing cause is reproduced and addressed.
 
-TalkBack support is being developed separately in [Accessibility checks](../accessibility/README.md). Portable settings/layout backup is not implemented. The compatibility lifecycle tests fresh installation and persistent upgrades, not backup import/export or arbitrary third-party editor compatibility.
+See the separate [accessibility checks](../accessibility/README.md) and [settings and layout backup checks](../settings-backup/README.md). The upgrade tests cover installation and persistence. They do not exercise arbitrary document providers or third-party editors.

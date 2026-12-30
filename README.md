@@ -4,23 +4,23 @@ An offline Android input method with a Canvas QWERTY keyboard, official librime 
 
 ## Release status
 
-- **0.9.4** (versionCode 94) carries forward the input changes tested in 0.9.3.2. Rapid typing and deletion produce fewer intermediate edits and candidate redraws. The keyboard reuses the floating pinyin window between words.
+- **0.9.5** (versionCode 95) adds portable settings and layout backups, individual accessible keys and a fix for expanded candidate lists when the keyboard changes width.
 - Latest published build: [GitHub Releases](https://github.com/Thanatophilia/Aeix-IME/releases/latest).
 - A matching release tag triggers Android 35 IME checks and publication of the signed APK and AAB. To check a release before tagging, include `[release-check]` in the commit message on `main`. The Android workflow builds and verifies both files and stores them with `SHA256SUMS.txt` in the `aeix-ime-release-check` artifact without publishing a release.
 
 ## Compatibility and upgrades
 
-The development version is 0.9.5. The Signed compatibility and upgrade workflow builds the signed Release APK, AAB and matching Release instrumentation in GitHub Actions. It checks API 23 with its legacy navigation and API 36 with gesture and three-button navigation. Tests cover offline first deployment, English/full-pinyin/Xiaohe input in the real IME, portrait/landscape focus, and a pinned official 0.9.4 APK upgraded in place without clearing its data. Settings, custom layouts, key contents, shortcuts, clipboard history, learned rankings and personal predictions are checked before and after upgrading and after a process restart. See [the compatibility method and acceptance checklist](docs/compatibility/README.md). These emulator checks do not establish ARM64 or external-app acceptance.
+The Signed compatibility and upgrade workflow builds the signed Release APK, AAB and matching Release instrumentation in GitHub Actions. It checks API 23 with its legacy navigation and API 36 with gesture and three-button navigation. Tests cover offline first deployment, English/full-pinyin/Xiaohe input in the real IME, portrait/landscape focus, and a pinned official 0.9.4 APK upgraded in place without clearing its data. Settings, custom layouts, key contents, shortcuts, clipboard history, learned rankings and personal predictions are checked before and after upgrading and after a process restart. See [the compatibility method and acceptance checklist](docs/compatibility/README.md). These emulator checks do not establish ARM64 or external-app acceptance.
 
-## Accessibility (development)
+## Accessibility
 
-The 0.9.5 development keyboard exposes individual keys, function labels, alternate-character actions and symbol/numeric scrolling to accessibility services. Exploring a key does not type; activating its accessible click uses the existing input path. Native compact and expanded candidates remain individually selectable. See [Accessibility checks and TalkBack acceptance](docs/accessibility/README.md). Cloud protocol tests do not replace a real TalkBack session.
+The keyboard exposes individual keys, function labels, alternate-character actions and symbol/numeric scrolling to accessibility services. Exploring a key does not type. Activating its accessible click uses the existing input path. Native compact and expanded candidates remain individually selectable. See [Accessibility checks and TalkBack acceptance](docs/accessibility/README.md). Cloud protocol tests do not replace a real TalkBack session.
 
-## Settings and layout backup (development)
+## Settings and layout backup
 
 Open “键盘” → “设置与布局备份” to export an unencrypted JSON file with Android's system file picker. It includes theme, input scheme, key feedback, general input options, portrait/landscape height and spacing, both key-position profiles, custom key text/hints and long-press alternatives. The file may contain private custom-key text; keep it private.
 
-Restore validates the entire versioned file (up to 1 MiB), previews counts and requires explicit confirmation before replacing this scope. It preserves clipboard settings/history, shortcuts, dictionaries, learning/privacy switches, recent usage, installed models and model selection. It does not enable clipboard saving or personal learning. Failed writes roll back; an interrupted restore retains an app-private recovery journal for the next launch. See [format, limits and acceptance](docs/settings-backup/README.md). APK builds and signed device checks run only in GitHub Actions; this is not a formal release.
+Restore validates the entire versioned file (up to 1 MiB), previews counts and requires explicit confirmation before replacing this scope. It preserves clipboard settings/history, shortcuts, dictionaries, learning/privacy switches, recent usage, installed models and model selection. It does not enable clipboard saving or personal learning. Failed writes roll back. An interrupted restore retains an app-private recovery journal for the next launch. See [format, limits and acceptance](docs/settings-backup/README.md).
 
 ## Input performance checks
 

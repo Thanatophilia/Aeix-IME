@@ -1,16 +1,12 @@
 # Changelog
 
-## 0.9.5 (development)
+## 0.9.5
 
-- Reset expanded-candidate width and layout before measuring children, not between RecyclerView measurement and layout; exercise live width changes without invalidating measured holders. Scope the backup-entry test to the settings scroll view and retain only current-phase instrumentation logs, without automatic retries in the complete regression.
-- Add system-file-picker export and previewed restore for general settings, portrait/landscape layouts, custom key text/hints and alternates. Validate the entire bounded versioned JSON before confirmation; reject unknown fields, invalid types, out-of-range values and overlapping geometry.
-- Keep clipboard settings/history, shortcuts, dictionaries, learning/privacy switches, recent usage and model selection out of this backup. Roll back failed preference writes and recover interrupted restores from an app-private journal. Add signed dual-navigation backup checks without automatic retries.
-- Expose Canvas keys as individual accessible buttons with matching visible bounds, hover exploration, focus activation, spoken function-key labels, alternate-character actions and accessible symbol/numeric scrolling. Reuse the existing input dispatcher and keep editor focus.
-- Reject stale remapped/editor-session key nodes and block candidate actions while the candidate page is disabled. Add signed Release accessibility protocol checks with touch exploration actually enabled, without test retries; real TalkBack speech and gestures still require physical-device acceptance.
-- Add signed Release instrumentation for offline fresh installs on Android API 23 and 36, with real English, full-pinyin and Xiaohe input in portrait and landscape.
-- Exercise an in-place upgrade from the pinned 0.9.4 official APK. Check themes, settings, custom layouts and key contents, shortcuts, clipboard history, learned vocabulary and personal predictions again after a process restart.
-- Keep the existing API 35 dual-navigation regression. Compatibility runs retain first failures without automatically retrying them; ARM64 and external-app acceptance remain separate physical-device checks.
-- Record owner acceptance of the preceding TalkBack candidate and its matching complete regression evidence; retain missing device/per-case details as unknown. This does not publish 0.9.5.
+- Open “键盘” → “设置与布局备份” to export or restore general settings, portrait and landscape layouts, custom key text, hints and long-press options. Aeix validates the file and shows a preview before you confirm. An interrupted restore can recover the previous settings on the next launch.
+- Store the unencrypted JSON file in a trusted location. It can contain private custom key text. Backup and restore leave clipboard settings and history, shortcuts, learned data, privacy options and model selection untouched.
+- Use TalkBack to explore keys without typing, activate a focused key, select long-press alternatives and scroll the symbol and number pages. Accessible key bounds follow your custom layout.
+- Fix a crash when the expanded candidate list changes width. Keep candidate labels and selections aligned after resizing.
+- Verify offline installation and in-place upgrades from 0.9.4 on Android API 23 and 36, including settings, layouts and learned data after a restart. Run the Android API 35 regression with gesture and three-button navigation.
 
 ## 0.9.4
 

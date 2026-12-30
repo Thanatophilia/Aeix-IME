@@ -1,6 +1,6 @@
-# Keyboard accessibility (0.9.5 development)
+# Keyboard accessibility (0.9.5)
 
-The owner accepted the preceding compatibility candidate's experience. This stage adds accessibility support; it is not a claim that TalkBack speech or every physical-device scenario has already passed. APK builds remain in GitHub Actions, and this work does not publish a release or tag.
+The owner accepted the preceding compatibility candidate's experience. Signed device checks exercise Android accessibility actions in GitHub Actions. Speech output and device-specific gestures require a real TalkBack session.
 
 Update (2026-12-30): the owner accepted the TalkBack candidate with “测试完成，通过”. See [the pinned candidate, complete raw regression evidence and acceptance boundaries](RESULT-0.9.5.md). No device/TalkBack version or individual checklist results were supplied; the unchecked rows remain a record of missing detail, not a claim that the overall candidate was rejected.
 
