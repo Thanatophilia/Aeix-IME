@@ -16,6 +16,12 @@ The development version is 0.9.5. The Signed compatibility and upgrade workflow 
 
 The 0.9.5 development keyboard exposes individual keys, function labels, alternate-character actions and symbol/numeric scrolling to accessibility services. Exploring a key does not type; activating its accessible click uses the existing input path. Native compact and expanded candidates remain individually selectable. See [Accessibility checks and TalkBack acceptance](docs/accessibility/README.md). Cloud protocol tests do not replace a real TalkBack session.
 
+## Settings and layout backup (development)
+
+Open “键盘” → “设置与布局备份” to export an unencrypted JSON file with Android's system file picker. It includes theme, input scheme, key feedback, general input options, portrait/landscape height and spacing, both key-position profiles, custom key text/hints and long-press alternatives. The file may contain private custom-key text; keep it private.
+
+Restore validates the entire versioned file (up to 1 MiB), previews counts and requires explicit confirmation before replacing this scope. It preserves clipboard settings/history, shortcuts, dictionaries, learning/privacy switches, recent usage, installed models and model selection. It does not enable clipboard saving or personal learning. Failed writes roll back; an interrupted restore retains an app-private recovery journal for the next launch. See [format, limits and acceptance](docs/settings-backup/README.md). APK builds and signed device checks run only in GitHub Actions; this is not a formal release.
+
 ## Input performance checks
 
 The Android 35 device suite exercises rapid typing and backspace in an 8,192-character editor. Each navigation mode writes aggregate queue waits, engine timings, editor write times, time from the last synthetic tap to candidate drawing, render and window counts, and process memory samples to `input-performance.json` in the `keyboard-device-evidence` artifact. Include `[ime-soak]` in the commit message to extend the gesture-navigation run to ten minutes. The test dispatches touches directly to the keyboard view and does not measure system input delivery or display presentation.

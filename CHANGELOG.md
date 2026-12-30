@@ -2,11 +2,14 @@
 
 ## 0.9.5 (development)
 
+- Add system-file-picker export and previewed restore for general settings, portrait/landscape layouts, custom key text/hints and alternates. Validate the entire bounded versioned JSON before confirmation; reject unknown fields, invalid types, out-of-range values and overlapping geometry.
+- Keep clipboard settings/history, shortcuts, dictionaries, learning/privacy switches, recent usage and model selection out of this backup. Roll back failed preference writes and recover interrupted restores from an app-private journal. Add signed dual-navigation backup checks without automatic retries.
 - Expose Canvas keys as individual accessible buttons with matching visible bounds, hover exploration, focus activation, spoken function-key labels, alternate-character actions and accessible symbol/numeric scrolling. Reuse the existing input dispatcher and keep editor focus.
 - Reject stale remapped/editor-session key nodes and block candidate actions while the candidate page is disabled. Add signed Release accessibility protocol checks with touch exploration actually enabled, without test retries; real TalkBack speech and gestures still require physical-device acceptance.
 - Add signed Release instrumentation for offline fresh installs on Android API 23 and 36, with real English, full-pinyin and Xiaohe input in portrait and landscape.
 - Exercise an in-place upgrade from the pinned 0.9.4 official APK. Check themes, settings, custom layouts and key contents, shortcuts, clipboard history, learned vocabulary and personal predictions again after a process restart.
 - Keep the existing API 35 dual-navigation regression. Compatibility runs retain first failures without automatically retrying them; ARM64 and external-app acceptance remain separate physical-device checks.
+- Record owner acceptance of the preceding TalkBack candidate and its matching complete regression evidence; retain missing device/per-case details as unknown. This does not publish 0.9.5.
 
 ## 0.9.4
 

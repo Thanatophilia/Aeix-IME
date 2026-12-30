@@ -44,7 +44,8 @@ Version 0.9.4 (versionCode 94) keeps the input behavior of the device-tested 0.9
 - Seed synthetic settings, layouts, shortcuts, clipboard history and both learning stores in the pinned official 0.9.4 APK. Upgrade in place without clearing data and check persistence again after a process restart.
 - Preserve original failures and report conditional skips accurately. The known API 35 long-press animation-frame sampling failure remains a test-stability follow-up; do not weaken its assertions without investigating a reproduction.
 - The owner accepted the compatibility candidate's experience; retain the matching cloud evidence and continue [ARM64 and external-app acceptance](docs/compatibility/README.md) without assuming every checklist row was exercised.
-- Add per-key accessibility nodes, explore-without-typing and focus activation, alternate actions, accessible page scrolling, and native candidate-action protection. Run signed Release protocol checks with real touch-exploration state; complete [physical TalkBack acceptance](docs/accessibility/README.md) separately. Portable settings/layout backups remain later work.
+- Add per-key accessibility nodes, explore-without-typing and focus activation, alternate actions, accessible page scrolling, and native candidate-action protection. The owner accepted the TalkBack candidate with “测试完成，通过”; retain the [matching evidence and acceptance boundaries](docs/accessibility/RESULT-0.9.5.md), without inventing device details or per-case results.
+- Begin [portable settings/layout backup and restore](docs/settings-backup/README.md): explicit allowlist, versioned bounded JSON, system-selected files, preview and confirmation, write-failure rollback and interrupted-restore recovery. Exclude histories, learned data, clipboard/privacy switches and model selection. Verify before requesting a separately named candidate's acceptance; do not publish automatically.
 
 ## v0.9.1: local shortcuts and learned vocabulary
 

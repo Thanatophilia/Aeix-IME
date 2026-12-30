@@ -13,6 +13,7 @@ class AeixApplication : Application() {
     override fun onCreate() {
         super.onCreate()
         CrashDiagnostics.install(this)
+        SettingsBackupStore.recover(this)
     }
 }
 

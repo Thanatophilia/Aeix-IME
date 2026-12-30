@@ -2,6 +2,8 @@
 
 The owner accepted the preceding compatibility candidate's experience. This stage adds accessibility support; it is not a claim that TalkBack speech or every physical-device scenario has already passed. APK builds remain in GitHub Actions, and this work does not publish a release or tag.
 
+Update (2026-12-30): the owner accepted the TalkBack candidate with “测试完成，通过”. See [the pinned candidate, complete raw regression evidence and acceptance boundaries](RESULT-0.9.5.md). No device/TalkBack version or individual checklist results were supplied; the unchecked rows remain a record of missing detail, not a claim that the overall candidate was rejected.
+
 ## Implemented behavior
 
 - Each visible Canvas key has an accessible button node. Drawing, ordinary touch hit testing and virtual-node bounds use the same KeyCell geometry, including custom portrait/landscape layouts and clipped scrolling cells.

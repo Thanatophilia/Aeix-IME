@@ -18,6 +18,10 @@
             </intent-filter>
         </activity>
         <activity
+            android:name=".SettingsBackupActivity"
+            android:exported="false"
+            android:label="设置与布局备份" />
+        <activity
             android:name=".KeyboardLayoutEditorActivity"
             android:exported="false"
             android:windowSoftInputMode="adjustResize"

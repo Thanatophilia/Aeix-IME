@@ -358,6 +358,12 @@ class KeyboardPreviewActivity : AeixActivity() {
             contentDescription = "打开自定义键盘布局"
             setOnClickListener { startActivity(Intent(this@KeyboardPreviewActivity, KeyboardLayoutEditorActivity::class.java)) }
         })
+        keyboardSettings.addView(Button(this).apply {
+            text = "设置与布局备份"
+            setOnClickListener {
+                startActivityForResult(Intent(this@KeyboardPreviewActivity, SettingsBackupActivity::class.java), 833)
+            }
+        })
         val editor = EditText(this).apply {
             id = android.R.id.edit
             contentDescription = "Aeix test editor"
@@ -374,5 +380,11 @@ class KeyboardPreviewActivity : AeixActivity() {
         AeixUi.window(window)
         editor.requestFocus()
         editor.postDelayed({ (getSystemService(INPUT_METHOD_SERVICE) as InputMethodManager).showSoftInput(editor, InputMethodManager.SHOW_IMPLICIT) }, 400)
+    }
+
+    @Deprecated("Settings backup result callback")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == 833 && resultCode == RESULT_OK) recreate()
     }
 }
