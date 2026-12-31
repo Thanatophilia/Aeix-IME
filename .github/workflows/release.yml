@@ -17,11 +17,11 @@ jobs:
   release:
     if: >-
       startsWith(github.ref, 'refs/tags/') ||
-      (github.ref == 'refs/heads/main' && github.event.head_commit.message == 'Release Aeix IME 0.9.4')
+      (github.ref == 'refs/heads/main' && github.event.head_commit.message == 'Release Aeix IME 0.9.5')
     runs-on: ubuntu-latest
     env:
-      AEIX_VERIFIED_SHA: '318b228c2b1b353ba6f0c24835f83a4d1867b099'
-      AEIX_VERIFIED_RUN: '52309615683'
+      AEIX_VERIFIED_SHA: '55380a7e0410ac6ba64d56307b5b299153988162'
+      AEIX_VERIFIED_RUN: '52871971399'
     steps:
       - uses: actions/checkout@v4
 
@@ -58,7 +58,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          test "$AEIX_RELEASE_TAG" = v0.9.4
+          test "$AEIX_RELEASE_TAG" = v0.9.5
           run_sha="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$AEIX_VERIFIED_RUN" --jq .head_sha)"
           test "$run_sha" = "$AEIX_VERIFIED_SHA"
           run_conclusion="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$AEIX_VERIFIED_RUN" --jq '.conclusion // "pending"')"
@@ -125,6 +125,39 @@ jobs:
           gh run watch "$AEIX_VERIFIED_RUN" --exit-status --interval 30
           test "$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$AEIX_VERIFIED_RUN" --jq .conclusion)" = success
           gh run download "$AEIX_VERIFIED_RUN" --name keyboard-device-evidence --dir screenshots/verified-source
+
+      - name: Compare release contents with the verified APK and AAB
+        if: github.ref_type == 'branch'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh run download "$AEIX_VERIFIED_RUN" --name aeix-ime-release-check --dir verified-build
+          (cd verified-build && sha256sum -c SHA256SUMS.txt)
+          python3 - <<'PY'
+          from pathlib import Path
+          from zipfile import ZipFile
+
+          def runtime_files(archive):
+              names = archive.namelist()
+              if len(names) != len(set(names)):
+                  raise SystemExit(f"Duplicate entries in {archive.filename}")
+              if archive.filename.endswith(".aab"):
+                  return {name for name in names if name.startswith("base/")
+                          and name != "base/root/META-INF/version-control-info.textproto"}
+              signatures = {"META-INF/MANIFEST.MF", "META-INF/CERT.SF", "META-INF/CERT.RSA"}
+              return set(names) - signatures - {"META-INF/version-control-info.textproto"}
+
+          for extension in ("apk", "aab"):
+              path, = Path("release").glob(f"*.{extension}")
+              with ZipFile(path) as built, ZipFile(Path("verified-build") / path.name) as tested:
+                  entries = runtime_files(tested)
+                  if not entries or entries != runtime_files(built):
+                      raise SystemExit(f"Unexpected file set in {path}")
+                  for entry in sorted(entries):
+                      if built.read(entry) != tested.read(entry):
+                          raise SystemExit(f"Changed entry in {path}: {entry}")
+                  print(f"{path} matches {len(entries)} verified entries")
+          PY
 
       - name: Enable emulator hardware acceleration
         if: github.ref_type == 'tag'
