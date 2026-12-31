@@ -20,3 +20,9 @@ On 2026-12-31 the owner confirmed “已真机测试通过” for Aeix-IME-0.9.5
 Run 52695079848 crashed during expanded candidate layout. The fix resets widths before measurement. Run 52708497001 completed the candidate checks but failed to open the backup page in three-button navigation. The final test scrolls the actual settings view to the entry, checks full visibility and taps once. The accepted run recorded one launch in each mode. This leaves manual scrolling and real file-provider behavior to physical testing. The preview and confirmation test supplies a synthetic file result.
 
 The historical long-press animation sampling failure remains a separate stability follow-up.
+
+## Release preflight
+
+[Preflight 52820865746](https://github.com/Thanatophilia/Aeix-IME/actions/runs/52820865746) failed the gesture-navigation tools test after returning from the system input picker. The password-field check found no tools panel. Three-button navigation passed. The failure screenshot shows the keyboard, not an open menu. The screenshot does not establish why the panel was absent.
+
+The test now waits for the drawer to finish closing before switching to password input. After one tap it requires the drawer to finish opening, the More button to be active and the settings action to be present before checking that text editing and clipboard history are both absent. A missing panel still fails the test. No application code or retry policy changed.

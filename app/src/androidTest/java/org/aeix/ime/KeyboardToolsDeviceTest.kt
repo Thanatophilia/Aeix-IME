@@ -287,6 +287,16 @@ class KeyboardToolsDeviceTest {
         find(it) { view -> view is InputAreaView && view.isShown }
     } as? InputAreaView ?: error("Missing input area")
 
+    private fun awaitToolDrawer(open: Boolean) {
+        await("Tool drawer should settle with open=$open") {
+            var finished = false
+            instrumentation.runOnMainSync {
+                finished = inputArea().let { !it.isToolPanelAnimating && it.isToolPanelShown == open }
+            }
+            finished
+        }
+    }
+
     private fun verifyToolDrawer(name: String) {
         val stable = geometry()
         for (opening in listOf(true, false)) {
@@ -301,13 +311,7 @@ class KeyboardToolsDeviceTest {
                 assertTrue("Tool drawer should animate", area.isToolPanelAnimating)
                 assertEquals("Drawer should start at the correct edge", if (opening) -height else 0f, area.toolPanelTranslationY, 1f)
             }
-            await("Drawer should reach its requested state") {
-                var finished = false
-                instrumentation.runOnMainSync {
-                    finished = inputArea().let { !it.isToolPanelAnimating && it.isToolPanelShown == opening }
-                }
-                finished
-            }
+            awaitToolDrawer(opening)
             instrumentation.runOnMainSync { inputArea().onToolDrawerTranslation = null }
             assertTrue("Drawer should emit intermediate positions", translations.size > 2)
             assertTrue("Drawer should move in the requested direction", translations.zipWithNext().any { (from, to) ->
@@ -542,6 +546,7 @@ class KeyboardToolsDeviceTest {
                 device.wait(Until.hasObject(By.pkg("android").textContains("Aeix")), 5000))
             device.pressBack()
             assertNotNull(device.wait(Until.findObject(By.desc("Aeix keyboard")), 5000))
+            awaitToolDrawer(open = false)
             assertEquals("abc", text())
 
             instrumentation.runOnMainSync {
@@ -554,6 +559,9 @@ class KeyboardToolsDeviceTest {
                 device.findObject(By.desc("剪贴板"))?.isEnabled == false
             }
             tap("更多工具")
+            awaitToolDrawer(open = true)
+            assertActiveToolbarTool("更多工具")
+            assertTrue("Password fields should show the More menu", hasPanelAction("输入法设置"))
             assertFalse("Password fields must hide text editing", hasPanelAction("文本编辑"))
             assertFalse("Password fields must hide clipboard history", hasPanelAction("剪贴板"))
             tap("输入方式")
