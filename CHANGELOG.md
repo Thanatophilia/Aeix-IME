@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.9.5.1
+
+- Remember explicit Chinese/English choices for each application and editor context after the input field is closed and recreated. Editor language defaults no longer replace a saved manual choice. Keep numeric, address and password contexts separate and preserve their privacy restrictions.
+- Add synthetic editor-recreation regression coverage. Verification in the reported Douyin live-room input remains pending physical-device acceptance of this candidate.
+
 ## 0.9.5
 
 - Open “键盘” → “设置与布局备份” to export or restore general settings, portrait and landscape layouts, custom key text, hints and long-press options. Aeix validates the file and shows a preview before you confirm. An interrupted restore can recover the previous settings on the next launch.

@@ -2,7 +2,7 @@
 set -euo pipefail
 
 test "$(adb shell getprop ro.kernel.qemu | tr -d '\r')" = 1
-candidate=compatibility/Aeix-IME-0.9.5-rc.apk
+candidate=compatibility/Aeix-IME-0.9.5.1-rc.apk
 runner=compatibility/instrumentation.apk
 baseline=compatibility/baseline.apk
 for apk in "$candidate" "$runner" "$baseline"; do test -f "$apk"; done
@@ -94,7 +94,7 @@ for navigation in $modes; do
     adb install -r "$candidate"
     adb install -r "$runner"
     adb shell pm clear org.aeix.ime | grep -q Success
-    run_phase fresh 0.9.5
+    run_phase fresh 0.9.5.1
     stop_target
     adb uninstall org.aeix.ime
     adb install "$baseline"
@@ -102,7 +102,7 @@ for navigation in $modes; do
     run_phase seed 0.9.4
     stop_target
     adb install -r "$candidate"
-    run_phase verify 0.9.5
+    run_phase verify 0.9.5.1
     stop_target
-    run_phase restart 0.9.5
+    run_phase restart 0.9.5.1
 done

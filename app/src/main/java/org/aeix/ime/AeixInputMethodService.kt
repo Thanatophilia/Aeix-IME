@@ -54,6 +54,7 @@ class AeixInputMethodService : InputMethodService() {
     private var languageManuallyOverridden = false
     private var keepLetterOnRestart = false
     private var activeEditorIdentity: Pair<String?, Int>? = null
+    private var activeEditorLanguageKey: String? = null
     private var state: RimeState? = null
     private var pinyinOptionsRequestedFor: RimeState? = null
     private var inputGeneration = 0
@@ -440,6 +441,9 @@ class AeixInputMethodService : InputMethodService() {
         val editorIdentity = attribute.packageName to attribute.fieldId
         val sameRestartedEditor = restarting && activeEditorIdentity == editorIdentity
         val policy = EditorInputPolicy.from(attribute)
+        val languageKey = policy.languagePreferenceKey(attribute.packageName, attribute.fieldId,
+            attribute.fieldName, attribute.inputType, attribute.imeOptions)
+        val sameLanguageContext = activeEditorLanguageKey == languageKey
         keepLetterOnRestart = sameRestartedEditor && inputViewActive && !chineseMode &&
             supportsPersonalPredictions && policy.supportsPersonalPredictions && policy.kind == EditorInputPolicy.Kind.TEXT
         keyboard?.setEditorInputType(attribute.inputType, resetPage = !sameRestartedEditor,
@@ -453,14 +457,16 @@ class AeixInputMethodService : InputMethodService() {
         editorHasSelection = false
         editorSelectionMode = false
         editorSelectionEnd = -1
-        if (!sameRestartedEditor) languageManuallyOverridden = false
+        if (!sameRestartedEditor || !sameLanguageContext) languageManuallyOverridden = false
         activeEditorIdentity = editorIdentity
+        activeEditorLanguageKey = languageKey
         clipboard.onEditorChanged(passwordEditor)
         if (passwordEditor && inputArea?.isToolPanelShown == true) showToolPage(KeyboardToolPage.MORE)
         if (!sameRestartedEditor || !languageManuallyOverridden) {
             chineseMode = policy.initialChineseMode(
                 InputLanguagePrefs.isChinese(this),
-                InputLanguagePrefs.autoEnglishForAddressFields(this)
+                InputLanguagePrefs.autoEnglishForAddressFields(this),
+                EditorLanguagePrefs.get(this, languageKey)
             )
         }
         predictionKnownSelection = attribute.initialSelStart.takeIf { it >= 0 }
@@ -473,6 +479,7 @@ class AeixInputMethodService : InputMethodService() {
         allowsRimeUserDictionary = false
         resetComposition()
         activeEditorIdentity = null
+        activeEditorLanguageKey = null
         keepLetterOnRestart = false
         languageManuallyOverridden = false
         super.onFinishInput()
@@ -676,6 +683,7 @@ class AeixInputMethodService : InputMethodService() {
         candidatePageExpanded = false
         predictions.reset()
         InputLanguagePrefs.setChinese(this, chineseMode)
+        EditorLanguagePrefs.set(this, activeEditorLanguageKey, chineseMode)
         if (schema in setOf(InputModePrefs.FULL_PINYIN_SCHEMA, InputModePrefs.FLYPY_SCHEMA) &&
             InputModePrefs.getSchema(this) != schema) {
             selectingToolSchema = true
@@ -1102,6 +1110,7 @@ class AeixInputMethodService : InputMethodService() {
         candidatePageExpanded = false
         predictions.reset()
         InputLanguagePrefs.setChinese(this, chineseMode)
+        EditorLanguagePrefs.set(this, activeEditorLanguageKey, chineseMode)
     }
 
     private fun applyState(connection: InputConnection, updated: RimeState) {

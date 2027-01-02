@@ -2,6 +2,7 @@ package org.aeix.ime
 
 import android.text.InputType
 import android.view.inputmethod.EditorInfo
+import java.security.MessageDigest
 
 /** Describes editor capabilities without treating them as a language lock. */
 internal data class EditorInputPolicy(
@@ -23,12 +24,35 @@ internal data class EditorInputPolicy(
         OTHER
     }
 
-    fun initialChineseMode(preferredChinese: Boolean, autoEnglishForAddressFields: Boolean): Boolean = when {
+    fun initialChineseMode(
+        preferredChinese: Boolean,
+        autoEnglishForAddressFields: Boolean,
+        manuallySelectedChinese: Boolean? = null
+    ): Boolean = when {
+        manuallySelectedChinese != null -> manuallySelectedChinese
         kind == Kind.SEARCH_OR_ADDRESS || kind == Kind.TERMINAL -> preferredChinese
         kind == Kind.ADDRESS || kind == Kind.EMAIL ->
             preferredChinese && !autoEnglishForAddressFields && !forceEnglishDefault
         kind == Kind.OTHER -> false
         else -> preferredChinese && !forceEnglishDefault
+    }
+
+    fun languagePreferenceKey(
+        packageName: String?,
+        fieldId: Int,
+        fieldName: String?,
+        inputType: Int,
+        imeOptions: Int
+    ): String? {
+        if (packageName.isNullOrBlank()) return null
+        if (kind == Kind.SEARCH_OR_ADDRESS || kind == Kind.TERMINAL) return null
+        if ((kind == Kind.TEXT || kind == Kind.PASSWORD) && !forceEnglishDefault) return null
+        val identity = listOf(packageName, fieldId.toString(), fieldName.orEmpty(), kind.name,
+            (inputType and (InputType.TYPE_MASK_CLASS or InputType.TYPE_MASK_VARIATION)).toString(),
+            (imeOptions and EditorInfo.IME_MASK_ACTION).toString())
+            .joinToString("") { "${it.length}:$it" }
+        return MessageDigest.getInstance("SHA-256").digest(identity.toByteArray(Charsets.UTF_8))
+            .joinToString("") { "%02x".format(it.toInt() and 0xff) }
     }
 
     companion object {

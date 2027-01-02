@@ -4,6 +4,7 @@ An offline Android input method with a Canvas QWERTY keyboard, official librime 
 
 ## Release status
 
+- **0.9.5.1 candidate** (versionCode 96) preserves explicit language choices when matching ASCII-default, address/email or non-text editor contexts reopen. The reported Douyin live-room fix still requires physical-device acceptance; see [scope and validation](docs/compatibility/EDITOR-LANGUAGE-0.9.5.1.md).
 - **0.9.5** (versionCode 95) adds portable settings and layout backups, individual accessible keys and a fix for expanded candidate lists when the keyboard changes width.
 - Latest published build: [GitHub Releases](https://github.com/Thanatophilia/Aeix-IME/releases/latest).
 - A matching release tag triggers Android 35 IME checks and publication of the signed APK and AAB. To check a release before tagging, include `[release-check]` in the commit message on `main`. The Android workflow builds and verifies both files and stores them with `SHA256SUMS.txt` in the `aeix-ime-release-check` artifact without publishing a release.

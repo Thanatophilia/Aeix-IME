@@ -2,6 +2,8 @@
 
 The 0.9.5 upgrade checks use the official 0.9.4 APK as their baseline. See [the accepted 0.9.5 backup candidate and matching cloud results](../settings-backup/RESULT-0.9.5.md). Record individual device checks only when their results are known.
 
+The current 0.9.5.1 language-reopening candidate keeps that pinned 0.9.4 upgrade baseline. Its signed artifacts and expected candidate version are 0.9.5.1; the 0.9.5 results below remain historical evidence. See [the language-reopening scope and physical acceptance](EDITOR-LANGUAGE-0.9.5.1.md).
+
 ## Cloud checks
 
 Signed compatibility and upgrade builds the application and instrumentation with -Paeix.testBuildType=release, using the persistent distribution certificate for both APKs. The default build type for the existing Android workflow remains Debug. The compatibility workflow never creates a release or tag.

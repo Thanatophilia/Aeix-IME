@@ -2022,6 +2022,155 @@ class KeyboardDeviceTest {
         }
     }
 
+    @Test(timeout = 180000) fun manualLanguageSurvivesAsciiEditorRecreation() {
+        EmulatorUi.prepare(device)
+        val target = instrumentation.targetContext
+        val choices = target.getSharedPreferences(EditorLanguagePrefs.FILE, Context.MODE_PRIVATE)
+        val originalChoices = choices.all.mapValues { it.value as Boolean }
+        val originalChinese = InputLanguagePrefs.isChinese(target)
+        val originalSchema = InputModePrefs.getSchema(target)
+        val originalPrediction = PredictionPrefs.isEnabled(target)
+        val originalContents = KeyboardLayoutPrefs.loadContents(target)
+        val asciiOptions = EditorInfo.IME_ACTION_SEND or EditorInfo.IME_FLAG_FORCE_ASCII
+        val editorId = 0x00ae1951
+        try {
+            instrumentation.runOnMainSync {
+                choices.edit().clear().commit()
+                InputLanguagePrefs.setChinese(target, true)
+                InputModePrefs.setSchema(target, InputModePrefs.FULL_PINYIN_SCHEMA)
+                PredictionPrefs.setEnabled(target, false)
+                KeyboardLayoutPrefs.resetContents(target)
+                target.startActivity(android.content.Intent(target, KeyboardPreviewActivity::class.java)
+                    .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_CLEAR_TASK))
+            }
+            device.setOrientationNatural()
+            device.executeShellCommand("ime enable org.aeix.ime/.AeixInputMethodService")
+            device.executeShellCommand("ime set org.aeix.ime/.AeixInputMethodService")
+            assertNotNull("The editor-language fixture must open",
+                device.wait(Until.findObject(By.desc("Aeix test editor")), 15000))
+            focusEditor()
+            keyboard()
+
+            fun recreateEditor(inputType: Int = InputType.TYPE_CLASS_TEXT,
+                options: Int = asciiOptions, fieldId: Int = editorId) {
+                instrumentation.runOnMainSync {
+                    val editor = testEditor()
+                    (editor.context.getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager)
+                        .hideSoftInputFromWindow(editor.windowToken, 0)
+                }
+                assertTrue("The keyboard must close before recreating the input field",
+                    device.wait(Until.gone(By.desc("Aeix keyboard")), 8000))
+                instrumentation.runOnMainSync {
+                    val original = testEditor()
+                    val parent = original.parent as ViewGroup
+                    val index = parent.indexOfChild(original)
+                    val params = original.layoutParams
+                    parent.removeView(original)
+                    val replacement = EditText(original.context).apply {
+                        id = fieldId
+                        contentDescription = "Aeix test editor"
+                        setTextSize(20f)
+                        setRawInputType(inputType)
+                        imeOptions = options or EditorInfo.IME_FLAG_NO_EXTRACT_UI
+                    }
+                    parent.addView(replacement, index, params)
+                    replacement.requestFocus()
+                    (replacement.context.getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager)
+                        .restartInput(replacement)
+                }
+                focusEditor()
+                keyboard()
+            }
+
+            fun awaitToolsClosed() {
+                val deadline = android.os.SystemClock.uptimeMillis() + 8000
+                while (android.os.SystemClock.uptimeMillis() < deadline) {
+                    var closed = false
+                    instrumentation.runOnMainSync {
+                        val area = WindowInspector.getGlobalWindowViews().firstNotNullOfOrNull { root ->
+                            findView(root) { it is InputAreaView && it.isShown }
+                        } as? InputAreaView
+                        closed = area != null && !area.isToolPanelShown && !area.isToolPanelAnimating
+                    }
+                    if (closed) return
+                    android.os.SystemClock.sleep(50)
+                }
+                fail("The input-mode drawer must finish closing before typing")
+            }
+
+            fun assertMode(expected: String) {
+                clickDescription("更多工具")
+                clickDescription("输入方式")
+                assertTrue("The recreated editor must select $expected",
+                    device.wait(Until.hasObject(By.text("✓ $expected")), 5000))
+                clickDescription("输入方式")
+                awaitToolsClosed()
+            }
+
+            recreateEditor()
+            assertMode("英文")
+            clickDescription("更多工具")
+            clickDescription("输入方式")
+            clickDescription("全拼")
+            awaitToolsClosed()
+            val key = EditorInputPolicy.classify(InputType.TYPE_CLASS_TEXT, asciiOptions)
+                .languagePreferenceKey(target.packageName, editorId, null, InputType.TYPE_CLASS_TEXT, asciiOptions)
+            assertTrue("Manual Chinese selection must be saved", InputLanguagePrefs.isChinese(target))
+            assertEquals(true, EditorLanguagePrefs.get(target, key))
+            repeat(2) {
+                recreateEditor()
+                assertMode("全拼")
+            }
+            typePinyin("nihao")
+            assertTrue("Chinese must still compose after full editor recreation",
+                device.wait(Until.hasObject(By.desc("候选 1 你好")), 90000))
+            clickDescription("候选 1 你好")
+            assertEditor("你好")
+
+            recreateEditor(fieldId = editorId + 1)
+            assertMode("英文")
+            recreateEditor()
+            assertMode("全拼")
+            recreateEditor(InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD,
+                EditorInfo.IME_ACTION_DONE or EditorInfo.IME_FLAG_FORCE_ASCII)
+            assertMode("英文")
+            recreateEditor()
+            assertMode("全拼")
+
+            tap(.28f, 3)
+            val languageDeadline = android.os.SystemClock.uptimeMillis() + 5000
+            while (InputLanguagePrefs.isChinese(target) && android.os.SystemClock.uptimeMillis() < languageDeadline) {
+                android.os.SystemClock.sleep(50)
+            }
+            assertFalse("The language key must save an explicit English selection", InputLanguagePrefs.isChinese(target))
+            assertEquals(false, EditorLanguagePrefs.get(target, key))
+            instrumentation.runOnMainSync { InputLanguagePrefs.setChinese(target, true) }
+            recreateEditor()
+            assertMode("英文")
+            assertFalse("Editor language choices must not be included in portable settings backups",
+                SettingsBackupPolicy.fields.any { it.file == EditorLanguagePrefs.FILE })
+            val directory = File(target.getExternalFilesDir(null), "aeix-tests").apply { mkdirs() }
+            File(directory, "editor-language-reopen.txt").writeText(
+                "asciiDefault=true recreatedChinese=true pinyinCommit=true separateField=true " +
+                    "separatePassword=true explicitEnglish=true backupExcluded=true\n")
+        } catch (failure: Throwable) {
+            screenshot("editor-language-reopen-failure")
+            throw failure
+        } finally {
+            instrumentation.runOnMainSync {
+                val restore = choices.edit().clear()
+                originalChoices.forEach { (key, value) -> restore.putBoolean(key, value) }
+                restore.commit()
+                InputLanguagePrefs.setChinese(target, originalChinese)
+                InputModePrefs.setSchema(target, originalSchema)
+                PredictionPrefs.setEnabled(target, originalPrediction)
+                KeyboardLayoutPrefs.saveContents(target, originalContents)
+            }
+            device.setOrientationNatural()
+            device.unfreezeRotation()
+        }
+    }
+
     @Test(timeout = 180000) fun pinyinPreeditVisibilitySwitchControlsEditorComposition() {
         EmulatorUi.prepare(device)
         val target = instrumentation.targetContext
